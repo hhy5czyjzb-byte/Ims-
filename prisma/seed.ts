@@ -9,7 +9,6 @@
  * in via Normenbeheer (de normteksten zelf zijn auteursrechtelijk beschermd).
  */
 import { PrismaClient, type NormCategory } from "@prisma/client";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { determineAspectSignificance, parseSignificanceRule, SIGNIFICANCE_RULE_KEY } from "../src/lib/aspects";
@@ -311,23 +310,58 @@ async function main() {
   console.log("Seed klaar.");
 }
 
-/** Versie van de standaardteksten/-foto's van het CO2-jaarverslag; ophogen om nieuwe lege onderdelen nog eens aan te vullen. */
-const REPORT_SEED_VERSION = "2025-1";
+/** Versie van de standaardteksten van het CO2-jaarverslag; ophogen om nieuwe lege onderdelen nog eens aan te vullen. */
+const REPORT_SEED_VERSION = "2025-2";
 const REPORT_SEED_KEY = "co2.report.seeded";
 
 /**
- * Teksten en foto's van het CO2-jaarverslag 2025 (zonder persoonsgegevens; `prisma/data/co2-jaarverslag`) één keer aanvullen:
- * alleen onderdelen die nog leeg zijn, nooit wat QHSE al heeft ingevuld. Daarna niet opnieuw (marker `co2.report.seeded`),
- * zodat een bewust leeggemaakt onderdeel leeg blijft.
+ * Foto's die versie "2025-1" automatisch toevoegde (sha-256). Op verzoek komen eerst alleen de teksten in de app:
+ * koppelingen naar precies deze foto's worden bij de overgang naar "2025-2" weer weggehaald.
+ */
+const SEEDED_PHOTO_HASHES = new Set([
+  "4228e2ef958c69f86da10bdad468fb25fe5979209e77bc4a88a9fd7a11e25a34", // boundary
+  "f5780c0456b39b362adb4b396613d04d057762b68de74f07ae27a40d4f791538", // closing
+  "75200825cc55df5bbd970bc96f7cd4b75573ae10a07b1c8a65400b4fe3294352", // cover
+  "82d3a863e2b426a954ea438bffb44cddd0d9a56c456c9d6f40d1f7389c3229b8", // energyReview
+  "9bb9472dbc0b61f86a807c1f3c77d93258411317fe3fd91096805b98de28183a", // flexibility
+  "f5ab78d9feeec55726825085da6ce2a8dd3d33da3fb70228a380448218b20216", // justification
+  "5054fd3ad35b14042bbb6a2380a346023ad4d0a4083492a66e64eda90b905ea0", // legalRisk
+  "05a04e2c5b5a542fb03f2b7045b175331f031a3d471903051d05eec231acd05f", // maatregel2
+  "64b7dba955e387d2ce8103e2296d86db202698c5f56215e71cdf7b565ccec74c", // maatregel3
+  "d94b3758617afd424c60d5683910337df1805a1f9a63aa1b8f0e2f5b96fa6655", // maatregel4
+  "e047845d2117d01de845bd382835d09e2480b604c8843c2297f0abbcba62577f", // maatregel5
+  "32665537776fc76f30bed4b61e35bb09beb5370e9f131aa3e3b7b4caeaf556ad", // organisation
+  "63aa94b63ef82f04ab8a78b6d3fe345870d895a40915b81c27dbdee7d1517309", // partnersText
+  "10636c6760fd892e71ddef2339be6e3af48c7434c8b8302810e701f3d4edbaa4", // projects
+  "ed990595cdc4fd2ef83fefd83927c19e24da4470024a0b85cf698b2118ce3e7f", // strategy
+]);
+
+/**
+ * Teksten van het CO2-jaarverslag 2025 (zonder persoonsgegevens; `prisma/data/co2-jaarverslag/teksten.json`) één keer
+ * aanvullen: alleen onderdelen die nog leeg zijn, nooit wat QHSE al heeft ingevuld. Daarna niet opnieuw (marker
+ * `co2.report.seeded`), zodat een bewust leeggemaakt onderdeel leeg blijft. Foto's voegt QHSE zelf toe in de app.
  */
 async function seedReportTexts() {
-  const dir = join(process.cwd(), "prisma", "data", "co2-jaarverslag");
-  const file = join(dir, "teksten.json");
+  const file = join(process.cwd(), "prisma", "data", "co2-jaarverslag", "teksten.json");
   if (!existsSync(file)) return;
   const done = await prisma.appSetting.findUnique({ where: { key: REPORT_SEED_KEY } });
   if (done?.value === REPORT_SEED_VERSION) return;
-  console.log("Seed: teksten en foto's CO2-jaarverslag (alleen lege onderdelen)…");
 
+  if (done?.value === "2025-1") {
+    // Automatisch toegevoegde foto's van de vorige versie weer loskoppelen (de afbeeldingen zelf blijven bewaard).
+    const row = await prisma.appSetting.findUnique({ where: { key: REPORT_IMAGES_KEY } });
+    const images = parseReportImages(row?.value);
+    const ids = Object.values(images);
+    const seeded = ids.length ? await prisma.reviewImage.findMany({ where: { id: { in: ids } }, select: { id: true, hash: true } }) : [];
+    const drop = new Set(seeded.filter((i) => SEEDED_PHOTO_HASHES.has(i.hash)).map((i) => i.id));
+    if (drop.size) {
+      for (const [slot, id] of Object.entries(images)) if (drop.has(id)) delete images[slot as keyof typeof images];
+      await prisma.appSetting.update({ where: { key: REPORT_IMAGES_KEY }, data: { value: JSON.stringify(images) } });
+      console.log(`Seed: ${drop.size} automatisch toegevoegde foto('s) van het CO2-jaarverslag weer weggehaald.`);
+    }
+  }
+
+  console.log("Seed: teksten CO2-jaarverslag (alleen lege onderdelen)…");
   const defaults = textsFromFile(readFileSync(file, "utf8"));
   const current = parseReportTexts((await prisma.appSetting.findUnique({ where: { key: CO2_REPORT_KEY } }))?.value);
   const merged = { ...current };
@@ -342,49 +376,12 @@ async function seedReportTexts() {
     const value = JSON.stringify(reportTextSchema.parse(merged));
     await prisma.appSetting.upsert({ where: { key: CO2_REPORT_KEY }, create: { key: CO2_REPORT_KEY, value }, update: { value } });
   }
-
-  const images = parseReportImages((await prisma.appSetting.findUnique({ where: { key: REPORT_IMAGES_KEY } }))?.value);
-  let photos = 0;
-  for (const name of [
-    "cover",
-    "organisation",
-    "boundary",
-    "legalRisk",
-    "projects",
-    "energyReview",
-    "flexibility",
-    "strategy",
-    "justification",
-    "partnersText",
-    "closing",
-    "maatregel2",
-    "maatregel3",
-    "maatregel4",
-    "maatregel5",
-  ] as const) {
-    const path = join(dir, `${name}.jpg`);
-    if (images[name] || !existsSync(path)) continue;
-    const data = new Uint8Array(readFileSync(path));
-    const hash = createHash("sha256").update(data).digest("hex");
-    const img = await prisma.reviewImage.upsert({
-      where: { hash },
-      create: { hash, role: "report", mime: "image/jpeg", data, name },
-      update: {},
-      select: { id: true },
-    });
-    images[name] = img.id;
-    photos++;
-  }
-  if (photos) {
-    const value = JSON.stringify(images);
-    await prisma.appSetting.upsert({ where: { key: REPORT_IMAGES_KEY }, create: { key: REPORT_IMAGES_KEY, value }, update: { value } });
-  }
   await prisma.appSetting.upsert({
     where: { key: REPORT_SEED_KEY },
     create: { key: REPORT_SEED_KEY, value: REPORT_SEED_VERSION },
     update: { value: REPORT_SEED_VERSION },
   });
-  console.log(`  ${filled} tekst(en) en ${photos} foto('s) aangevuld.`);
+  console.log(`  ${filled} tekst(en) aangevuld.`);
 }
 
 /**
