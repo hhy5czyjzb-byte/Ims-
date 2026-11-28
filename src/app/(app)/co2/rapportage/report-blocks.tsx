@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { richBlocks } from "@/lib/co2-report";
+import { reportImageUrl, richBlocks, type ReportImages } from "@/lib/co2-report";
 
 /** Kop van een invalshoek, met een gekleurde band (in de PDF op een nieuwe pagina). */
 export function Invalshoek({ id, letter, title, subtitle }: { id: string; letter: string; title: string; subtitle: string }) {
@@ -25,7 +25,7 @@ export function Chapter({ id, title, kicker, newPage = true }: { id?: string; ti
 
 export function Section({ title, children, id, className = "" }: { title?: string; children: ReactNode; id?: string; className?: string }) {
   return (
-    <section id={id} className={`card mb-4 ${className}`}>
+    <section id={id} className={`card mb-4 flow-root ${className}`}>
       {title && <h3 className="mb-2 text-lg font-semibold text-brand-red-dark">{title}</h3>}
       {children}
     </section>
@@ -50,71 +50,101 @@ export function Empty({ text, canEdit }: { text: string; canEdit: boolean }) {
  * Verslagtekst met eenvoudige opmaak (zie `richBlocks`): alinea's, koppen, opsommingen en tabellen.
  * Leeg = uitnodiging om in te vullen (alleen op het scherm), of niets als `empty` ontbreekt.
  */
-export function Rich({ value, empty, canEdit = false, className = "" }: { value: string; empty?: string; canEdit?: boolean; className?: string }) {
+export function Rich({
+  value,
+  empty,
+  canEdit = false,
+  className = "",
+  images = {},
+}: {
+  value: string;
+  empty?: string;
+  canEdit?: boolean;
+  className?: string;
+  /** Foto's voor [foto:…] in de tekst. */
+  images?: ReportImages;
+}) {
   if (!value.trim()) return empty ? <Empty text={empty} canEdit={canEdit} /> : null;
   return (
-    <div className={`space-y-3 text-sm leading-relaxed text-neutral-800 ${className}`}>
-      {richBlocks(value).map((b, i) => {
-        if (b.kind === "h")
-          return b.level === 2 ? (
-            <h4 key={i} className="pt-1 text-base font-semibold text-neutral-900">
-              {b.text}
-            </h4>
-          ) : (
-            <h5 key={i} className="font-semibold text-brand-red-dark">
-              {b.text}
-            </h5>
-          );
-        if (b.kind === "ul")
-          return (
-            <ul key={i} className="space-y-1 pl-1">
-              {b.items.map((it, j) => (
-                <li key={j} className="flex gap-2">
-                  <span className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand-red" aria-hidden />
-                  <span>{it}</span>
-                </li>
-              ))}
-            </ul>
-          );
-        if (b.kind === "table")
-          return (
-            <div key={i} className="overflow-x-auto">
-              <table className="table">
-                <thead>
-                  <tr>
-                    {b.head.map((h, j) => (
-                      <th key={j}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {b.rows.map((r, j) =>
-                    r.group ? (
-                      <tr key={j} className="bg-neutral-50">
-                        <td colSpan={b.head.length} className="font-semibold text-brand-red-dark">
-                          {r.cells[0]}
-                        </td>
-                      </tr>
-                    ) : (
-                      <tr key={j} className="align-top">
-                        {r.cells.map((c, k) => (
-                          <td key={k} className={k === 0 && !b.head[0] ? "font-medium" : undefined}>
-                            {c}
+    <div className={`flow-root space-y-3 text-sm leading-relaxed text-neutral-800 ${className}`}>
+      {(() => {
+        const blocks = richBlocks(value);
+        // Met foto's in de tekst (bijv. per maatregel) begint elke kop onder de vorige foto.
+        const clear = blocks.some((b) => b.kind === "img") ? "clear-right" : "";
+        return blocks.map((b, i) => {
+          if (b.kind === "img") {
+            const id = images[b.slot as keyof ReportImages];
+            return id ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={i}
+                src={reportImageUrl(id)}
+                alt=""
+                className="float-right mb-2 ml-4 aspect-square w-28 rounded-[1.25rem] rounded-tl-[2.5rem] object-cover sm:w-36 print:w-[30mm]"
+              />
+            ) : null;
+          }
+          if (b.kind === "h")
+            return b.level === 2 ? (
+              <h4 key={i} className={`pt-1 text-base font-semibold text-neutral-900 ${clear}`}>
+                {b.text}
+              </h4>
+            ) : (
+              <h5 key={i} className={`font-semibold text-brand-red-dark ${clear}`}>
+                {b.text}
+              </h5>
+            );
+          if (b.kind === "ul")
+            return (
+              <ul key={i} className="space-y-1 pl-1">
+                {b.items.map((it, j) => (
+                  <li key={j} className="flex gap-2">
+                    <span className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand-red" aria-hidden />
+                    <span>{it}</span>
+                  </li>
+                ))}
+              </ul>
+            );
+          if (b.kind === "table")
+            return (
+              <div key={i} className="overflow-x-auto">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      {b.head.map((h, j) => (
+                        <th key={j}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.rows.map((r, j) =>
+                      r.group ? (
+                        <tr key={j} className="bg-neutral-50">
+                          <td colSpan={b.head.length} className="font-semibold text-brand-red-dark">
+                            {r.cells[0]}
                           </td>
-                        ))}
-                      </tr>
-                    ),
-                  )}
-                </tbody>
-              </table>
-            </div>
+                        </tr>
+                      ) : (
+                        <tr key={j} className="align-top">
+                          {r.cells.map((c, k) => (
+                            <td key={k} className={k === 0 && !b.head[0] ? "font-medium" : undefined}>
+                              {c}
+                            </td>
+                          ))}
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            );
+          return (
+            <p key={i} className="whitespace-pre-line">
+              {b.text}
+            </p>
           );
-        return (
-          <p key={i} className="whitespace-pre-line">
-            {b.text}
-          </p>
-        );
-      })}
+        });
+      })()}
     </div>
   );
 }
@@ -138,5 +168,23 @@ export function PdcaFigure({ plan, doText, check, act }: { plan: string; doText:
         </div>
       ))}
     </figure>
+  );
+}
+
+/**
+ * Foto bij een onderdeel, zoals in het jaarverslag: afgeronde vorm (één hoek extra rond), rechts naast de tekst.
+ * Op de telefoon boven de tekst over de volle breedte.
+ */
+export function Photo({ id, className = "", side = "right" }: { id?: string; className?: string; side?: "right" | "left" }) {
+  if (!id) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={reportImageUrl(id)}
+      alt=""
+      className={`mb-4 aspect-[4/3] w-full rounded-[2rem] object-cover sm:mb-3 sm:w-2/5 sm:max-w-sm ${
+        side === "right" ? "sm:float-right sm:ml-6 rounded-tl-[5rem]" : "sm:float-left sm:mr-6 rounded-tr-[5rem]"
+      } print:float-right print:ml-6 print:w-[42%] break-inside-avoid ${className}`}
+    />
   );
 }

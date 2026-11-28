@@ -2,21 +2,66 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { importReportTexts } from "../actions";
+import { shrink } from "@/components/review/image-shrink";
+import { importReportTexts, uploadReportImage } from "../actions";
+
+/** Foto's uit het bestand één voor één opslaan (elk apart verzoek, i.v.m. de limiet per verzoek). */
+async function uploadImages(images: Record<string, { mime?: string; data?: string }>, onStep: (n: number, total: number) => void): Promise<string[]> {
+  const errors: string[] = [];
+  const entries = Object.entries(images).filter(([, v]) => v && typeof v.data === "string" && typeof v.mime === "string");
+  let i = 0;
+  for (const [slot, v] of entries) {
+    onStep(++i, entries.length);
+    try {
+      const bin = Uint8Array.from(atob(v.data!), (c) => c.charCodeAt(0));
+      const blob = new Blob([bin], { type: v.mime });
+      const name = `${slot}.${v.mime === "image/png" ? "png" : "jpg"}`;
+      const { file, width, height } = await shrink(blob, slot === "signature" ? "logo" : "photo", name);
+      const fd = new FormData();
+      fd.set("slot", slot);
+      fd.set("image", file, name);
+      fd.set("width", String(width));
+      fd.set("height", String(height));
+      const res = await uploadReportImage(fd);
+      if (res.error) errors.push(`${slot}: ${res.error}`);
+    } catch {
+      errors.push(`${slot}: kon de foto niet lezen`);
+    }
+  }
+  return errors;
+}
 
 /** Tekstenbestand downloaden of inlezen (bijv. van de lokale versie naar de online versie). */
 export function TextsFile() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [step, setStep] = useState<string | null>(null);
   const onFile = (file?: File) => {
     if (!file) return;
     setMsg(null);
     start(async () => {
-      const res = await importReportTexts(await file.text());
+      let data: { texts?: unknown; images?: Record<string, { mime?: string; data?: string }>; imagesOmitted?: boolean } & Record<string, unknown>;
+      try {
+        data = JSON.parse(await file.text());
+      } catch {
+        setMsg({ ok: false, text: "Dit is geen geldig tekstenbestand." });
+        return;
+      }
+      const { images, imagesOmitted, ...rest } = data;
+      const errors = images && typeof images === "object" ? await uploadImages(images, (n, t) => setStep(`Foto ${n} van ${t} opslaan…`)) : [];
+      setStep("Teksten opslaan…");
+      const res = await importReportTexts(JSON.stringify(rest));
+      setStep(null);
       if (res?.error) setMsg({ ok: false, text: res.error });
       else {
-        setMsg({ ok: true, text: "Teksten ingelezen. Controleer ze hieronder en in het jaarverslag." });
+        const photos = images ? Object.keys(images).length - errors.length : 0;
+        setMsg({
+          ok: errors.length === 0,
+          text: `Teksten ingelezen${photos ? ` met ${photos} foto('s)` : ""}. Controleer ze hieronder en in het jaarverslag.${
+            imagesOmitted ? " De foto's zaten niet in het bestand (te groot); voeg ze hieronder toe." : ""
+          }${errors.length ? ` Niet gelukt: ${errors.join("; ")}` : ""}`,
+        });
         router.refresh();
       }
     });
@@ -30,10 +75,10 @@ export function TextsFile() {
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <a href="/co2/rapportage/teksten/bestand" className="btn-secondary">
-          Teksten downloaden
+          Teksten en foto&apos;s downloaden
         </a>
         <label className="btn-secondary cursor-pointer">
-          {pending ? "Bezig met inlezen…" : "Tekstenbestand inlezen"}
+          {pending ? (step ?? "Bezig met inlezen…") : "Tekstenbestand inlezen"}
           <input
             type="file"
             accept=".json,application/json"

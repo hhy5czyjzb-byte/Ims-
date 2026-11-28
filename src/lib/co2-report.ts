@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { REPORT_IMAGES_KEY, parseReportImages, type ReportImages } from "@/lib/co2-report-photos";
 
 /**
  * CO2-jaarverslag (opbouw zoals het jaarverslag trede 1 van Rouwmaat): vaste teksten die QHSE invult,
@@ -64,6 +65,15 @@ export type ReportTexts = z.infer<typeof reportTextSchema>;
 
 export const REPORT_FILE_TYPE = "ims-co2-jaarverslag-teksten";
 
+// ── Foto's (lijst en koppelingen in co2-report-photos.ts, ook bruikbaar in de browser) ──
+
+export * from "@/lib/co2-report-photos";
+
+export async function getReportImages(): Promise<ReportImages> {
+  const row = await prisma.appSetting.findUnique({ where: { key: REPORT_IMAGES_KEY } });
+  return parseReportImages(row?.value);
+}
+
 /**
  * Teksten uit een bestand (download van deze pagina): alleen bekende velden met een niet-lege waarde.
  * Gooit een fout met een Nederlandse melding als het geen tekstenbestand is.
@@ -116,14 +126,16 @@ export type RichBlock =
   | { kind: "p"; text: string }
   | { kind: "h"; level: 2 | 3; text: string }
   | { kind: "ul"; items: string[] }
-  | { kind: "table"; head: string[]; rows: { cells: string[]; group: boolean }[] };
+  | { kind: "table"; head: string[]; rows: { cells: string[]; group: boolean }[] }
+  | { kind: "img"; slot: string };
 
 const BULLET = /^\s*(?:[-•*▪●]|\d+[.)])\s+/;
 
 /**
  * Eenvoudige opmaak voor de verslagteksten: lege regel = nieuwe alinea; "## kop" en "### tussenkop";
  * regels die beginnen met "- " of "• " = opsomming; opeenvolgende regels met | = tabel (eerste regel
- * = kolomkoppen; een regel met alleen tekst in de eerste kolom = tussenkop in de tabel).
+ * = kolomkoppen; een regel met alleen tekst in de eerste kolom = tussenkop in de tabel); "[foto:maatregel1]" op een eigen
+ * regel = de foto van die plek.
  */
 export function richBlocks(text: string): RichBlock[] {
   const out: RichBlock[] = [];
@@ -138,6 +150,12 @@ export function richBlocks(text: string): RichBlock[] {
     const line = raw.trim();
     if (!line) {
       flush();
+      continue;
+    }
+    const img = /^\[foto:\s*([a-zA-Z0-9]+)\s*\]$/.exec(line);
+    if (img) {
+      flush();
+      out.push({ kind: "img", slot: img[1] });
       continue;
     }
     const h = /^(#{2,3})\s+(.*)$/.exec(line);

@@ -1,11 +1,12 @@
 import { requirePagePermission } from "@/lib/auth";
-import { getReportTexts, type ReportTexts } from "@/lib/co2-report";
+import { getReportImages, getReportTexts, type ReportTexts } from "@/lib/co2-report";
 import { PageHeader } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Co2Nav } from "@/components/co2-nav";
 import { saveReportTexts } from "../actions";
 import { TextsFile } from "./texts-file";
+import { ReportPhotos } from "./report-photos";
 
 export const metadata = { title: "Teksten CO2-jaarverslag" };
 
@@ -152,7 +153,7 @@ function hashKey(s: string): string {
 
 export default async function ReportTextsPage() {
   await requirePagePermission("co2.manage");
-  const texts = await getReportTexts();
+  const [texts, images] = await Promise.all([getReportTexts(), getReportImages()]);
   return (
     <>
       <PageHeader
@@ -166,6 +167,7 @@ export default async function ReportTextsPage() {
       />
       <Co2Nav />
       <TextsFile />
+      <ReportPhotos images={images} />
       <section className="card mb-6 text-sm print:hidden">
         <h2 className="mb-2">Opmaak in de teksten</h2>
         <ul className="grid gap-x-6 gap-y-1 text-neutral-700 sm:grid-cols-2">

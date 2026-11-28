@@ -5,8 +5,8 @@ import { can } from "@/lib/rbac";
 import { EMISSION_TYPE_LABEL } from "@/lib/co2";
 import { latestDataYear, loadInventory, loadProgress } from "@/lib/co2-data";
 import { loadPlanData } from "@/lib/co2-plan-data";
-import { emissionSummary, fuelSummary, getReportTexts, majorEnergyStreams, pipeTable } from "@/lib/co2-report";
-import { Chapter, Empty, Invalshoek, PdcaFigure, Rich, Section } from "./report-blocks";
+import { emissionSummary, fuelSummary, getReportImages, getReportTexts, majorEnergyStreams, pipeTable, reportImageUrl } from "@/lib/co2-report";
+import { Chapter, Empty, Invalshoek, PdcaFigure, Photo, Rich, Section } from "./report-blocks";
 import { PageHeader } from "@/components/ui";
 import { ChartCard } from "@/components/charts";
 import { Co2Nav } from "@/components/co2-nav";
@@ -26,7 +26,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const year = Number(sp.jaar) >= 2000 && Number(sp.jaar) <= 2100 ? Number(sp.jaar) : await latestDataYear();
   const first = await prisma.energyConsumption.findFirst({ orderBy: { periodStart: "asc" }, select: { periodStart: true } });
   const firstYear = Math.max(first?.periodStart.getUTCFullYear() ?? year, year - 5);
-  const [inv, progress, plan, texts, fleetManual, fleetVehicles] = await Promise.all([
+  const [inv, progress, plan, texts, fleetManual, fleetVehicles, img] = await Promise.all([
     loadInventory(year),
     loadProgress(firstYear, year),
     loadPlanData(),
@@ -36,6 +36,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       where: { vehicleType: { not: null } },
       select: { vehicleType: true, fuelType: true, euroClass: true, inServiceFrom: true, inServiceUntil: true, active: true },
     }),
+    getReportImages(),
   ]);
   const years = progress.map((p) => p.year);
   const fuel = fuelSummary(
@@ -128,11 +129,15 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </form>
 
       {/* Voorblad */}
-      <section className="relative mb-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white px-8 py-10 print:flex print:min-h-[180mm] print:flex-col print:justify-center">
+      <section className="relative mb-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white px-8 py-10 print:flex print:min-h-[200mm] print:flex-col print:justify-center">
         <div className="absolute -top-16 -right-16 size-64 rounded-full bg-brand-red/10" aria-hidden />
         <div className="absolute right-28 -bottom-20 size-44 rounded-full bg-brand-grey-light/50" aria-hidden />
         <div className="absolute top-0 left-0 h-full w-1.5 bg-brand-red" aria-hidden />
         <div className="relative">
+          {img.cover && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={reportImageUrl(img.cover)} alt="" className="mb-8 h-56 w-full rounded-[2.5rem] rounded-tr-[7rem] object-cover sm:h-80 print:h-[105mm]" />
+          )}
           <div className="inline-block rounded-full bg-brand-red px-3 py-1 text-xs font-semibold tracking-widest text-white uppercase">
             CO2-prestatieladder · trede 1
           </div>
@@ -177,16 +182,18 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
       <Chapter id="leeswijzer" title="Leeswijzer" newPage={false} />
       <Section>
-        <Rich value={texts.readingGuide} empty="Nog geen leeswijzer (opbouw van het verslag en de ondersteunende documenten)." canEdit={canEdit} />
+        <Photo id={img.readingGuide} />
+        <Rich images={img} value={texts.readingGuide} empty="Nog geen leeswijzer (opbouw van het verslag en de ondersteunende documenten)." canEdit={canEdit} />
       </Section>
 
       <Chapter id="statement" title="Management statement & energiebeleid" />
       <Section>
+        <Photo id={img.statement} />
         <Rich
           value={texts.statement}
           empty="Nog geen managementstatement en energiebeleid."
           canEdit={canEdit}
-          className="lg:columns-2 lg:gap-8 [&>*]:break-inside-avoid"
+          className={img.statement ? "" : "lg:columns-2 lg:gap-8 [&>*]:break-inside-avoid"}
         />
         {(texts.statementName || texts.statementDate) && (
           <table className="mt-5 w-full max-w-xl text-sm">
@@ -199,7 +206,12 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
               <tr className="font-medium">
                 <td className="pr-4 pt-1">{texts.statementDate}</td>
                 <td className="pr-4 pt-1">{texts.statementName}</td>
-                <td className="border-b border-neutral-400 pt-1" />
+                <td className="border-b border-neutral-400 pt-1">
+                  {img.signature && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={reportImageUrl(img.signature)} alt="Handtekening" className="h-12 w-auto" />
+                  )}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -209,19 +221,22 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       <Chapter id="organisatie" kicker="Algemene eisen" title="Organisatie" />
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Organisatiebeschrijving">
-          <Rich value={texts.organisation} empty="Nog geen beschrijving van de organisatie." canEdit={canEdit} />
+          <Photo id={img.organisation} />
+          <Rich images={img} value={texts.organisation} empty="Nog geen beschrijving van de organisatie." canEdit={canEdit} />
         </Section>
         <Section title="Organisatiegrens">
-          <Rich value={texts.boundary} empty="Nog geen beschrijving van de organisatiegrens en de entiteiten." canEdit={canEdit} />
+          <Photo id={img.boundary} />
+          <Rich images={img} value={texts.boundary} empty="Nog geen beschrijving van de organisatiegrens en de entiteiten." canEdit={canEdit} />
         </Section>
       </div>
       <Section title="Planning" className="break-inside-avoid-page">
-        <Rich value={texts.planning} empty="Beschrijf hoe het energie- en CO2-managementsysteem volgens de PDCA-cyclus werkt." canEdit={canEdit} />
+        <Rich images={img} value={texts.planning} empty="Beschrijf hoe het energie- en CO2-managementsysteem volgens de PDCA-cyclus werkt." canEdit={canEdit} />
         {(texts.pdcaPlan || texts.pdcaDo || texts.pdcaCheck || texts.pdcaAct || texts.planning) && (
           <PdcaFigure plan={texts.pdcaPlan} doText={texts.pdcaDo} check={texts.pdcaCheck} act={texts.pdcaAct} />
         )}
       </Section>
       <Section title="Wetgeving en risicobeheer">
+        <Photo id={img.legalRisk} />
         <Rich
           value={texts.legalRisk}
           empty="Beschrijf hoe wet- en regelgeving en risico's en kansen voor het CO2-managementsysteem worden bewaakt."
@@ -232,13 +247,14 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </p>
       </Section>
       <Section title="CO2-prestatieladder projecten">
-        <Rich value={texts.projects} empty="Geef aan of er in het verslagjaar projecten met gunningvoordeel liepen." canEdit={canEdit} />
+        <Photo id={img.projects} />
+        <Rich images={img} value={texts.projects} empty="Geef aan of er in het verslagjaar projecten met gunningvoordeel liepen." canEdit={canEdit} />
       </Section>
 
       <Invalshoek id="a" letter="A" title="Waar staan we nu?" subtitle="CO2-uitstoot en energieverbruik" />
       <Section title={`CO2-footprint scope 1 & 2 — ${year}`}>
         {texts.footprintText ? (
-          <Rich value={texts.footprintText} className="mb-3" />
+          <Rich images={img} value={texts.footprintText} className="mb-3" />
         ) : (
           <p className="mb-3 text-sm text-neutral-700">
             De CO2-footprint is opgesteld conform het GHG-protocol, met {EMISSION_TYPE_LABEL[inv.type].toLowerCase()}-emissiefactoren. {emission.join(" ")}
@@ -321,12 +337,13 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </div>
       </Section>
       <Section title="Niet-CO2-broeikasgassen">
-        <Rich value={texts.nonCo2} empty="Geef aan of er niet-CO2-broeikasgassen (bijv. koelgassen) in de organisatie zijn." canEdit={canEdit} />
+        <Rich images={img} value={texts.nonCo2} empty="Geef aan of er niet-CO2-broeikasgassen (bijv. koelgassen) in de organisatie zijn." canEdit={canEdit} />
       </Section>
 
       <Chapter id="energiebeoordeling" kicker="Invalshoek A" title="Energiebeoordeling" />
       <Section>
-        <Rich value={texts.energyReview} empty="Licht toe hoe is onderzocht waar de meeste energie wordt verbruikt." canEdit={canEdit} />
+        <Photo id={img.energyReview} />
+        <Rich images={img} value={texts.energyReview} empty="Licht toe hoe is onderzocht waar de meeste energie wordt verbruikt." canEdit={canEdit} />
         <p className="mt-3 mb-2 text-sm font-medium">Emissiestromen die in {year} samen verantwoordelijk zijn voor ten minste 80% van het energieverbruik:</p>
         {majorStreams.length ? (
           <ol className="space-y-1.5">
@@ -347,7 +364,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </Section>
       <Section title="Brandstofgebruik">
         {texts.fuelText ? (
-          <Rich value={texts.fuelText} className="mb-3" />
+          <Rich images={img} value={texts.fuelText} className="mb-3" />
         ) : (
           <p className="mb-3 text-sm leading-relaxed text-neutral-800">{fuel.sentences.join(" ") || "Nog geen brandstofverbruik in liters."}</p>
         )}
@@ -356,7 +373,14 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </ChartCard>
       </Section>
       <Section title="Vrachtwagenpark" className="break-inside-avoid-page">
-        <Rich value={texts.truckText} empty="Beschrijf de ontwikkeling van het vrachtwagenpark (brandstof, Euroklasse)." canEdit={canEdit} className="mb-4" />
+        <Photo id={img.truckText} />
+        <Rich
+          images={img}
+          value={texts.truckText}
+          empty="Beschrijf de ontwikkeling van het vrachtwagenpark (brandstof, Euroklasse)."
+          canEdit={canEdit}
+          className="mb-4"
+        />
         <ChartCard
           title="Figuur V1. Overzicht milieuclassificaties per jaar"
           subtitle="Aantal vrachtwagens per Euroklasse"
@@ -366,15 +390,17 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </ChartCard>
       </Section>
       <Section title="Wagenpark" className="break-inside-avoid-page">
-        <Rich value={texts.fleetText} empty="Beschrijf de samenstelling en ontwikkeling van het wagenpark." canEdit={canEdit} className="mb-4" />
+        <Photo id={img.fleetText} />
+        <Rich images={img} value={texts.fleetText} empty="Beschrijf de samenstelling en ontwikkeling van het wagenpark." canEdit={canEdit} className="mb-4" />
         <ChartCard title="Figuur V3. Brandstoftypes wagenpark" subtitle="Aantal voertuigen per brandstoftype" className="border-0 p-0 shadow-none">
           <FleetFigure kind="FUEL" manual={fleetManual} vehicles={fleetVehicles} />
         </ChartCard>
       </Section>
       <Section title="Conclusies, aanbevelingen en genomen maatregelen" className="print:break-before-page">
-        <Rich value={texts.conclusions} empty="Nog geen conclusies en aanbevelingen." canEdit={canEdit} />
+        <Rich images={img} value={texts.conclusions} empty="Nog geen conclusies en aanbevelingen." canEdit={canEdit} />
       </Section>
       <Section title="Flexibiliteit van het energiesysteem">
+        <Photo id={img.flexibility} />
         <Rich
           value={texts.flexibility}
           empty="Beschrijf hoe de organisatie bijdraagt aan een flexibel energiesysteem (netcongestie, slim laden)."
@@ -384,10 +410,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
       <Invalshoek id="b" letter="B" title="Van inzicht naar reductie" subtitle="Onze doelstellingen en actieplan" />
       <Section title="Algemene uitleg strategie">
-        <Rich value={texts.strategy} empty="Beschrijf de strategie om de CO2-uitstoot te verminderen." canEdit={canEdit} />
+        <Photo id={img.strategy} />
+        <Rich images={img} value={texts.strategy} empty="Beschrijf de strategie om de CO2-uitstoot te verminderen." canEdit={canEdit} />
       </Section>
       <Section title="Korte termijn CO2-doelstellingen" className="break-inside-avoid-page">
-        <Rich value={texts.co2TargetText} className="mb-3" />
+        <Rich images={img} value={texts.co2TargetText} className="mb-3" />
         <p className="mb-3 rounded-lg border-l-4 border-brand-red bg-neutral-50 px-4 py-3 text-base font-semibold text-neutral-900 italic">
           {pva.target?.text12 ?? pva.target?.textAll ?? target?.description ?? target?.title ?? "Nog geen doelstelling."}
         </p>
@@ -410,7 +437,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </table>
       </Section>
       <Section title="Korte termijn energiedoelstellingen" className="break-inside-avoid-page">
-        <Rich value={texts.energyTargetText} className="mb-3" />
+        <Rich images={img} value={texts.energyTargetText} className="mb-3" />
         <p className="mb-3 rounded-lg border-l-4 border-brand-red bg-neutral-50 px-4 py-3 text-base font-semibold text-neutral-900 italic">
           Rouwmaat Groep wil in {targetYear} het energieverbruik met {pc(energyPct, 0)} verminderen ten opzichte van {baseYear}.
         </p>
@@ -435,11 +462,17 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         )}
       </Section>
       <Section title="Korte termijn strategie">
-        <Rich value={texts.shortTermStrategy} empty="Beschrijf de korte termijn strategie (laaghangend fruit, grootste emissiestromen)." canEdit={canEdit} />
+        <Photo id={img.shortTermStrategy} />
+        <Rich
+          images={img}
+          value={texts.shortTermStrategy}
+          empty="Beschrijf de korte termijn strategie (laaghangend fruit, grootste emissiestromen)."
+          canEdit={canEdit}
+        />
       </Section>
       <Section title="Plan van aanpak" className="break-inside-avoid-page">
         {texts.planText ? (
-          <Rich value={texts.planText} />
+          <Rich images={img} value={texts.planText} />
         ) : topMeasures.length ? (
           <ol className="space-y-2">
             {topMeasures.map(({ r, a }, i) => (
@@ -465,6 +498,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         </p>
       </Section>
       <Section title="Verantwoording doelstellingen">
+        <Photo id={img.justification} />
         <Rich
           value={texts.justification}
           empty="Licht toe waarom de doelstelling ambitieus en realistisch is (sectorgenoten, Trias Energetica)."
@@ -474,7 +508,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
 
       <Section title="Voortgang op de doelstellingen — scope 1 en 2" className="print:break-before-page">
         {texts.progressText ? (
-          <Rich value={texts.progressText} className="mb-3" />
+          <Rich images={img} value={texts.progressText} className="mb-3" />
         ) : (
           <p className="mb-3 text-sm text-neutral-700">
             {emission.join(" ")}
@@ -568,55 +602,64 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
             </tbody>
           </table>
         </div>
-        <Rich value={texts.energyProgressText} className="mt-3" />
+        <Rich images={img} value={texts.energyProgressText} className="mt-3" />
       </Section>
       <Section title="Vergelijking met sectorgenoten" className="print:break-before-page">
-        <Rich value={texts.peersIntro} className="mb-3" />
-        <Rich value={texts.peers} empty="Vul de vergelijking met sectorgenoten in." canEdit={canEdit} />
-        <Rich value={texts.peersText} className="mt-3" />
+        <Photo id={img.peers} />
+        <Rich images={img} value={texts.peersIntro} className="mb-3" />
+        <Rich images={img} value={texts.peers} empty="Vul de vergelijking met sectorgenoten in." canEdit={canEdit} />
+        <Rich images={img} value={texts.peersText} className="mt-3" />
       </Section>
 
       <Invalshoek id="c" letter="C" title="CO2-bewustwording" subtitle="Binnen en buiten de organisatie" />
       <Section title="Sleutelpersonen">
-        <Rich value={texts.keyPersonsIntro} className="mb-3" />
-        <Rich value={texts.keyPersons} empty="Vul de sleutelpersonen in." canEdit={canEdit} />
+        <Photo id={img.keyPersons} />
+        <Rich images={img} value={texts.keyPersonsIntro} className="mb-3" />
+        <Rich images={img} value={texts.keyPersons} empty="Vul de sleutelpersonen in." canEdit={canEdit} />
         {texts.support && (
-          <div className="mt-4 rounded-lg border-l-4 border-brand-red bg-neutral-50 px-4 py-3">
+          <div className="mt-4 flow-root rounded-lg border-l-4 border-brand-red bg-neutral-50 px-4 py-3">
+            {img.support && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={reportImageUrl(img.support)} alt="" className="float-right mb-2 ml-4 size-20 rounded-full object-cover" />
+            )}
             <div className="mb-1 text-sm font-semibold text-brand-red-dark">Ondersteuning</div>
-            <Rich value={texts.support} />
+            <Rich images={img} value={texts.support} />
           </div>
         )}
       </Section>
       <Section title="Communicatieplan" className="print:break-before-page">
-        <Rich value={texts.communication} empty="Beschrijf hoe de interne en externe communicatie is geregeld." canEdit={canEdit} />
+        <Photo id={img.communication} />
+        <Rich images={img} value={texts.communication} empty="Beschrijf hoe de interne en externe communicatie is geregeld." canEdit={canEdit} />
         {texts.channels && (
           <>
             <h4 className="mt-4 mb-2 font-semibold">Middelen</h4>
-            <Rich value={texts.channels} />
+            <Rich images={img} value={texts.channels} />
           </>
         )}
         {texts.audienceExternal && (
           <>
             <h4 className="mt-4 mb-2 font-semibold">Externe doelgroep</h4>
-            <Rich value={texts.audienceExternal} />
+            <Rich images={img} value={texts.audienceExternal} />
           </>
         )}
         {texts.audienceInternal && (
           <>
             <h4 className="mt-4 mb-2 font-semibold">Interne doelgroep</h4>
-            <Rich value={texts.audienceInternal} />
+            <Rich images={img} value={texts.audienceInternal} />
           </>
         )}
       </Section>
       <Section title="Verantwoordelijke en planning">
-        <Rich value={texts.commPlanning} empty="Vul per communicatiemiddel de planning en de verantwoordelijke in." canEdit={canEdit} />
+        <Rich images={img} value={texts.commPlanning} empty="Vul per communicatiemiddel de planning en de verantwoordelijke in." canEdit={canEdit} />
       </Section>
 
       <Invalshoek id="d" letter="D" title="Samenwerking" subtitle="Inventarisatie kennis- en samenwerkingsbehoeftes" />
       <Section title="Inventarisatie kennis- en samenwerkingsbehoeftes">
-        <Rich value={texts.collaboration} empty="Beschrijf de kennis- en samenwerkingsbehoeftes." canEdit={canEdit} />
+        <Photo id={img.collaboration} />
+        <Rich images={img} value={texts.collaboration} empty="Beschrijf de kennis- en samenwerkingsbehoeftes." canEdit={canEdit} />
       </Section>
       <Section title="Samenwerkingsverbanden">
+        <Photo id={img.partnersText} />
         {pipeTable(texts.partners).length ? (
           <ul className="grid gap-2 sm:grid-cols-2">
             {pipeTable(texts.partners).map((r, i) => (
@@ -628,13 +671,21 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         ) : (
           <Empty text="Vul de samenwerkingsverbanden in (één per regel)." canEdit={canEdit} />
         )}
-        <Rich value={texts.partnersText} className="mt-4" />
+        <Rich images={img} value={texts.partnersText} className="mt-4" />
       </Section>
 
       <section className="mt-10 rounded-2xl border border-neutral-200 bg-white px-8 py-12 text-center print:break-before-page">
+        {img.closing && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={reportImageUrl(img.closing)}
+            alt=""
+            className="mx-auto mb-8 h-56 w-full max-w-2xl rounded-[2.5rem] rounded-tr-[7rem] object-cover sm:h-80 print:h-[120mm]"
+          />
+        )}
         <div className="mx-auto mb-4 h-1 w-16 rounded bg-brand-red" aria-hidden />
         <h2 className="text-3xl font-bold text-neutral-900">Bedankt voor het lezen</h2>
-        <Rich value={texts.closing} className="mx-auto mt-3 max-w-xl text-base" />
+        <Rich images={img} value={texts.closing} className="mx-auto mt-3 max-w-xl text-base" />
         <p className="mt-6 text-xs text-neutral-500">
           Rouwmaat Groep · CO2-jaarverslag {year} · cijfers uit het IMS ({EMISSION_TYPE_LABEL[inv.type]}), stand{" "}
           {new Date().toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam" })}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emissionSummary, fuelSummary, majorEnergyStreams, pipeTable, richBlocks } from "@/lib/co2-report";
+import { emissionSummary, fuelSummary, majorEnergyStreams, parseReportImages, pipeTable, richBlocks } from "@/lib/co2-report";
 
 const line = (name: string, quantity: number, unit = "liter", group = "Brandstofverbruik wagenpark") => ({ name, unit, scope: 1, group, quantity, kg: 0 });
 
@@ -100,5 +100,16 @@ test("majorEnergyStreams: grootste stromen tot en met 80%", () => {
       { name: "c", gj: 20 },
     ]).length,
     2,
+  );
+});
+
+test("richBlocks: foto op een eigen regel en fotokoppelingen", () => {
+  const b = richBlocks("### Maatregel 1\n[foto:maatregel1]\nTekst");
+  assert.deepEqual(b[1], { kind: "img", slot: "maatregel1" });
+  assert.deepEqual(
+    parseReportImages('{"cover":"0d8f1c3e-1111-4222-8333-944455556666","onbekend":"0d8f1c3e-1111-4222-8333-944455556666","statement":"geen-id"}'),
+    {
+      cover: "0d8f1c3e-1111-4222-8333-944455556666",
+    },
   );
 });
