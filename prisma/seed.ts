@@ -9,7 +9,11 @@
  * in via Normenbeheer (de normteksten zelf zijn auteursrechtelijk beschermd).
  */
 import { PrismaClient, type NormCategory } from "@prisma/client";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { determineAspectSignificance, parseSignificanceRule, SIGNIFICANCE_RULE_KEY } from "../src/lib/aspects";
+import { CO2_REPORT_KEY, REPORT_IMAGES_KEY, parseReportImages, parseReportTexts, reportTextSchema, textsFromFile } from "../src/lib/co2-report";
 
 const prisma = new PrismaClient();
 
@@ -303,7 +307,84 @@ async function main() {
     await seedDemoCo2();
   }
   await recalcAspectSignificance();
+  await seedReportTexts();
   console.log("Seed klaar.");
+}
+
+/** Versie van de standaardteksten/-foto's van het CO2-jaarverslag; ophogen om nieuwe lege onderdelen nog eens aan te vullen. */
+const REPORT_SEED_VERSION = "2025-1";
+const REPORT_SEED_KEY = "co2.report.seeded";
+
+/**
+ * Teksten en foto's van het CO2-jaarverslag 2025 (zonder persoonsgegevens; `prisma/data/co2-jaarverslag`) één keer aanvullen:
+ * alleen onderdelen die nog leeg zijn, nooit wat QHSE al heeft ingevuld. Daarna niet opnieuw (marker `co2.report.seeded`),
+ * zodat een bewust leeggemaakt onderdeel leeg blijft.
+ */
+async function seedReportTexts() {
+  const dir = join(process.cwd(), "prisma", "data", "co2-jaarverslag");
+  const file = join(dir, "teksten.json");
+  if (!existsSync(file)) return;
+  const done = await prisma.appSetting.findUnique({ where: { key: REPORT_SEED_KEY } });
+  if (done?.value === REPORT_SEED_VERSION) return;
+  console.log("Seed: teksten en foto's CO2-jaarverslag (alleen lege onderdelen)…");
+
+  const defaults = textsFromFile(readFileSync(file, "utf8"));
+  const current = parseReportTexts((await prisma.appSetting.findUnique({ where: { key: CO2_REPORT_KEY } }))?.value);
+  const merged = { ...current };
+  let filled = 0;
+  for (const [k, v] of Object.entries(defaults) as [keyof typeof current, string][]) {
+    if (!current[k]?.trim() && v) {
+      merged[k] = v;
+      filled++;
+    }
+  }
+  if (filled) {
+    const value = JSON.stringify(reportTextSchema.parse(merged));
+    await prisma.appSetting.upsert({ where: { key: CO2_REPORT_KEY }, create: { key: CO2_REPORT_KEY, value }, update: { value } });
+  }
+
+  const images = parseReportImages((await prisma.appSetting.findUnique({ where: { key: REPORT_IMAGES_KEY } }))?.value);
+  let photos = 0;
+  for (const name of [
+    "cover",
+    "organisation",
+    "boundary",
+    "legalRisk",
+    "projects",
+    "energyReview",
+    "flexibility",
+    "strategy",
+    "justification",
+    "partnersText",
+    "closing",
+    "maatregel2",
+    "maatregel3",
+    "maatregel4",
+    "maatregel5",
+  ] as const) {
+    const path = join(dir, `${name}.jpg`);
+    if (images[name] || !existsSync(path)) continue;
+    const data = new Uint8Array(readFileSync(path));
+    const hash = createHash("sha256").update(data).digest("hex");
+    const img = await prisma.reviewImage.upsert({
+      where: { hash },
+      create: { hash, role: "report", mime: "image/jpeg", data, name },
+      update: {},
+      select: { id: true },
+    });
+    images[name] = img.id;
+    photos++;
+  }
+  if (photos) {
+    const value = JSON.stringify(images);
+    await prisma.appSetting.upsert({ where: { key: REPORT_IMAGES_KEY }, create: { key: REPORT_IMAGES_KEY, value }, update: { value } });
+  }
+  await prisma.appSetting.upsert({
+    where: { key: REPORT_SEED_KEY },
+    create: { key: REPORT_SEED_KEY, value: REPORT_SEED_VERSION },
+    update: { value: REPORT_SEED_VERSION },
+  });
+  console.log(`  ${filled} tekst(en) en ${photos} foto('s) aangevuld.`);
 }
 
 /**
