@@ -85,7 +85,8 @@ export default async function CriteriaPage() {
                           c.onlyWithoutVca && "alleen zonder geldig VCA",
                           c.deriveFrom && `afgeleid uit ${SUPPLIER_CERT_KIND_LABEL[c.deriveFrom]}`,
                           c.helpSource === "complaints" && "hulpgetal: klachten",
-                          c.helpSource === "incidents" && "hulpgetal: incidenten",
+                          c.helpSource === "incidents" && "hulpgetal: veiligheidsincidenten",
+                          c.helpSource === "environment" && "hulpgetal: milieu-incidenten",
                         ]
                           .filter(Boolean)
                           .join(" · ") || "—"}
@@ -160,7 +161,8 @@ function CriterionForm({ action, c, reset }: { action: (fd: FormData) => Promise
         <select name="helpSource" defaultValue={c?.helpSource ?? ""} className="input">
           <option value="">—</option>
           <option value="complaints">Klachten en afwijkingen</option>
-          <option value="incidents">Incidenten</option>
+          <option value="incidents">Veiligheidsincidenten</option>
+          <option value="environment">Milieu-incidenten</option>
         </select>
       </Field>
       <div className="space-y-1 self-end pb-1 text-sm">

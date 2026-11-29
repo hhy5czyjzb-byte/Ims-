@@ -170,7 +170,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
                 {!s.certificates.length && (
                   <tr>
                     <td colSpan={5} className="text-neutral-500">
-                      Nog geen certificaten. Zonder geldig VCA-certificaat worden ook de VCA-criteria beoordeeld.
+                      Nog geen certificaten. Zonder geldig VCA-certificaat wordt ook de veiligheidszorg (RI&E, opleidingen, keuringen) beoordeeld.
                     </td>
                   </tr>
                 )}

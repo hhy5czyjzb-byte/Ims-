@@ -173,7 +173,7 @@ export default async function SupplierEvaluationsPage({ searchParams }: { search
               <th>Status</th>
               <th>Kwaliteit</th>
               <th>Milieu</th>
-              <th>VCA</th>
+              <th>Veiligheid</th>
               <th>Eindoordeel</th>
               <th className="print:hidden" />
             </tr>
@@ -202,7 +202,10 @@ export default async function SupplierEvaluationsPage({ searchParams }: { search
                 <td>
                   <LightDot light={e.lights.ENVIRONMENT} />
                 </td>
-                <td>{e.vca ? <span className="text-xs text-neutral-500">VCA-gecertificeerd</span> : <LightDot light={e.lights.VCA} />}</td>
+                <td>
+                  <LightDot light={e.lights.VCA} />
+                  {e.vca && <div className="text-xs text-neutral-500">VCA-gecertificeerd</div>}
+                </td>
                 <td>
                   <VerdictBadge verdict={e.verdict} proposed={e.proposed} />
                   {e.openActions > 0 && <div className="text-xs text-neutral-500">{e.openActions} open actie(s)</div>}

@@ -460,7 +460,8 @@ export const SUPPLIER_STATUS_LABEL: Record<SupplierStatus, string> = {
   REJECTED: "Afgekeurd",
 };
 export const SUPPLIER_CERT_KIND_LABEL: Record<SupplierCertificateKind, string> = { VCA: "VCA", ISO14001: "ISO 14001", ISO9001: "ISO 9001", OTHER: "Overig" };
-export const SUPPLIER_CRITERION_CATEGORY_LABEL: Record<SupplierCriterionCategory, string> = { QUALITY: "Kwaliteit", ENVIRONMENT: "Milieu", VCA: "VCA" };
+/** De categorie VCA heet in de app "Veiligheid" (criteria met `onlyWithoutVca` vervallen bij een geldig VCA-certificaat). */
+export const SUPPLIER_CRITERION_CATEGORY_LABEL: Record<SupplierCriterionCategory, string> = { QUALITY: "Kwaliteit", ENVIRONMENT: "Milieu", VCA: "Veiligheid" };
 export const SUPPLIER_SCORE_TYPE_LABEL: Record<SupplierScoreType, string> = { GMS: "Goed / Matig / Slecht", YES_NO: "Ja / Nee" };
 export const SUPPLIER_ROUND_STATUS_LABEL: Record<SupplierRoundStatus, string> = { OPEN: "Open", CLOSED: "Afgesloten" };
 export const SUPPLIER_EVALUATION_STATUS_LABEL: Record<SupplierEvaluationStatus, string> = {

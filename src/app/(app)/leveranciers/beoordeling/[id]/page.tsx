@@ -51,7 +51,7 @@ export const metadata = { title: "Leveranciersbeoordeling" };
 const STEPS: { key: string; label: string; category?: SupplierCriterionCategory }[] = [
   { key: "kwaliteit", label: "Kwaliteit", category: "QUALITY" },
   { key: "milieu", label: "Milieu", category: "ENVIRONMENT" },
-  { key: "vca", label: "VCA", category: "VCA" },
+  { key: "vca", label: "Veiligheid", category: "VCA" },
   { key: "afronden", label: "Afronden" },
 ];
 
@@ -61,6 +61,7 @@ const BUTTON: Record<ScoreValue, string> = {
   S: "peer-checked:bg-brand-red peer-checked:border-brand-red",
   JA: "peer-checked:bg-green-600 peer-checked:border-green-600",
   NEE: "peer-checked:bg-amber-500 peer-checked:border-amber-500",
+  NVT: "peer-checked:bg-neutral-500 peer-checked:border-neutral-500",
 };
 const VALUE_CLASS: Record<string, string> = {
   G: "bg-green-100 text-green-800",
@@ -68,6 +69,7 @@ const VALUE_CLASS: Record<string, string> = {
   M: "bg-amber-100 text-amber-900",
   NEE: "bg-amber-100 text-amber-900",
   S: "bg-red-100 text-red-800",
+  NVT: "bg-neutral-100 text-neutral-600",
 };
 
 export default async function SupplierEvaluationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ stap?: string }> }) {
@@ -131,7 +133,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
         <span className="text-xs text-neutral-500">Stap {STEPS.indexOf(s) + 1}</span>
         <span className={`font-semibold ${active ? "text-brand-red-dark" : "text-neutral-900"}`}>{s.label}</span>
         {s.category ? (
-          s.category === "VCA" && vca ? (
+          s.category === "VCA" && !rows.length ? (
             <span className="text-xs text-neutral-500">vervalt: VCA-gecertificeerd</span>
           ) : (
             <span className="flex items-center gap-2 text-xs text-neutral-600">
@@ -220,7 +222,8 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
         <div className="card py-3">
           <div className="mb-1 font-semibold">Meldingen over deze leverancier in {e.round.year}</div>
           <p>
-            Klachten en afwijkingen: <strong>{help.complaints}</strong> · Incidenten: <strong>{help.incidents}</strong>
+            Klachten en afwijkingen: <strong>{help.complaints}</strong> · Veiligheidsincidenten: <strong>{help.incidents}</strong> · Milieu-incidenten:{" "}
+            <strong>{help.environment}</strong>
           </p>
           <p className="mt-1 text-xs text-neutral-500">
             Uit Meldingen, waar &ldquo;Betreft leverancier/onderaannemer&rdquo; is ingevuld.{" "}
@@ -232,15 +235,18 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
       {step.category && (
         <section className="card">
           <h2 className="mb-1">{SUPPLIER_CRITERION_CATEGORY_LABEL[step.category]}</h2>
-          {step.category === "VCA" && vca ? (
+          {step.category === "VCA" && !visible.some((x) => x.category === "VCA") ? (
             <p className="text-sm text-neutral-700">
               Deze stap vervalt: de leverancier heeft een geldig VCA-certificaat
-              {vcaCert?.validUntil ? ` (tot ${formatDate(vcaCert.validUntil)})` : ""}. De VCA-criteria gelden alleen voor leveranciers zonder geldig
-              VCA-certificaat.
+              {vcaCert?.validUntil ? ` (tot ${formatDate(vcaCert.validUntil)})` : ""}. De veiligheidsvragen die alleen zonder geldig VCA-certificaat gelden,
+              vervallen.
             </p>
           ) : canFill ? (
             <Form key={`${id}-${step.key}`} action={saveScores.bind(null, id)} className="space-y-4">
-              <p className="text-sm text-neutral-600">Kies per criterium Goed, Matig of Slecht. Bij Matig of Slecht is een toelichting verplicht.</p>
+              <p className="text-sm text-neutral-600">
+                Kies per vraag Goed, Matig of Slecht. Bij Matig of Slecht is een toelichting verplicht. Past een vraag niet bij deze leverancier, kies dan
+                n.v.t. (telt niet mee).
+              </p>
               {visible
                 .filter((s) => s.category === step.category)
                 .map((s) => {
@@ -252,14 +258,14 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                       <legend className="px-1 font-medium">{s.description}</legend>
                       <div className="flex flex-wrap items-start gap-4">
                         <div className="flex gap-2" role="radiogroup" aria-label={s.description}>
-                          {values.map((v) => (
-                            <label key={v} className="cursor-pointer">
+                          {[...values, "NVT" as const].map((v) => (
+                            <label key={v} className="cursor-pointer" title={v === "NVT" ? "Niet van toepassing: telt niet mee" : undefined}>
                               <input type="radio" name={`v_${s.id}`} value={v} defaultChecked={current === v} className="peer sr-only" />
                               <span
                                 className={`flex h-14 min-w-14 flex-col items-center justify-center rounded-lg border-2 border-neutral-300 bg-white px-3 text-lg font-bold text-neutral-700 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-red ${BUTTON[v]}`}
                               >
-                                {v === "JA" ? "Ja" : v === "NEE" ? "Nee" : v}
-                                <span className="text-[10px] font-normal">{s.scoreType === "GMS" ? SCORE_LABEL[v] : ""}</span>
+                                {v === "JA" ? "Ja" : v === "NEE" ? "Nee" : v === "NVT" ? <span className="text-sm">n.v.t.</span> : v}
+                                <span className="text-[10px] font-normal">{s.scoreType === "GMS" && v !== "NVT" ? SCORE_LABEL[v] : ""}</span>
                               </span>
                             </label>
                           ))}
@@ -286,8 +292,13 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                           )}
                           {s.helpSource && (
                             <p className="mt-1 text-xs text-neutral-500">
-                              Hulp: {s.helpSource === "complaints" ? `${help.complaints} klacht(en)/afwijking(en)` : `${help.incidents} incident(en)`} over deze
-                              leverancier in {e.round.year} in Meldingen.
+                              Hulp:{" "}
+                              {s.helpSource === "complaints"
+                                ? `${help.complaints} klacht(en)/afwijking(en)`
+                                : s.helpSource === "environment"
+                                  ? `${help.environment} milieu-incident(en)`
+                                  : `${help.incidents} ongeval(len), bijna-ongeval(len) of onveilige situatie(s)`}{" "}
+                              over deze leverancier in {e.round.year} in Meldingen.
                             </p>
                           )}
                         </div>
@@ -298,7 +309,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
               <div className="sticky bottom-0 -mx-1 flex flex-wrap gap-2 bg-white/90 px-1 py-3 backdrop-blur">
                 <SubmitButton variant="secondary">Opslaan als concept</SubmitButton>
                 {nextStep && (
-                  <SubmitButton name="next" value={vca && nextStep.key === "vca" ? "afronden" : nextStep.key}>
+                  <SubmitButton name="next" value={nextStep.key === "vca" && !visible.some((x) => x.category === "VCA") ? "afronden" : nextStep.key}>
                     Opslaan en verder →
                   </SubmitButton>
                 )}
@@ -333,7 +344,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                     return (
                       <tr key={cat}>
                         <td>{SUPPLIER_CRITERION_CATEGORY_LABEL[cat]}</td>
-                        {cat === "VCA" && vca ? (
+                        {cat === "VCA" && !rows.length ? (
                           <td colSpan={5} className="text-xs text-neutral-500">
                             vervalt (geldig VCA-certificaat)
                           </td>

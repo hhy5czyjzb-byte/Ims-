@@ -30,7 +30,7 @@ export type EvaluationIn = {
 
 const PREFIX: Record<SupplierCriterionCategory, string> = { QUALITY: "K", ENVIRONMENT: "M", VCA: "V" };
 /** Weergave van een score in de matrix. */
-export const CELL: Record<string, string> = { G: "G", M: "M", S: "S", JA: "Ja", NEE: "Nee" };
+export const CELL: Record<string, string> = { G: "G", M: "M", S: "S", JA: "Ja", NEE: "Nee", NVT: "n.v.t." };
 
 export function roundMatrix(evaluations: readonly EvaluationIn[]) {
   // Kolommen: alle criteria die in de ronde voorkomen, per categorie op volgorde.

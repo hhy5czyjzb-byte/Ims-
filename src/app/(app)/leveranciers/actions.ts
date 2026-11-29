@@ -543,7 +543,7 @@ const criterionSchema = z.object({
     .optional()
     .transform((v) => v || null),
   helpSource: z
-    .union([z.enum(["complaints", "incidents"]), z.literal("")])
+    .union([z.enum(["complaints", "incidents", "environment"]), z.literal("")])
     .optional()
     .transform((v) => v || null),
 });

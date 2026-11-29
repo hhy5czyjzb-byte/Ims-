@@ -73,7 +73,7 @@ export default async function RoundAppendixPage({ params }: { params: Promise<{ 
           </p>
           <p className="text-neutral-600">
             Regels: afgekeurd bij {thresholds.rejectS}+ × S; voorwaardelijk bij {thresholds.conditionalS}+ × S of {thresholds.conditionalM}+ × M; Ja = G, Nee =
-            M. VCA-criteria alleen zonder geldig VCA-certificaat.
+            M. Veiligheidszorg (V3) alleen zonder geldig VCA-certificaat; n.v.t. telt niet mee.
           </p>
         </div>
       </section>

@@ -99,8 +99,8 @@ test("versie, certificaatstatus, achterstallig en geplakte namen", () => {
   assert.equal(isOverdue({ status: "DRAFT", round: { dueDate: d("2025-12-31"), status: "OPEN" } }, today), true);
   assert.equal(isOverdue({ status: "RELEASED", round: { dueDate: d("2025-12-31"), status: "OPEN" } }, today), false);
   assert.deepEqual(parseNameList("ACV\n  Testo \n\nacv\nRexel / Onexis;Jumo"), ["ACV", "Testo", "Rexel / Onexis", "Jumo"]);
-  assert.equal(DEFAULT_CRITERIA.length, 21);
-  assert.equal(DEFAULT_CRITERIA.filter((c) => c.onlyWithoutVca).length, 8);
+  assert.equal(DEFAULT_CRITERIA.length, 10);
+  assert.equal(DEFAULT_CRITERIA.filter((c) => c.onlyWithoutVca).length, 1);
 });
 
 test("bijlage per ronde: criteria als kolommen met codes, n.v.t. bij VCA-gecertificeerd, aantallen en oordelen", async () => {
@@ -154,4 +154,12 @@ test("bijlage per ronde: criteria als kolommen met codes, n.v.t. bij VCA-gecerti
   assert.deepEqual(m.rows[1].notes, [{ code: "K1", description: "Kwaliteit", value: "M", note: "Eén keer te laat" }]);
   assert.deepEqual(m.rows[0].counts, { G: 1, M: 1, S: 1, open: 0 });
   assert.deepEqual(m.verdicts, { APPROVED: 1, CONDITIONAL: 0, REJECTED: 0, open: 1 });
+});
+
+test("n.v.t.: telt niet mee in het oordeel, is geen open vraag en vraagt geen toelichting", () => {
+  assert.equal(proposeVerdict(v("G", "NVT", "NVT")), "APPROVED");
+  assert.equal(proposeVerdict(v("NVT", "NVT")), null);
+  assert.equal(categoryLight(v("NVT", "NVT")), "na");
+  assert.equal(categoryLight(v("G", "NVT")), "green");
+  assert.deepEqual(scoreProblems([{ category: "VCA", scoreType: "GMS", onlyWithoutVca: false, value: "NVT", note: "" }]), []);
 });

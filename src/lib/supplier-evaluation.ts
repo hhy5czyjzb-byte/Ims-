@@ -9,12 +9,14 @@ import type { SupplierCertificateKind, SupplierCriterionCategory, SupplierScoreT
  *   anders goedgekeurd.
  */
 
-export type ScoreValue = "G" | "M" | "S" | "JA" | "NEE";
+export type ScoreValue = "G" | "M" | "S" | "JA" | "NEE" | "NVT";
 export type Verdict = Exclude<SupplierStatus, "NEW">;
 
 export const GMS_VALUES = ["G", "M", "S"] as const;
 export const YES_NO_VALUES = ["JA", "NEE"] as const;
-export const SCORE_LABEL: Record<ScoreValue, string> = { G: "Goed", M: "Matig", S: "Slecht", JA: "Ja", NEE: "Nee" };
+export const SCORE_LABEL: Record<ScoreValue, string> = { G: "Goed", M: "Matig", S: "Slecht", JA: "Ja", NEE: "Nee", NVT: "n.v.t." };
+/** "Niet van toepassing": telt niet mee in het oordeel en is geen open vraag (bijv. veiligheid bij een groothandel). */
+export const NA_VALUE = "NVT";
 
 export const CATEGORY_ORDER: SupplierCriterionCategory[] = ["QUALITY", "ENVIRONMENT", "VCA"];
 
@@ -44,7 +46,7 @@ export function parseThresholds(raw: string | null | undefined): Thresholds {
 }
 
 export const isValidValue = (scoreType: SupplierScoreType, v: string | null | undefined): v is ScoreValue =>
-  !!v && (scoreType === "GMS" ? (GMS_VALUES as readonly string[]).includes(v) : (YES_NO_VALUES as readonly string[]).includes(v));
+  !!v && (v === NA_VALUE || (scoreType === "GMS" ? (GMS_VALUES as readonly string[]).includes(v) : (YES_NO_VALUES as readonly string[]).includes(v)));
 
 /** Telt als G, M of S voor het eindoordeel (JA = G, NEE = M). */
 export function weight(v: string | null | undefined): "G" | "M" | "S" | null {
@@ -70,6 +72,7 @@ export function visibleScores<T extends Pick<ScoreRow, "onlyWithoutVca">>(scores
 export function countWeights(scores: readonly Pick<ScoreRow, "value">[]) {
   const c = { G: 0, M: 0, S: 0, open: 0 };
   for (const s of scores) {
+    if (s.value === NA_VALUE) continue;
     const w = weight(s.value);
     if (w) c[w]++;
     else c.open++;
@@ -90,7 +93,7 @@ export type Light = "green" | "orange" | "red" | "open" | "na";
 
 /** Stoplicht per categorie: rood bij een S, oranje bij een M (of NEE), groen als alles G is; "open" als nog niet alles is ingevuld, "na" als de categorie vervalt. */
 export function categoryLight(scores: readonly Pick<ScoreRow, "value">[]): Light {
-  if (!scores.length) return "na";
+  if (!scores.length || scores.every((x) => x.value === NA_VALUE)) return "na";
   const c = countWeights(scores);
   if (c.S) return "red";
   if (c.open) return "open";
@@ -155,36 +158,27 @@ export function certificateState(validUntil: Date | null | undefined, today: Dat
 export const isOverdue = (e: { status: string; round: { dueDate: Date; status: string } }, today: Date = new Date()) =>
   e.status !== "RELEASED" && e.round.status === "OPEN" && e.round.dueDate.getTime() < today.getTime();
 
-/** Standaardcriteria (zoals de huidige Excel); de seed zet ze één keer in de database. */
+/** Standaardcriteria: 10 algemene vragen; de seed zet ze in de database (`CRITERIA_SET_VERSION`). */
+export const CRITERIA_SET_VERSION = "2026-1";
+export type HelpSource = "complaints" | "incidents" | "environment";
 export const DEFAULT_CRITERIA: {
   category: SupplierCriterionCategory;
   description: string;
   scoreType: SupplierScoreType;
   onlyWithoutVca?: boolean;
   deriveFrom?: SupplierCertificateKind;
-  helpSource?: "complaints" | "incidents";
+  helpSource?: HelpSource;
 }[] = [
-  { category: "QUALITY", description: "Kwaliteit geleverde producten/diensten", scoreType: "GMS" },
-  { category: "QUALITY", description: "Prijs-kwaliteitverhouding", scoreType: "GMS" },
-  { category: "QUALITY", description: "Leverbetrouwbaarheid", scoreType: "GMS" },
-  { category: "QUALITY", description: "Flexibiliteit bij speciale wensen", scoreType: "GMS" },
-  { category: "QUALITY", description: "Juistheid documenten", scoreType: "GMS" },
-  { category: "QUALITY", description: "Communicatie en bereikbaarheid", scoreType: "GMS" },
-  { category: "QUALITY", description: "Aantal klachten", scoreType: "GMS", helpSource: "complaints" },
-  { category: "QUALITY", description: "Oplossen van klachten", scoreType: "GMS", helpSource: "complaints" },
-  { category: "ENVIRONMENT", description: "Komt actief met (milieu)verbetervoorstellen", scoreType: "GMS" },
-  { category: "ENVIRONMENT", description: "Heeft ISO 14001 of gelijkwaardig", scoreType: "YES_NO", deriveFrom: "ISO14001" },
-  { category: "ENVIRONMENT", description: "Voert afval correct af", scoreType: "GMS" },
-  { category: "ENVIRONMENT", description: "Gebruikt duurzame materialen", scoreType: "GMS" },
-  { category: "ENVIRONMENT", description: "Gaat bewust om met energie", scoreType: "GMS" },
-  { category: "VCA", description: "RI&E, TRA en LMRA in orde", scoreType: "GMS", onlyWithoutVca: true },
-  { category: "VCA", description: "Opleidingen en taalbeheersing in orde", scoreType: "GMS", onlyWithoutVca: true },
-  { category: "VCA", description: "Toolboxen en bewustzijn", scoreType: "GMS", onlyWithoutVca: true },
-  { category: "VCA", description: "Werkplekinspecties", scoreType: "GMS", onlyWithoutVca: true },
-  { category: "VCA", description: "PMO", scoreType: "GMS", onlyWithoutVca: true },
-  { category: "VCA", description: "Gereedschappen en PBM", scoreType: "GMS", onlyWithoutVca: true },
-  { category: "VCA", description: "Beoordeling sub-onderaannemers", scoreType: "GMS", onlyWithoutVca: true },
-  { category: "VCA", description: "Incidenten", scoreType: "GMS", onlyWithoutVca: true, helpSource: "incidents" },
+  { category: "QUALITY", description: "Kwaliteit van het product of de dienst", scoreType: "GMS" },
+  { category: "QUALITY", description: "Levering en planning (op tijd, volgens afspraak)", scoreType: "GMS" },
+  { category: "QUALITY", description: "Documenten en administratie (bonnen, certificaten, facturen)", scoreType: "GMS" },
+  { category: "QUALITY", description: "Communicatie en samenwerking", scoreType: "GMS" },
+  { category: "QUALITY", description: "Afhandeling van klachten en afwijkingen", scoreType: "GMS", helpSource: "complaints" },
+  { category: "ENVIRONMENT", description: "Omgang met afval en materialen", scoreType: "GMS" },
+  { category: "ENVIRONMENT", description: "Energie, uitstoot en milieu-incidenten", scoreType: "GMS", helpSource: "environment" },
+  { category: "VCA", description: "Veilig werken (regels, LMRA, PBM)", scoreType: "GMS" },
+  { category: "VCA", description: "Incidenten en onveilige situaties", scoreType: "GMS", helpSource: "incidents" },
+  { category: "VCA", description: "Veiligheidszorg op orde (RI&E, opleidingen, keuringen)", scoreType: "GMS", onlyWithoutVca: true },
 ];
 
 /** Namen uit een geplakte lijst (één per regel; ook puntkomma/tab), zonder lege en dubbele regels. */

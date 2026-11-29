@@ -10,6 +10,7 @@ import {
   THRESHOLDS_KEY,
   visibleScores,
   type Light,
+  type HelpSource,
   type Thresholds,
 } from "@/lib/supplier-evaluation";
 
@@ -20,19 +21,22 @@ export const getThresholds = cache(async (): Promise<Thresholds> => {
   return parseThresholds(row?.value);
 });
 
-/** Klachten en afwijkingen ("Aantal klachten") en incidenten ("Incidenten") uit Meldingen. */
-export const HELP_TYPES: Record<"complaints" | "incidents", ReportType[]> = {
+/** Hulpgetallen uit Meldingen: klachten en afwijkingen, veiligheidsincidenten en milieu-incidenten. */
+export const HELP_TYPES: Record<HelpSource, ReportType[]> = {
   complaints: ["COMPLAINT", "NONCONFORMITY"],
-  incidents: ["ACCIDENT", "NEAR_MISS", "UNSAFE_SITUATION", "ENVIRONMENTAL_INCIDENT"],
+  incidents: ["ACCIDENT", "NEAR_MISS", "UNSAFE_SITUATION"],
+  environment: ["ENVIRONMENTAL_INCIDENT"],
 };
 
 /** Aantal meldingen van deze leverancier in het jaar, per hulpbron. */
 export async function helpCounts(supplierId: string, year: number) {
   const range = { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) };
-  const [complaints, incidents] = await Promise.all(
-    (["complaints", "incidents"] as const).map((k) => prisma.report.count({ where: { supplierId, type: { in: HELP_TYPES[k] }, occurredAt: range } })),
+  const [complaints, incidents, environment] = await Promise.all(
+    (["complaints", "incidents", "environment"] as const).map((k) =>
+      prisma.report.count({ where: { supplierId, type: { in: HELP_TYPES[k] }, occurredAt: range } }),
+    ),
   );
-  return { complaints, incidents };
+  return { complaints, incidents, environment };
 }
 
 /** Beoordelingsdatum voor certificaten: de ingevulde datum, anders vandaag (of het einde van de ronde als dat eerder is). */

@@ -346,21 +346,32 @@ const SEEDED_PHOTO_HASHES = new Set([
  * aanvullen: alleen onderdelen die nog leeg zijn, nooit wat QHSE al heeft ingevuld. Daarna niet opnieuw (marker
  * `co2.report.seeded`), zodat een bewust leeggemaakt onderdeel leeg blijft. Foto's voegt QHSE zelf toe in de app.
  */
-/** Criteria leveranciersbeoordeling (zoals de huidige Excel): alleen als er nog geen criteria zijn. Leveranciers zelf niet (klantgegevens). */
+/**
+ * Criteria leveranciersbeoordeling: de standaardset (`DEFAULT_CRITERIA`, versie `CRITERIA_SET_VERSION`). Een nieuwe versie
+ * vervangt de criteria alleen als er nog geen beoordelingen mee zijn ingevuld; anders blijven ze (en hun scores) staan.
+ * Leveranciers zelf niet (klantgegevens).
+ */
 async function seedSupplierCriteria() {
-  if (await prisma.supplierCriterion.count()) return;
-  const { DEFAULT_CRITERIA } = await import("../src/lib/supplier-evaluation");
-  await prisma.supplierCriterion.createMany({
-    data: DEFAULT_CRITERIA.map((c, i) => ({
-      category: c.category,
-      description: c.description,
-      scoreType: c.scoreType,
-      onlyWithoutVca: c.onlyWithoutVca ?? false,
-      deriveFrom: c.deriveFrom ?? null,
-      helpSource: c.helpSource ?? null,
-      sortOrder: (i + 1) * 10,
-    })),
-  });
+  const { CRITERIA_SET_VERSION, DEFAULT_CRITERIA } = await import("../src/lib/supplier-evaluation");
+  const key = "suppliers.criteria.set";
+  const marker = await prisma.appSetting.findUnique({ where: { key } });
+  if (marker?.value === CRITERIA_SET_VERSION) return;
+  const used = await prisma.supplierScore.count({ where: { criterionId: { not: null } } });
+  if (!used) {
+    await prisma.supplierCriterion.deleteMany();
+    await prisma.supplierCriterion.createMany({
+      data: DEFAULT_CRITERIA.map((c, i) => ({
+        category: c.category,
+        description: c.description,
+        scoreType: c.scoreType,
+        onlyWithoutVca: c.onlyWithoutVca ?? false,
+        deriveFrom: c.deriveFrom ?? null,
+        helpSource: c.helpSource ?? null,
+        sortOrder: (i + 1) * 10,
+      })),
+    });
+  }
+  await prisma.appSetting.upsert({ where: { key }, create: { key, value: CRITERIA_SET_VERSION }, update: { value: CRITERIA_SET_VERSION } });
 }
 
 /** Keuzelijsten (Stamgegevens): standaardwaarden alleen voor lijsten die nog helemaal leeg zijn. */

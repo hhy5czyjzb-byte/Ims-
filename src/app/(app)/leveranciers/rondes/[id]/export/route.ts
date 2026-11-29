@@ -77,7 +77,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       "Regels eindoordeel",
       `Afgekeurd bij ${thresholds.rejectS}+ × S; voorwaardelijk bij ${thresholds.conditionalS}+ × S of ${thresholds.conditionalM}+ × M; anders goedgekeurd. Ja telt als G, Nee als M. Afwijken alleen met reden.`,
     ],
-    ["VCA-criteria", "Alleen beoordeeld bij leveranciers zonder geldig VCA-certificaat (anders n.v.t.)."],
+    ["n.v.t.", "Niet van toepassing (telt niet mee). Vragen 'alleen zonder geldig VCA-certificaat' vervallen bij een geldig VCA-certificaat."],
   ];
   const legend: XCell[][] = [
     ["Code", "Categorie", "Criterium"],
@@ -107,9 +107,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       landscape: true,
       widths: [26, 13, 16, 11, 11, ...m.columns.map(() => 5), 5, 5, 5, 13, 14, 24, 30],
       tables: [{ rows: matrix, headerRows: 1, autoFilter: m.rows.length > 0 }],
-      notes: [
-        `Criteria: ${m.columns.map((c) => `${c.code} ${c.description}`).join(" · ")}. VCA-criteria (V) alleen zonder geldig VCA-certificaat, anders n.v.t.`,
-      ],
+      notes: [`Criteria: ${m.columns.map((c) => `${c.code} ${c.description}`).join(" · ")}. n.v.t. = niet van toepassing, telt niet mee.`],
     },
     {
       name: "Samenvatting",
