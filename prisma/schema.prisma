@@ -21,6 +21,8 @@ enum Role {
   QHSE
   DIRECTIE
   MIDDENKADER
+  /// Externe of interne auditor: mag alles bekijken, niets wijzigen.
+  AUDITOR
 }
 
 model User {
@@ -33,9 +35,13 @@ model User {
   jobFunction   JobFunction? @relation(fields: [jobFunctionId], references: [id], onDelete: SetNull)
   active        Boolean      @default(true)
   lastLoginAt   DateTime?
+  /// Wachtwoord (scrypt) voor de inlog met e-mail en wachtwoord; leeg = kan zo niet inloggen.
+  passwordHash  String?
+  passwordSetAt DateTime?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
+  passwordTokens           PasswordToken[]
   ownedActions             Action[]               @relation("ActionOwner")
   createdActions           Action[]               @relation("ActionCreatedBy")
   ownedProcesses           Process[]              @relation("ProcessOwner")
@@ -1553,4 +1559,20 @@ model Co2ReportVersion {
   createdAt      DateTime @default(now())
 
   @@index([year])
+}
+
+/// Eenmalige link om een wachtwoord in te stellen (uitnodiging of wachtwoord vergeten). Alleen de sha-256 van de code wordt bewaard.
+model PasswordToken {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// INVITE (uitnodiging) of RESET (wachtwoord vergeten)
+  purpose     String
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
 }

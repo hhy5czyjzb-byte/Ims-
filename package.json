@@ -44,6 +44,7 @@
     "mammoth": "1.13.0",
     "next": "15.5.29",
     "next-auth": "4.24.15",
+    "nodemailer": "10.5.0",
     "pptxgenjs": "4.0.1",
     "react": "19.2.9",
     "react-dom": "19.2.9",
@@ -55,6 +56,7 @@
     "@eslint/eslintrc": "3.3.7",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "22.20.7",
+    "@types/nodemailer": "8.0.2",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
     "@types/sanitize-html": "2.16.2",
@@ -70,6 +72,7 @@
     "postcss": "8.5.33",
     "effect": "3.22.5",
     "deepmerge-ts": "8.0.2",
-    "image-size": "2.0.4"
+    "image-size": "2.0.4",
+    "nodemailer": "$nodemailer"
   }
 }

@@ -42,6 +42,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </div>
             </div>
           </div>
+          {user.role === "AUDITOR" && (
+            <p className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 print:hidden">
+              Je bent ingelogd als <strong>auditor</strong>: je kunt alles bekijken, afdrukken en downloaden, maar niets wijzigen.
+            </p>
+          )}
           {children}
         </div>
       </main>

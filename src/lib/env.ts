@@ -10,6 +10,7 @@ export const env = {
     qhse: process.env.ENTRA_GROUP_QHSE || undefined,
     directie: process.env.ENTRA_GROUP_DIRECTIE || undefined,
     middenkader: process.env.ENTRA_GROUP_MIDDENKADER || undefined,
+    auditor: process.env.ENTRA_GROUP_AUDITOR || undefined,
   },
   sharePoint: {
     siteId: process.env.SHAREPOINT_SITE_ID ?? "",

@@ -43,7 +43,7 @@ export default async function UsersPage() {
               </Field>
               <Field label="Rol">
                 <select name="role" defaultValue="MIDDENKADER" className="input">
-                  {(["MIDDENKADER", "DIRECTIE", "QHSE"] as const).map((r) => (
+                  {(["MIDDENKADER", "DIRECTIE", "QHSE", "AUDITOR"] as const).map((r) => (
                     <option key={r} value={r}>
                       {ROLE_LABEL[r]}
                     </option>
@@ -90,7 +90,17 @@ export default async function UsersPage() {
                 </td>
                 <td className="text-neutral-600">{u.email}</td>
                 <td>
-                  <Badge className={u.role === "QHSE" ? "bg-brand-red text-white" : u.role === "DIRECTIE" ? "bg-brand-grey-light text-neutral-900" : undefined}>
+                  <Badge
+                    className={
+                      u.role === "QHSE"
+                        ? "bg-brand-red text-white"
+                        : u.role === "DIRECTIE"
+                          ? "bg-brand-grey-light text-neutral-900"
+                          : u.role === "AUDITOR"
+                            ? "bg-sky-100 text-sky-900"
+                            : undefined
+                    }
+                  >
                     {ROLE_LABEL[u.role]}
                   </Badge>
                 </td>

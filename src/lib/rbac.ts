@@ -27,10 +27,13 @@ export const PERMISSIONS = {
   "review.edit": ["QHSE"],
   "review.approve": ["QHSE", "DIRECTIE"],
   "backup.manage": ["QHSE"],
-  "auditlog.view": ["QHSE"],
+  "auditlog.view": ["QHSE", "AUDITOR"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
+
+/** Auditor: mag alles bekijken (ook het logboek), niets wijzigen. De middleware weigert ook elke server-actie van een auditor. */
+export const isReadOnlyRole = (role: Role | undefined | null) => role === "AUDITOR";
 
 export function can(role: Role | undefined | null, permission: Permission): boolean {
   if (!role) return false;
@@ -39,12 +42,14 @@ export function can(role: Role | undefined | null, permission: Permission): bool
 
 /** Mag deze gebruiker deze actie wijzigen? QHSE altijd; anderen alleen als eigenaar of aanmaker. */
 export function canEditAction(user: { id: string; role: Role }, action: { ownerId: string | null; createdById: string | null }): boolean {
+  if (isReadOnlyRole(user.role)) return false;
   if (can(user.role, "actions.editAny")) return true;
   return action.ownerId === user.id || action.createdById === user.id;
 }
 
 /** Mag deze gebruiker dit risico wijzigen? QHSE altijd; middenkader alleen als eigenaar of aanmaker. */
 export function canEditRisk(user: { id: string; role: Role }, risk: { ownerId: string | null; createdById: string | null }): boolean {
+  if (isReadOnlyRole(user.role)) return false;
   if (can(user.role, "risks.editAny")) return true;
   if (!can(user.role, "risks.create")) return false;
   return risk.ownerId === user.id || risk.createdById === user.id;
@@ -52,18 +57,21 @@ export function canEditRisk(user: { id: string; role: Role }, risk: { ownerId: s
 
 /** Mag deze gebruiker een toetsing vastleggen? QHSE altijd; anderen alleen als eigenaar van de eis (directie niet). */
 export function canAssessLegal(user: { id: string; role: Role }, req: { ownerId: string | null }): boolean {
+  if (isReadOnlyRole(user.role)) return false;
   if (can(user.role, "legal.edit")) return true;
   return user.role === "MIDDENKADER" && req.ownerId === user.id;
 }
 
 /** Mag deze gebruiker de voortgang van een doelstelling beoordelen? QHSE altijd; anderen als eigenaar. */
 export function canReviewObjective(user: { id: string; role: Role }, o: { ownerId: string | null }): boolean {
+  if (isReadOnlyRole(user.role)) return false;
   if (can(user.role, "objectives.edit")) return true;
   return o.ownerId === user.id;
 }
 
 /** Mag deze gebruiker een melding wijzigen? QHSE altijd; anderen alleen als melder of behandelaar, zolang die niet is afgesloten. */
 export function canEditReport(user: { id: string; role: Role }, report: { reportedById: string | null; ownerId: string | null; status: string }): boolean {
+  if (isReadOnlyRole(user.role)) return false;
   if (can(user.role, "reports.manage")) return true;
   if (report.status === "CLOSED" || report.status === "REJECTED") return false;
   return report.reportedById === user.id || report.ownerId === user.id;
@@ -71,19 +79,24 @@ export function canEditReport(user: { id: string; role: Role }, report: { report
 
 /** Mag deze gebruiker een verbruiksregel wijzigen? QHSE altijd; middenkader alleen eigen invoer. */
 export function canEditConsumption(user: { id: string; role: Role }, c: { createdById: string | null }): boolean {
+  if (isReadOnlyRole(user.role)) return false;
   if (can(user.role, "co2.manage")) return true;
   return can(user.role, "co2.enter") && c.createdById === user.id;
 }
 
 /**
  * Leid de rol af uit de Entra ID-groep-ID's in het token.
- * Hoogste rol wint (QHSE > DIRECTIE > MIDDENKADER). Geen passende groep = geen toegang.
+ * Hoogste rol wint (QHSE > DIRECTIE > MIDDENKADER > AUDITOR). Geen passende groep = geen toegang.
  */
-export function roleFromGroups(groups: readonly string[] | undefined, config: { qhse?: string; directie?: string; middenkader?: string }): Role | null {
+export function roleFromGroups(
+  groups: readonly string[] | undefined,
+  config: { qhse?: string; directie?: string; middenkader?: string; auditor?: string },
+): Role | null {
   if (!groups?.length) return null;
   const has = (id?: string) => !!id && groups.includes(id);
   if (has(config.qhse)) return "QHSE";
   if (has(config.directie)) return "DIRECTIE";
   if (has(config.middenkader)) return "MIDDENKADER";
+  if (has(config.auditor)) return "AUDITOR";
   return null;
 }

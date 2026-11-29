@@ -321,7 +321,7 @@ export async function updateJobFunction(id: string, formData: FormData): Promise
   });
 }
 
-const ROLES = ["QHSE", "DIRECTIE", "MIDDENKADER"] as const;
+const ROLES = ["QHSE", "DIRECTIE", "MIDDENKADER", "AUDITOR"] as const;
 const userSchema = z.object({
   name: requiredText(200),
   jobFunctionId: optionalId,
@@ -386,4 +386,91 @@ export async function createUser(formData: FormData): Promise<ActionResult> {
     await logAudit({ user, action: "CREATE", entityType: "User", entityId: created.id, summary: `Gebruiker "${data.name}" toegevoegd (${data.role})` });
     revalidateMasterData();
   });
+}
+
+// ── Inloggen met e-mail en wachtwoord (wachtwoordmodus) ────────────────────────────────────────────
+
+export type PasswordLinkResult = {
+  error?: string;
+  url?: string;
+  expiresAt?: string;
+  mailed?: boolean;
+  mailError?: string | null;
+  mailto?: string;
+};
+
+/**
+ * Uitnodiging of nieuwe wachtwoordlink versturen (ook "opnieuw versturen" als iemand zijn wachtwoord vergeten is).
+ * Met een ingestelde mailserver gaat de mail direct; anders krijgt QHSE de link en een knop om de mail in het eigen
+ * mailprogramma te openen. Een nieuwe link maakt eerdere links ongeldig.
+ */
+export async function sendUserPasswordLink(id: string): Promise<PasswordLinkResult> {
+  try {
+    const user = await requirePermission("masterdata.edit");
+    const target = await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, role: true, active: true, passwordHash: true } });
+    if (!target) throw new UserError("Gebruiker niet gevonden.");
+    if (!target.active) throw new UserError("Deze gebruiker staat op niet actief. Zet hem eerst op actief.");
+    const purpose = target.passwordHash ? "RESET" : "INVITE";
+    const { sendPasswordLink } = await import("@/lib/password-links");
+    const r = await sendPasswordLink(target, purpose, user.id);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "User",
+      entityId: id,
+      summary: `${purpose === "INVITE" ? "Uitnodiging" : "Nieuwe wachtwoordlink"} voor "${target.name}" ${r.mailed ? "gemaild" : "aangemaakt"} (geldig tot ${r.expiresAt.toISOString().slice(0, 10)})`,
+    });
+    revalidatePath(`/beheer/gebruikers/${id}`);
+    const mailto = `mailto:${encodeURIComponent(target.email)}?subject=${encodeURIComponent(r.mail.subject)}&body=${encodeURIComponent(r.mail.text)}`;
+    return { url: r.url, expiresAt: r.expiresAt.toISOString(), mailed: r.mailed, mailError: r.mailError, mailto };
+  } catch (err) {
+    unstable_rethrow(err);
+    if (err instanceof UserError) return { error: err.message };
+    console.error("[action] wachtwoordlink", err);
+    return { error: "Er ging iets mis bij het maken van de link." };
+  }
+}
+
+const setPasswordSchema = z.object({ password: z.string().max(200), password2: z.string().max(200) });
+
+/** Vast wachtwoord instellen door QHSE (bijv. voor de auditor). Geef het wachtwoord via een ander kanaal door dan het e-mailadres. */
+export async function setUserPassword(id: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("masterdata.edit");
+    const { password, password2 } = parseForm(setPasswordSchema, formData);
+    const target = await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true } });
+    if (!target) throw new UserError("Gebruiker niet gevonden.");
+    const { hashPassword, passwordProblem } = await import("@/lib/passwords");
+    const problem = passwordProblem(password, password2, target.email);
+    if (problem) throw new UserError(problem);
+    await prisma.$transaction([
+      prisma.user.update({ where: { id }, data: { passwordHash: await hashPassword(password), passwordSetAt: new Date() } }),
+      prisma.passwordToken.deleteMany({ where: { userId: id, usedAt: null } }),
+    ]);
+    await logAudit({ user, action: "UPDATE", entityType: "User", entityId: id, summary: `Wachtwoord van "${target.name}" ingesteld door QHSE` });
+    revalidatePath(`/beheer/gebruikers/${id}`);
+  });
+}
+
+/** Wachtwoord intrekken: kan niet meer inloggen met e-mail en wachtwoord; een open sessie eindigt bij het volgende verzoek. */
+export async function revokeUserPassword(id: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("masterdata.edit");
+    if (id === user.id) throw new UserError("Je kunt je eigen wachtwoord hier niet intrekken.");
+    const target = await prisma.user.findUnique({ where: { id }, select: { name: true } });
+    if (!target) throw new UserError("Gebruiker niet gevonden.");
+    await prisma.$transaction([
+      prisma.user.update({ where: { id }, data: { passwordHash: null, passwordSetAt: new Date() } }),
+      prisma.passwordToken.deleteMany({ where: { userId: id } }),
+    ]);
+    await logAudit({ user, action: "UPDATE", entityType: "User", entityId: id, summary: `Wachtwoord van "${target.name}" ingetrokken` });
+    revalidatePath(`/beheer/gebruikers/${id}`);
+  });
+}
+
+/** Voorstel voor een sterk wachtwoord (alleen voor QHSE; niets wordt opgeslagen). */
+export async function suggestPassword(): Promise<string> {
+  await requirePermission("masterdata.edit");
+  const { generatePassword } = await import("@/lib/passwords");
+  return generatePassword();
 }

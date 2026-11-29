@@ -2,7 +2,20 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { withAuth, type NextRequestWithAuth } from "next-auth/middleware";
 import { isLocalHost, localMode } from "@/lib/env";
 
-const authMiddleware = withAuth({ pages: { signIn: "/login" } });
+/** Pagina's zonder login: inloggen en een (nieuw) wachtwoord instellen via een eenmalige link. */
+const PUBLIC_PATHS = new Set(["/login", "/wachtwoord-instellen", "/wachtwoord-vergeten"]);
+
+const authMiddleware = withAuth(
+  function readOnlyGuard(req) {
+    // Auditor = alleen lezen: elke server-actie (opslaan, wijzigen, verwijderen) wordt geweigerd, ook als een knop
+    // per ongeluk zichtbaar is. Server-acties zijn POST-verzoeken met de kop Next-Action.
+    if (req.nextauth.token?.role === "AUDITOR" && req.method === "POST" && req.headers.has("next-action")) {
+      return new NextResponse("Als auditor kun je alleen bekijken, niets wijzigen.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
+    return NextResponse.next();
+  },
+  { pages: { signIn: "/login" } },
+);
 
 /**
  * - Lokale modus (fase 1): geen inlog, maar alleen bereikbaar via localhost.
@@ -22,7 +35,7 @@ export default function middleware(req: NextRequest, event: NextFetchEvent) {
     if (req.nextUrl.pathname === "/login") return NextResponse.redirect(new URL("/", req.url));
     return NextResponse.next();
   }
-  if (req.nextUrl.pathname === "/login") return NextResponse.next();
+  if (PUBLIC_PATHS.has(req.nextUrl.pathname)) return NextResponse.next();
   return authMiddleware(req as NextRequestWithAuth, event);
 }
 

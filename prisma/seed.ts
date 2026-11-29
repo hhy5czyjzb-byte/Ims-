@@ -294,6 +294,7 @@ async function main() {
       { email: "test.qhse@ims.local", name: "Test QHSE", role: "QHSE" as const },
       { email: "test.directie@ims.local", name: "Test Directie", role: "DIRECTIE" as const },
       { email: "test.middenkader@ims.local", name: "Test Middenkader", role: "MIDDENKADER" as const },
+      { email: "test.auditor@ims.local", name: "Test Auditor", role: "AUDITOR" as const },
     ];
     for (const u of testUsers) await prisma.user.upsert({ where: { email: u.email }, update: {}, create: u });
   }

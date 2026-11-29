@@ -5,6 +5,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import type { JWT } from "next-auth/jwt";
 import type { Role } from "@prisma/client";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { prisma } from "@/lib/db";
 import { adminLogin, authMode, azureConfigured, env, localMode, MIN_PASSWORD_LENGTH, passwordConfigured } from "@/lib/env";
 import { checkAdminCredentials, isLockedOut, LOCK_MINUTES } from "@/lib/password-login";
@@ -13,6 +14,7 @@ import { checkMemberGroups } from "@/lib/graph";
 import { logAudit } from "@/lib/audit";
 import { can, roleFromGroups, type Permission } from "@/lib/rbac";
 import { UserError } from "@/lib/action-result";
+import { verifyPassword } from "@/lib/passwords";
 
 /**
  * Gedelegeerde Graph-rechten:
@@ -54,7 +56,7 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
 
 /** Rol uit Entra ID-groepen: groepsclaim in het token, anders via Graph. */
 async function resolveEntraRole(profile: EntraProfile | undefined, accessToken: string | undefined): Promise<Role | null> {
-  const groupIds = [env.groups.qhse, env.groups.directie, env.groups.middenkader].filter(Boolean) as string[];
+  const groupIds = [env.groups.qhse, env.groups.directie, env.groups.middenkader, env.groups.auditor].filter(Boolean) as string[];
   let groups = profile?.groups;
   if (!groups && accessToken) {
     // Groepsclaim ontbreekt (bijv. 'group overage'): vraag lidmaatschap op via Graph.
@@ -77,7 +79,7 @@ if (azureConfigured) {
   );
 }
 
-if (authMode === "password" && passwordConfigured) {
+if (authMode === "password") {
   providers.push(
     CredentialsProvider({
       id: "credentials",
@@ -93,11 +95,19 @@ if (authMode === "password" && passwordConfigured) {
           where: { entityType: "LoginAttempt", userEmail: email, createdAt: { gte: new Date(Date.now() - LOCK_MINUTES * 60_000) } },
         });
         if (isLockedOut(failures)) return null;
-        if (!checkAdminCredentials({ email, password: credentials?.password }, adminLogin, MIN_PASSWORD_LENGTH)) {
-          await logAudit({ user: { email }, action: "LOGIN", entityType: "LoginAttempt", summary: "Inloggen mislukt (onjuist e-mailadres of wachtwoord)" });
-          return null;
-        }
-        return { id: email, email, name: adminLogin.name };
+        const password = String(credentials?.password ?? "");
+        // 1. De beheerder uit de instellingen (ADMIN_EMAIL/ADMIN_PASSWORD).
+        if (passwordConfigured && checkAdminCredentials({ email, password }, adminLogin, MIN_PASSWORD_LENGTH))
+          return { id: email, email, name: adminLogin.name };
+        // 2. Een gebruiker uit Stamgegevens met een eigen wachtwoord (uitnodiging, of vast wachtwoord zoals de auditor).
+        const dbUser = email
+          ? await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" }, active: true, passwordHash: { not: null } } })
+          : null;
+        // Ook zonder gebruiker rekenen, zodat de tijd niet verraadt of het e-mailadres bestaat.
+        const ok = await verifyPassword(password, dbUser?.passwordHash);
+        if (dbUser && ok) return { id: dbUser.id, email: dbUser.email, name: dbUser.name };
+        await logAudit({ user: { email }, action: "LOGIN", entityType: "LoginAttempt", summary: "Inloggen mislukt (onjuist e-mailadres of wachtwoord)" });
+        return null;
       },
     }),
   );
@@ -147,8 +157,8 @@ export const authOptions: NextAuthOptions = {
           token.accessToken = account.access_token;
           token.refreshToken = account.refresh_token;
           token.accessTokenExpires = account.expires_at ? account.expires_at * 1000 : Date.now() + 3600_000;
-        } else if (account.provider === "credentials" && authMode === "password") {
-          // Tijdelijke beheerderslogin (wachtwoordmodus): rol QHSE.
+        } else if (account.provider === "credentials" && authMode === "password" && user.id === (user.email ?? "").toLowerCase()) {
+          // Beheerder uit de instellingen (wachtwoordmodus): rol QHSE.
           role = "QHSE";
           const email = (user.email ?? "").toLowerCase();
           const dbUser = await prisma.user.upsert({
@@ -157,6 +167,13 @@ export const authOptions: NextAuthOptions = {
             create: { name: user.name ?? email, email, role, lastLoginAt: new Date() },
           });
           dbUserId = dbUser.id;
+          token.pwv = -1;
+        } else if (account.provider === "credentials" && authMode === "password") {
+          // Gebruiker met een eigen wachtwoord: rol uit Stamgegevens.
+          const dbUser = await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+          role = dbUser.role;
+          dbUserId = dbUser.id;
+          token.pwv = dbUser.passwordSetAt?.getTime() ?? 0;
         } else {
           throw new Error("Onbekende inlogmethode");
         }
@@ -186,6 +203,7 @@ export const authOptions: NextAuthOptions = {
         name: token.name ?? "",
         email: token.email ?? "",
         role: token.role ?? "MIDDENKADER",
+        pwv: token.pwv,
       };
       if (token.error) session.error = token.error;
       return session;
@@ -201,8 +219,21 @@ export async function requireUser(): Promise<SessionUser> {
   if (localMode) return getLocalSessionUser();
   const session = await getServerSession(authOptions);
   if (!session?.user?.id || !session.user.role) redirect("/login");
-  return session.user;
+  if (authMode === "password") {
+    // Wachtwoordmodus: rol, naam en actief altijd uit Stamgegevens, zodat een wijziging direct geldt. Niet actief, of
+    // wachtwoord gewijzigd/ingetrokken na het inloggen = opnieuw inloggen.
+    const db = await currentDbUser(session.user.id);
+    if (!db || !db.active) redirect("/login?error=inactive");
+    if (session.user.pwv !== undefined && session.user.pwv !== -1 && session.user.pwv !== (db.passwordSetAt?.getTime() ?? 0)) redirect("/login?error=changed");
+    return { id: db.id, name: db.name, email: db.email, role: session.user.pwv === -1 ? "QHSE" : db.role };
+  }
+  return { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role };
 }
+
+/** Eén keer per verzoek de gebruiker uit de database lezen. */
+const currentDbUser = cache((id: string) =>
+  prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, role: true, active: true, passwordSetAt: true } }),
+);
 
 /** Vereis een recht; anders een foutmelding (wordt door error.tsx getoond). */
 export async function requirePermission(permission: Permission): Promise<SessionUser> {

@@ -1,7 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { signIn } from "next-auth/react";
+import { useEffect, useState } from "react";
+import { signIn, signOut } from "next-auth/react";
+
+/** Verouderde sessie (account niet actief, wachtwoord gewijzigd): uitloggen zonder door te sturen. */
+export function SignOutNow() {
+  useEffect(() => {
+    void signOut({ redirect: false });
+  }, []);
+  return null;
+}
 
 export function MicrosoftLoginButton({ callbackUrl }: { callbackUrl: string }) {
   return (
@@ -17,7 +25,7 @@ export function MicrosoftLoginButton({ callbackUrl }: { callbackUrl: string }) {
   );
 }
 
-/** Tijdelijke login met e-mail en wachtwoord (wachtwoordmodus, één beheerder). */
+/** Login met e-mail en wachtwoord (wachtwoordmodus): de beheerder en gebruikers met een eigen wachtwoord. */
 export function PasswordLoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

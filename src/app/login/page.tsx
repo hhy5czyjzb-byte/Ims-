@@ -4,7 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { authMode, azureConfigured, passwordConfigured } from "@/lib/env";
 import { brand } from "@/theme/brand";
-import { MicrosoftLoginButton, PasswordLoginForm } from "./login-buttons";
+import Link from "next/link";
+import { MicrosoftLoginButton, PasswordLoginForm, SignOutNow } from "./login-buttons";
 
 export const metadata = { title: "Inloggen" };
 
@@ -13,12 +14,17 @@ const ERRORS: Record<string, string> = {
   norole: "Je account is niet lid van een IMS-groep in Microsoft 365. Neem contact op met de QHSE-afdeling.",
   AccessDenied: "Toegang geweigerd. Alleen leden van een IMS-groep in Microsoft 365 hebben toegang.",
   Callback: "Inloggen is mislukt. Probeer het opnieuw of neem contact op met de QHSE-afdeling.",
+  inactive: "Je account staat op niet actief. Neem contact op met de QHSE-afdeling.",
+  changed: "Je wachtwoord is gewijzigd of ingetrokken. Log opnieuw in.",
 };
+/** Bij deze meldingen is er nog een (verouderde) sessie: eerst uitloggen in plaats van doorsturen. */
+const SIGN_OUT = new Set(["inactive", "changed"]);
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; callbackUrl?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; callbackUrl?: string; wachtwoord?: string }> }) {
   const session = await getServerSession(authOptions);
-  if (session?.user?.id) redirect("/");
-  const { error, callbackUrl } = await searchParams;
+  const { error, callbackUrl, wachtwoord } = await searchParams;
+  const signOut = !!session?.user?.id && !!error && SIGN_OUT.has(error);
+  if (session?.user?.id && !signOut) redirect("/");
   const safeCallback = callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//") ? callbackUrl : "/";
 
   return (
@@ -33,6 +39,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               {authMode === "password" ? "Log in met je e-mailadres en wachtwoord." : "Log in met je Rouwmaat Microsoft 365-account."}
             </p>
 
+            {signOut && <SignOutNow />}
+            {wachtwoord === "ingesteld" && (
+              <div role="status" className="mt-4 rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900">
+                Je wachtwoord is ingesteld. Log nu in met je e-mailadres en je nieuwe wachtwoord.
+              </div>
+            )}
             {error && (
               <div role="alert" className="mt-4 rounded-md border border-brand-red/30 bg-red-50 px-3 py-2 text-sm text-brand-red-dark">
                 {ERRORS[error] ?? "Inloggen is mislukt."}
@@ -41,14 +53,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
             <div className="mt-6">
               {authMode === "password" ? (
-                passwordConfigured ? (
+                <>
                   <PasswordLoginForm callbackUrl={safeCallback} />
-                ) : (
-                  <p className="rounded-md bg-neutral-100 px-3 py-2 text-xs text-neutral-600">
-                    Inloggen met wachtwoord is nog niet ingesteld: vul ADMIN_EMAIL en ADMIN_PASSWORD (minimaal 12 tekens) in bij de instellingen (Vercel →
-                    Settings → Environment Variables).
+                  <p className="mt-3 text-center text-sm">
+                    <Link href="/wachtwoord-vergeten">Wachtwoord vergeten?</Link>
                   </p>
-                )
+                  {!passwordConfigured && (
+                    <p className="mt-3 rounded-md bg-neutral-100 px-3 py-2 text-xs text-neutral-600">
+                      De beheerderslogin is nog niet ingesteld: vul ADMIN_EMAIL en ADMIN_PASSWORD (minimaal 12 tekens) in bij de instellingen (Vercel → Settings
+                      → Environment Variables).
+                    </p>
+                  )}
+                </>
               ) : azureConfigured ? (
                 <MicrosoftLoginButton callbackUrl={safeCallback} />
               ) : (

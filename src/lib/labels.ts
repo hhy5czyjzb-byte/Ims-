@@ -44,6 +44,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   QHSE: "QHSE",
   DIRECTIE: "Directie",
   MIDDENKADER: "Middenkader",
+  AUDITOR: "Auditor (alleen lezen)",
 };
 
 export const NORM_CATEGORY_LABEL: Record<NormCategory, string> = {

@@ -55,3 +55,16 @@ test("canEditConsumption: QHSE altijd, middenkader eigen invoer, directie niet",
   assert.equal(canEditConsumption({ id: "u2", role: "MIDDENKADER" }, { createdById: "u1" }), false);
   assert.equal(canEditConsumption({ id: "u1", role: "DIRECTIE" }, { createdById: "u1" }), false);
 });
+
+test("auditor: alles lezen, niets wijzigen (ook niet als eigenaar)", () => {
+  const auditor = { id: "a", role: "AUDITOR" as const };
+  assert.equal(can("AUDITOR", "auditlog.view"), true);
+  for (const p of ["actions.create", "reports.create", "risks.create", "co2.enter", "masterdata.edit", "legal.edit"] as const)
+    assert.equal(can("AUDITOR", p), false, p);
+  assert.equal(canEditAction(auditor, { ownerId: "a", createdById: "a" }), false);
+  assert.equal(canEditRisk(auditor, { ownerId: "a", createdById: "a" }), false);
+  assert.equal(canAssessLegal(auditor, { ownerId: "a" }), false);
+  assert.equal(canEditConsumption(auditor, { createdById: "a" }), false);
+  assert.equal(roleFromGroups(["g-aud"], { auditor: "g-aud" }), "AUDITOR");
+  assert.equal(roleFromGroups(["g-aud", "g-mk"], { auditor: "g-aud", middenkader: "g-mk" }), "MIDDENKADER");
+});

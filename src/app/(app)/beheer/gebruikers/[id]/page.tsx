@@ -10,6 +10,8 @@ import { Field, PageHeader, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { Form } from "@/components/form";
 import { updateUserMasterData } from "../../actions";
+import { PasswordAccess } from "./password-access";
+import { mailConfigured } from "@/lib/mail";
 
 export const metadata = { title: "Gebruiker" };
 
@@ -25,6 +27,9 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
     prisma.jobFunction.findMany({ orderBy: { name: "asc" } }),
   ]);
   if (!u) notFound();
+  const openLink = canEdit
+    ? await prisma.passwordToken.findFirst({ where: { userId: u.id, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } })
+    : null;
   await logAudit({ user, action: "VIEW", entityType: "User", entityId: u.id, summary: `Gebruiker "${u.name}" bekeken` });
   return (
     <>
@@ -66,7 +71,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                 hint={authMode === "entra" ? "Let op: met de Microsoft 365-login wordt de rol bij elke login overgenomen uit de Entra ID-groep." : undefined}
               >
                 <select name="role" defaultValue={u.role} className="input" disabled={u.id === user.id}>
-                  {(["MIDDENKADER", "DIRECTIE", "QHSE"] as const).map((r) => (
+                  {(["MIDDENKADER", "DIRECTIE", "QHSE", "AUDITOR"] as const).map((r) => (
                     <option key={r} value={r}>
                       {ROLE_LABEL[r]}
                     </option>
@@ -83,7 +88,26 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
             <p className="text-sm">Functie: {u.jobFunction?.name ?? "—"}</p>
           )}
         </section>
-        <aside className="card text-sm">
+        {canEdit && !u.entraObjectId && (
+          <section className="card lg:col-span-2">
+            <h2 className="mb-3">Inloggen met e-mail en wachtwoord</h2>
+            <PasswordAccess
+              key={`${u.passwordSetAt?.toISOString() ?? "geen"}-${openLink?.id ?? ""}`}
+              userId={u.id}
+              email={u.email}
+              isSelf={u.id === user.id}
+              hasPassword={!!u.passwordHash}
+              passwordSetAt={u.passwordHash && u.passwordSetAt ? u.passwordSetAt.toISOString() : null}
+              openLink={
+                openLink ? { purpose: openLink.purpose, createdAt: openLink.createdAt.toISOString(), expiresAt: openLink.expiresAt.toISOString() } : null
+              }
+              mailConfigured={mailConfigured()}
+              passwordMode={authMode === "password"}
+              isAuditor={u.role === "AUDITOR"}
+            />
+          </section>
+        )}
+        <aside className="card text-sm lg:col-start-3 lg:row-start-1">
           <h2 className="mb-2">Eigenaar van</h2>
           <ul className="divide-y divide-neutral-100">
             {[
