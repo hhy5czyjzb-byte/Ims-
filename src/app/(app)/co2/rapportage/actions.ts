@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import {
   CO2_REPORT_KEY,
   REPORT_IMAGES_KEY,
+  getReportFigures,
   getReportImages,
   getReportTexts,
   inputToDate,
@@ -19,7 +20,16 @@ import {
 } from "@/lib/co2-report";
 import { sniffImage } from "@/lib/image-sniff";
 import { cleanEditorHtml, isHtml, isRichField, sanitizeReportHtml } from "@/lib/report-html";
-import { reportImageUrl } from "@/lib/co2-report-photos";
+import {
+  FIGURE_ALIGNS,
+  FIGURE_SIZES,
+  REPORT_FIGURES_KEY,
+  isFigureKey,
+  reportImageUrl,
+  type FigureAlign,
+  type FigureSetting,
+  type FigureSize,
+} from "@/lib/co2-report-photos";
 import { migrateReportPhotos } from "@/lib/co2-report-migrate";
 import { UserError } from "@/lib/action-result";
 
@@ -193,6 +203,42 @@ export async function saveReportSignature(formData: FormData): Promise<ActionRes
       update: { value, updatedById: user.id },
     });
     await logAudit({ user, action: "UPDATE", entityType: "AppSetting", entityId: CO2_REPORT_KEY, summary: "Datum/naam ondertekening jaarverslag gewijzigd" });
+    revalidatePath("/co2/rapportage", "layout");
+  });
+}
+
+/**
+ * Grootte, plaats of zichtbaarheid van een figuur in het jaarverslag (PDCA-cirkel, grafieken) aanpassen.
+ * `null` zet een waarde terug naar de standaard.
+ */
+export async function saveReportFigure(key: string, patch: { size?: string | null; align?: string | null; hidden?: boolean }): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("co2.manage");
+    if (!isFigureKey(key)) throw new UserError("Onbekende figuur.");
+    const figs = await getReportFigures();
+    const cur: FigureSetting = { ...(figs[key] ?? {}) };
+    if (patch.size !== undefined) {
+      if (patch.size === null) delete cur.size;
+      else if (FIGURE_SIZES.includes(patch.size as FigureSize)) cur.size = patch.size as FigureSize;
+      else throw new UserError("Onbekende grootte.");
+    }
+    if (patch.align !== undefined) {
+      if (patch.align === null) delete cur.align;
+      else if (FIGURE_ALIGNS.includes(patch.align as FigureAlign)) cur.align = patch.align as FigureAlign;
+      else throw new UserError("Onbekende plaats.");
+    }
+    if (patch.hidden !== undefined) {
+      if (patch.hidden) cur.hidden = true;
+      else delete cur.hidden;
+    }
+    const next = { ...figs, [key]: cur };
+    const value = JSON.stringify(next);
+    await prisma.appSetting.upsert({
+      where: { key: REPORT_FIGURES_KEY },
+      create: { key: REPORT_FIGURES_KEY, value, updatedById: user.id },
+      update: { value, updatedById: user.id },
+    });
+    await logAudit({ user, action: "UPDATE", entityType: "AppSetting", entityId: REPORT_FIGURES_KEY, summary: `Figuur jaarverslag aangepast: ${key}` });
     revalidatePath("/co2/rapportage", "layout");
   });
 }

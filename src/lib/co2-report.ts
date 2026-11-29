@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { REPORT_IMAGES_KEY, parseReportImages, type ReportImages } from "@/lib/co2-report-photos";
+import { REPORT_FIGURES_KEY, REPORT_IMAGES_KEY, parseReportFigures, parseReportImages, type ReportFigures, type ReportImages } from "@/lib/co2-report-photos";
 
 /**
  * CO2-jaarverslag (opbouw zoals het jaarverslag trede 1 van Rouwmaat): vaste teksten die QHSE invult,
@@ -83,6 +83,11 @@ export const REPORT_FILE_TYPE = "ims-co2-jaarverslag-teksten";
 // ── Foto's (lijst en koppelingen in co2-report-photos.ts, ook bruikbaar in de browser) ──
 
 export * from "@/lib/co2-report-photos";
+
+export async function getReportFigures(): Promise<ReportFigures> {
+  const row = await prisma.appSetting.findUnique({ where: { key: REPORT_FIGURES_KEY } });
+  return parseReportFigures(row?.value);
+}
 
 export async function getReportImages(): Promise<ReportImages> {
   const row = await prisma.appSetting.findUnique({ where: { key: REPORT_IMAGES_KEY } });

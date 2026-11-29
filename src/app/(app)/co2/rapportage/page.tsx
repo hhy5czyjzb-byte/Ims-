@@ -5,8 +5,17 @@ import { can } from "@/lib/rbac";
 import { EMISSION_TYPE_LABEL } from "@/lib/co2";
 import { latestDataYear, loadInventory, loadProgress } from "@/lib/co2-data";
 import { loadPlanData } from "@/lib/co2-plan-data";
-import { emissionSummary, fuelSummary, getReportImages, getReportTexts, majorEnergyStreams, pipeTable, reportImageUrl } from "@/lib/co2-report";
-import { Chapter, Empty, Invalshoek, PdcaFigure, Rich, Section } from "./report-blocks";
+import {
+  emissionSummary,
+  fuelSummary,
+  getReportFigures,
+  getReportImages,
+  getReportTexts,
+  majorEnergyStreams,
+  pipeTable,
+  reportImageUrl,
+} from "@/lib/co2-report";
+import { Chapter, Empty, FigureFrame, Invalshoek, PdcaFigure, Rich, Section } from "./report-blocks";
 import { FixedPhotoControl } from "./fixed-photo";
 import { saveReportSignature } from "./actions";
 import { Disclosure, Field } from "@/components/ui";
@@ -34,7 +43,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const year = Number(sp.jaar) >= 2000 && Number(sp.jaar) <= 2100 ? Number(sp.jaar) : await latestDataYear();
   const first = await prisma.energyConsumption.findFirst({ orderBy: { periodStart: "asc" }, select: { periodStart: true } });
   const firstYear = Math.max(first?.periodStart.getUTCFullYear() ?? year, year - 5);
-  const [inv, progress, plan, texts, fleetManual, fleetVehicles, img] = await Promise.all([
+  const [inv, progress, plan, texts, fleetManual, fleetVehicles, img, figs] = await Promise.all([
     loadInventory(year),
     loadProgress(firstYear, year),
     loadPlanData(),
@@ -45,6 +54,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       select: { vehicleType: true, fuelType: true, euroClass: true, inServiceFrom: true, inServiceUntil: true, active: true },
     }),
     getReportImages(),
+    getReportFigures(),
   ]);
   const years = progress.map((p) => p.year);
   const fuel = fuelSummary(
@@ -272,7 +282,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           empty="Beschrijf hoe het energie- en CO2-managementsysteem volgens de PDCA-cyclus werkt."
         />
         {(texts.pdcaPlan || texts.pdcaDo || texts.pdcaCheck || texts.pdcaAct || texts.planning) && (
-          <PdcaFigure plan={texts.pdcaPlan} doText={texts.pdcaDo} check={texts.pdcaCheck} act={texts.pdcaAct} />
+          <FigureFrame id="pdca" figs={figs} canEdit={canEdit}>
+            <PdcaFigure plan={texts.pdcaPlan} doText={texts.pdcaDo} check={texts.pdcaCheck} act={texts.pdcaAct} />
+          </FigureFrame>
         )}
       </Section>
       <Section title="Wetgeving en risicobeheer">
@@ -340,12 +352,16 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         )}
       </Section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title={`CO2-footprint scope 1 & 2 — ${year}`} subtitle="t CO2 per groep, heel jaar">
-          <GroupDonut items={inv.groups.map((g) => ({ group: g.group, value: g.kg / 1000 }))} unit=" t" centerLabel="t CO2" decimals={1} />
-        </ChartCard>
-        <ChartCard title={`Figuur M2. Energiebalans — ${year}`} subtitle="GJ per groep, heel jaar">
-          <GroupDonut items={[...energyByGroup.entries()].map(([group, value]) => ({ group, value }))} unit=" GJ" centerLabel="GJ" />
-        </ChartCard>
+        <FigureFrame id="footprintDonut" figs={figs} canEdit={canEdit}>
+          <ChartCard title={`CO2-footprint scope 1 & 2 — ${year}`} subtitle="t CO2 per groep, heel jaar">
+            <GroupDonut items={inv.groups.map((g) => ({ group: g.group, value: g.kg / 1000 }))} unit=" t" centerLabel="t CO2" decimals={1} />
+          </ChartCard>
+        </FigureFrame>
+        <FigureFrame id="energyDonut" figs={figs} canEdit={canEdit}>
+          <ChartCard title={`Figuur M2. Energiebalans — ${year}`} subtitle="GJ per groep, heel jaar">
+            <GroupDonut items={[...energyByGroup.entries()].map(([group, value]) => ({ group, value }))} unit=" GJ" centerLabel="GJ" />
+          </ChartCard>
+        </FigureFrame>
       </div>
       <Section title="Energiebalans">
         <div className="overflow-x-auto">
@@ -428,9 +444,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <p className="mb-3 text-sm leading-relaxed text-neutral-800">{fuel.sentences.join(" ") || "Nog geen brandstofverbruik in liters."}</p>
         )}
         {!texts.fuelText && <Rich images={img} value="" field="fuelText" canEdit={canEdit} editLabel="Eigen tekst invullen (vervangt de automatische tekst)" />}
-        <ChartCard title="Brandstofverbruik per jaar" subtitle="liter per energiedrager" className="border-0 p-0 shadow-none">
-          <FuelPerYear perYear={fuel.perYear} carriers={fuel.carriers} />
-        </ChartCard>
+        <FigureFrame id="fuelChart" figs={figs} canEdit={canEdit}>
+          <ChartCard title="Brandstofverbruik per jaar" subtitle="liter per energiedrager" className="border-0 p-0 shadow-none">
+            <FuelPerYear perYear={fuel.perYear} carriers={fuel.carriers} />
+          </ChartCard>
+        </FigureFrame>
       </Section>
       <Section title="Vrachtwagenpark" className="break-inside-avoid-page">
         <Rich
@@ -441,13 +459,15 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           empty="Beschrijf de ontwikkeling van het vrachtwagenpark (brandstof, Euroklasse)."
           className="mb-4"
         />
-        <ChartCard
-          title="Figuur V1. Overzicht milieuclassificaties per jaar"
-          subtitle="Aantal vrachtwagens per Euroklasse"
-          className="border-0 p-0 shadow-none"
-        >
-          <FleetFigure kind="EURO" manual={fleetManual} vehicles={fleetVehicles} vehicleType="TRUCK" />
-        </ChartCard>
+        <FigureFrame id="fleetV1" figs={figs} canEdit={canEdit}>
+          <ChartCard
+            title="Figuur V1. Overzicht milieuclassificaties per jaar"
+            subtitle="Aantal vrachtwagens per Euroklasse"
+            className="border-0 p-0 shadow-none"
+          >
+            <FleetFigure kind="EURO" manual={fleetManual} vehicles={fleetVehicles} vehicleType="TRUCK" />
+          </ChartCard>
+        </FigureFrame>
       </Section>
       <Section title="Wagenpark" className="break-inside-avoid-page">
         <Rich
@@ -458,9 +478,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           empty="Beschrijf de samenstelling en ontwikkeling van het wagenpark."
           className="mb-4"
         />
-        <ChartCard title="Figuur V3. Brandstoftypes wagenpark" subtitle="Aantal voertuigen per brandstoftype" className="border-0 p-0 shadow-none">
-          <FleetFigure kind="FUEL" manual={fleetManual} vehicles={fleetVehicles} />
-        </ChartCard>
+        <FigureFrame id="fleetV3" figs={figs} canEdit={canEdit}>
+          <ChartCard title="Figuur V3. Brandstoftypes wagenpark" subtitle="Aantal voertuigen per brandstoftype" className="border-0 p-0 shadow-none">
+            <FleetFigure kind="FUEL" manual={fleetManual} vehicles={fleetVehicles} />
+          </ChartCard>
+        </FigureFrame>
       </Section>
       <Section title="Conclusies, aanbevelingen en genomen maatregelen" className="print:break-before-page">
         <Rich images={img} value={texts.conclusions} field="conclusions" canEdit={canEdit} empty="Nog geen conclusies en aanbevelingen." />

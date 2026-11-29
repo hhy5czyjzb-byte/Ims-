@@ -58,3 +58,53 @@ export const reportImageUrl = (id: string) => `/co2/rapportage/afbeelding/${id}`
 export const REPORT_FIXED_PHOTOS = ["cover", "signature", "closing"] as const;
 export type FixedPhoto = (typeof REPORT_FIXED_PHOTOS)[number];
 export const isFixedPhoto = (k: string): k is FixedPhoto => (REPORT_FIXED_PHOTOS as readonly string[]).includes(k);
+
+// ── Figuren van de app in het jaarverslag (PDCA, grafieken): grootte, plaats, verbergen ──
+
+/** Instellingen per figuur in AppSetting `co2.report.figures`. */
+export const REPORT_FIGURES_KEY = "co2.report.figures";
+
+export const REPORT_FIGURES = [
+  { key: "pdca", label: "PDCA-cirkel", defaultSize: "sm" },
+  { key: "footprintDonut", label: "Taartgrafiek CO2-footprint", defaultSize: "lg" },
+  { key: "energyDonut", label: "Taartgrafiek energiebalans (figuur M2)", defaultSize: "lg" },
+  { key: "fuelChart", label: "Grafiek brandstofverbruik per jaar", defaultSize: "lg" },
+  { key: "fleetV1", label: "Figuur V1 (milieuclassificaties)", defaultSize: "lg" },
+  { key: "fleetV3", label: "Figuur V3 (brandstoftypes)", defaultSize: "lg" },
+] as const;
+export type FigureKey = (typeof REPORT_FIGURES)[number]["key"];
+export const isFigureKey = (k: string): k is FigureKey => REPORT_FIGURES.some((f) => f.key === k);
+
+export const FIGURE_SIZES = ["sm", "md", "lg"] as const;
+export const FIGURE_ALIGNS = ["left", "center", "right"] as const;
+export type FigureSize = (typeof FIGURE_SIZES)[number];
+export type FigureAlign = (typeof FIGURE_ALIGNS)[number];
+export type FigureSetting = { size?: FigureSize; align?: FigureAlign; hidden?: boolean };
+export type ReportFigures = Partial<Record<FigureKey, FigureSetting>>;
+
+/** Instellingen lezen; onbekende figuren of waarden vallen weg. */
+export function parseReportFigures(value: string | null | undefined): ReportFigures {
+  const out: ReportFigures = {};
+  try {
+    const obj = value ? JSON.parse(value) : {};
+    for (const [k, v] of Object.entries(obj ?? {})) {
+      if (!isFigureKey(k) || !v || typeof v !== "object") continue;
+      const s = v as Record<string, unknown>;
+      const set: FigureSetting = {};
+      if (FIGURE_SIZES.includes(s.size as FigureSize)) set.size = s.size as FigureSize;
+      if (FIGURE_ALIGNS.includes(s.align as FigureAlign)) set.align = s.align as FigureAlign;
+      if (s.hidden === true) set.hidden = true;
+      out[k] = set;
+    }
+  } catch {
+    /* leeg */
+  }
+  return out;
+}
+
+/** Instelling van één figuur, met de standaardgrootte van die figuur en standaard in het midden. */
+export function figureSetting(figs: ReportFigures, key: FigureKey): Required<FigureSetting> {
+  const def = REPORT_FIGURES.find((f) => f.key === key)!.defaultSize;
+  const s = figs[key] ?? {};
+  return { size: s.size ?? def, align: s.align ?? "center", hidden: s.hidden ?? false };
+}

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dateToInput, emissionSummary, fuelSummary, inputToDate, majorEnergyStreams, parseReportImages, pipeTable, richBlocks } from "@/lib/co2-report";
+import { figureSetting, parseReportFigures } from "@/lib/co2-report-photos";
 
 const line = (name: string, quantity: number, unit = "liter", group = "Brandstofverbruik wagenpark") => ({ name, unit, scope: 1, group, quantity, kg: 0 });
 
@@ -121,4 +122,12 @@ test("dateToInput / inputToDate: datum van de ondertekening", () => {
   assert.equal(dateToInput("oktober 2026"), "");
   assert.equal(inputToDate("2026-10-21"), "21-10-2026");
   assert.equal(inputToDate(""), "");
+});
+
+test("parseReportFigures / figureSetting: grootte, plaats en verbergen van figuren", () => {
+  const f = parseReportFigures('{"pdca":{"size":"lg","align":"left"},"fuelChart":{"hidden":true,"size":"xl"},"onbekend":{"size":"sm"}}');
+  assert.deepEqual(f, { pdca: { size: "lg", align: "left" }, fuelChart: { hidden: true } });
+  assert.deepEqual(figureSetting(f, "pdca"), { size: "lg", align: "left", hidden: false });
+  assert.deepEqual(figureSetting(f, "fuelChart"), { size: "lg", align: "center", hidden: true });
+  assert.deepEqual(figureSetting({}, "pdca"), { size: "sm", align: "center", hidden: false });
 });

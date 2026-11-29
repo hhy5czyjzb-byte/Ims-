@@ -7,6 +7,8 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { saveReportField, uploadReportInlineImage } from "./actions";
+import { FigureControls } from "./figure-controls";
+import { REPORT_FIGURES, figureSetting, type FigureKey, type ReportFigures } from "@/lib/co2-report-photos";
 
 /** Kop van een invalshoek, met een gekleurde band (in de PDF op een nieuwe pagina). */
 export function Invalshoek({ id, letter, title, subtitle }: { id: string; letter: string; title: string; subtitle: string }) {
@@ -194,7 +196,7 @@ export function PdcaFigure({ plan, doText, check, act }: { plan: string; doText:
     { k: "Do", text: doText, cls: "rounded-br-[999px] bg-brand-red-dark text-white", pos: "items-start justify-start" },
   ];
   return (
-    <figure className="mx-auto my-4 grid max-w-md grid-cols-2 gap-1.5 break-inside-avoid print:max-w-[95mm]" aria-label="PDCA-cyclus">
+    <figure className="mx-auto my-4 grid w-full max-w-3xl grid-cols-2 gap-1.5 break-inside-avoid" aria-label="PDCA-cyclus">
       {q.map((x) => (
         <div key={x.k} className={`flex aspect-square p-4 sm:p-6 print:p-3 ${x.cls} ${x.pos}`}>
           <div className="max-w-[85%]">
@@ -204,5 +206,46 @@ export function PdcaFigure({ plan, doText, check, act }: { plan: string; doText:
         </div>
       ))}
     </figure>
+  );
+}
+
+const FIGURE_WIDTH = { sm: "sm:w-1/2 print:w-1/2", md: "sm:w-3/4 print:w-3/4", lg: "" } as const;
+const FIGURE_ALIGN = { left: "mr-auto", center: "mx-auto", right: "ml-auto" } as const;
+
+/**
+ * Figuur van de app (PDCA-cirkel, grafiek) met instelbare grootte en plaats, of verborgen — net als een foto.
+ * Verborgen: voor lezers en in de afdruk weg; voor QHSE een klein vak met "Tonen".
+ */
+export function FigureFrame({
+  id,
+  figs,
+  canEdit,
+  children,
+  className = "",
+}: {
+  id: FigureKey;
+  figs: ReportFigures;
+  canEdit: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  const st = figureSetting(figs, id);
+  if (st.hidden) {
+    if (!canEdit) return null;
+    const label = REPORT_FIGURES.find((f) => f.key === id)!.label;
+    return (
+      <div
+        className={`mb-4 flex flex-wrap items-center gap-2 rounded border border-dashed border-neutral-300 px-3 py-2 text-xs text-neutral-500 print:hidden ${className}`}
+      >
+        <span>&ldquo;{label}&rdquo; is verborgen en staat niet in het verslag.</span>
+        <FigureControls id={id} size={st.size} align={st.align} hidden />
+      </div>
+    );
+  }
+  return (
+    <div className={`w-full ${FIGURE_WIDTH[st.size]} ${FIGURE_ALIGN[st.align]} ${className}`}>
+      {children}
+      {canEdit && <FigureControls id={id} size={st.size} align={st.align} hidden={false} />}
+    </div>
   );
 }
