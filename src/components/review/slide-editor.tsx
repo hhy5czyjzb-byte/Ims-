@@ -52,6 +52,9 @@ const SOURCE_NAMES: Record<string, string> = {
   "objectives-smart": "doelstellingen (SMART)",
   "kpi-objectives": "doelstellingen op koers of behaald",
   "kpi-co2": "CO2 t.o.v. vorig jaar",
+  "kpi-suppliers": "leveranciers goedgekeurd",
+  "suppliers-verdicts": "leveranciersbeoordeling",
+  "suppliers-certs": "certificaten leveranciers",
 };
 
 // ── Kleine invoerbouwstenen ───────────────────────────────────

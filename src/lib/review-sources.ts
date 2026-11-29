@@ -16,7 +16,10 @@ import {
   REPORT_TYPE_LABEL,
   TREATMENT_STATUS_LABEL,
   OBJECTIVE_STATUS_LABEL,
+  SUPPLIER_CERT_KIND_LABEL,
+  SUPPLIER_STATUS_LABEL,
 } from "@/lib/labels";
+import { certificateState } from "@/lib/supplier-evaluation";
 
 /**
  * Cijfers uit het IMS voor de directiebeoordeling. Elk element met `source` wordt bij "Cijfers bijwerken uit IMS"
@@ -39,6 +42,9 @@ export const SOURCE_LABEL: Record<string, string> = {
   "objectives-smart": "Doelstellingen (SMART)",
   "kpi-objectives": "Doelstellingen op koers of behaald",
   "kpi-co2": "CO2 t.o.v. vorig jaar",
+  "kpi-suppliers": "Leveranciers goedgekeurd",
+  "suppliers-verdicts": "Leveranciersbeoordeling (oordeel per leverancier)",
+  "suppliers-certs": "Certificaten leveranciers (verlopen of bijna)",
 };
 
 const INCIDENT_TYPES = REPORT_GROUPS.find((g) => g.key === "incidenten")!.types;
@@ -56,6 +62,31 @@ async function cached<V>(ctx: Ctx, key: string, fn: () => Promise<V>): Promise<V
 }
 
 const co2 = (ctx: Ctx) => cached(ctx, "co2", () => yearlyTotals(ctx.year - 6, ctx.year));
+
+/** Laatste beoordelingsronde van het jaar (of eerder), met de beoordelingen; plus de ronde van het jaar ervoor. */
+const supplierRounds = (ctx: Ctx) =>
+  cached(ctx, "supplierRounds", async () => {
+    const include = {
+      evaluations: {
+        include: {
+          supplier: { select: { id: true, name: true } },
+          actions: { where: { status: { in: ["OPEN" as const, "IN_PROGRESS" as const] } }, select: { number: true, title: true } },
+        },
+      },
+    };
+    const round = await prisma.supplierEvaluationRound.findFirst({
+      where: { year: { lte: ctx.year } },
+      orderBy: [{ year: "desc" }, { version: "desc" }],
+      include,
+    });
+    const prev = round
+      ? await prisma.supplierEvaluationRound.findFirst({ where: { year: { lt: round.year } }, orderBy: [{ year: "desc" }, { version: "desc" }], include })
+      : null;
+    return { round, prev };
+  });
+
+const VERDICT_COLOR = { APPROVED: T.green, CONDITIONAL: T.amber, REJECTED: T.redDark, NEW: T.faint } as const;
+const VERDICT_ORDER = { REJECTED: 0, CONDITIONAL: 1, APPROVED: 2, NEW: 3 } as const;
 
 async function tableRows(source: string, ctx: Ctx, max: number): Promise<Cell[][] | null> {
   if (source === "actions-open") {
@@ -125,6 +156,46 @@ async function tableRows(source: string, ctx: Ctx, max: number): Promise<Cell[][
       { text: o.owner?.name ?? o.ownerText ?? "" },
       { text: o.deadline ? formatDate(o.deadline) : (o.termText ?? "") },
     ]);
+  }
+  if (source === "suppliers-verdicts") {
+    const { round, prev } = await supplierRounds(ctx);
+    if (!round) return [];
+    const prevVerdict = new Map((prev?.evaluations ?? []).filter((e) => e.verdict).map((e) => [e.supplier.id, e.verdict!]));
+    return [...round.evaluations]
+      .sort(
+        (a, b) =>
+          (a.verdict ? VERDICT_ORDER[a.verdict] : 3) - (b.verdict ? VERDICT_ORDER[b.verdict] : 3) || a.supplier.name.localeCompare(b.supplier.name, "nl"),
+      )
+      .slice(0, max)
+      .map((e) => {
+        const before = prevVerdict.get(e.supplier.id);
+        return [
+          { text: e.supplier.name },
+          e.status === "RELEASED" && e.verdict
+            ? status(SUPPLIER_STATUS_LABEL[e.verdict], VERDICT_COLOR[e.verdict])
+            : { text: "nog niet vrijgegeven", color: T.faint },
+          { text: [e.verdictReason, ...e.actions.map((a) => `#${a.number} ${a.title}`)].filter(Boolean).join(" · ").slice(0, 160) },
+          before ? { text: SUPPLIER_STATUS_LABEL[before], color: VERDICT_COLOR[before] } : { text: "—", color: T.faint },
+        ];
+      });
+  }
+  if (source === "suppliers-certs") {
+    const until = new Date(Date.now() + 60 * 86_400_000);
+    const certs = await prisma.supplierCertificate.findMany({
+      where: { validUntil: { lte: until }, supplier: { active: true } },
+      orderBy: { validUntil: "asc" },
+      take: max,
+      include: { supplier: { select: { name: true, critical: true } } },
+    });
+    return certs.map((c) => {
+      const st = certificateState(c.validUntil);
+      return [
+        { text: `${c.supplier.name}${c.supplier.critical ? "" : " (niet kritisch)"}` },
+        { text: `${c.kind === "OTHER" ? (c.name ?? "Overig") : SUPPLIER_CERT_KIND_LABEL[c.kind]}${c.number ? ` (${c.number})` : ""}` },
+        { text: formatDate(c.validUntil) },
+        st === "expired" ? status("Verlopen", T.redDark) : status("Verloopt binnen 60 dagen", T.amber),
+      ];
+    });
   }
   if (source === "legal-open") {
     const reqs = await prisma.legalRequirement.findMany({
@@ -228,6 +299,20 @@ export async function refreshElement(e: SlideElement, ctx: Ctx): Promise<SlideEl
         value: `${nl(s.pct, 0)}%`,
         label: `wettelijke eisen voldoet (${s.nonCompliant} voldoet niet)`,
         color: s.pct >= 90 ? T.green : s.pct >= 70 ? T.amber : T.redDark,
+      };
+    }
+    if (source === "kpi-suppliers") {
+      const { round } = await supplierRounds(ctx);
+      if (!round || !round.evaluations.length) return { ...e, value: "—", label: "leveranciers goedgekeurd (nog geen beoordelingsronde)", color: T.faint };
+      const released = round.evaluations.filter((x) => x.status === "RELEASED");
+      const approved = released.filter((x) => x.verdict === "APPROVED").length;
+      const open = round.evaluations.length - released.length;
+      const p = released.length ? Math.round((approved / released.length) * 100) : 0;
+      return {
+        ...e,
+        value: released.length ? `${p}%` : "—",
+        label: `leveranciers goedgekeurd (${approved} van ${released.length}, ronde ${round.version})${open ? `; ${open} nog niet vrijgegeven` : ""}`,
+        color: !released.length ? T.faint : p >= 90 ? T.green : p >= 70 ? T.amber : T.redDark,
       };
     }
     if (source === "kpi-co2") {
