@@ -133,3 +133,16 @@ test("parseReportFigures / figureSetting: grootte, plaats en verbergen van figur
   assert.deepEqual(figureSetting(f, "fuelChart"), { size: "lg", align: "center", hidden: true, image: null });
   assert.deepEqual(figureSetting({}, "pdca"), { size: "sm", align: "center", hidden: false, image: null });
 });
+
+test("fuelSummary: alleen 'Brandstofverbruik …' telt als brandstofgebruik (zoals het jaarverslag)", () => {
+  const l = (name: string, quantity: number) => ({ name, unit: "liter", scope: 1, group: "Brandstofverbruik wagenpark", quantity, kg: 0 });
+  const r = fuelSummary(
+    [
+      { year: 2024, lines: [l("Brandstofverbruik wagenpark - diesel", 1670419), l("Brandstofverbruik - HVO100", 43897), l("Aspen", 753), l("Propaan", 782)] },
+      { year: 2025, lines: [l("Brandstofverbruik wagenpark - diesel", 1556388), l("Brandstofverbruik - HVO100", 7915), l("Aspen", 1185), l("Propaan", 350)] },
+    ],
+    2025,
+  );
+  assert.equal(r.perYear[1].total, 1556388 + 7915);
+  assert.ok(!r.carriers.includes("Aspen") && !r.carriers.includes("Propaan"));
+});

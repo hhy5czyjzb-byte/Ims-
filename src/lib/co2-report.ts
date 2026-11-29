@@ -255,7 +255,11 @@ const verb = (pct: number) => (pct < 0 ? "gedaald" : "gestegen");
  * jaarverslag: totaal en verschil met vorig jaar en het eerste jaar, de grootste stroom en opvallende verschuivingen.
  */
 export function fuelSummary(years: YearLines[], year: number) {
-  const isFuel = (l: YearLines["lines"][number]) => l.scope === 1 && l.unit.toLowerCase().startsWith("liter") && !/aardgas/i.test(l.group);
+  // Zoals het CO2-jaarverslag en het CO2-dashboard: alleen de stromen "Brandstofverbruik …" (diesel, benzine, HVO);
+  // aspen en propaan tellen in de footprint mee, maar niet in het brandstofgebruik. Zonder zulke namen: alle liters scope 1.
+  const literScope1 = (l: YearLines["lines"][number]) => l.scope === 1 && l.unit.toLowerCase().startsWith("liter") && !/aardgas/i.test(l.group);
+  const named = years.some((y) => y.lines.some((l) => literScope1(l) && /^brandstof/i.test(l.name)));
+  const isFuel = (l: YearLines["lines"][number]) => literScope1(l) && (!named || /^brandstof/i.test(l.name));
   const perYear = years.map((y) => {
     const m = new Map<string, number>();
     for (const l of y.lines.filter(isFuel)) m.set(l.name, (m.get(l.name) ?? 0) + l.quantity);
