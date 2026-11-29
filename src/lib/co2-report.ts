@@ -8,7 +8,7 @@ import { REPORT_IMAGES_KEY, parseReportImages, type ReportImages } from "@/lib/c
  */
 export const CO2_REPORT_KEY = "co2.report";
 
-const t = (max = 12000) => z.string().max(max).default("");
+const t = (max = 30000) => z.string().max(max).default("");
 /**
  * Alle tekstvelden ondersteunen eenvoudige opmaak (`richBlocks`): lege regel = nieuwe alinea, "## " kop,
  * "### " tussenkop, "- " opsomming, regels met | = tabel (eerste regel kolomkoppen).

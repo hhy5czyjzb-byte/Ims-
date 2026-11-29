@@ -9,7 +9,7 @@ import { saveReportTexts, uploadReportInlineImage } from "../actions";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { isRichField, richToHtml } from "@/lib/report-html";
 import { TextsFile } from "./texts-file";
-import { ReportPhotos } from "./report-photos";
+import { migrateReportPhotos } from "@/lib/co2-report-migrate";
 
 export const metadata = { title: "Teksten CO2-jaarverslag" };
 
@@ -156,6 +156,7 @@ function hashKey(s: string): string {
 
 export default async function ReportTextsPage() {
   await requirePagePermission("co2.manage");
+  await migrateReportPhotos(); // eenmalig: oudere foto-plekken naar de tekst
   const [texts, images] = await Promise.all([getReportTexts(), getReportImages()]);
   return (
     <>
@@ -170,7 +171,6 @@ export default async function ReportTextsPage() {
       />
       <Co2Nav />
       <TextsFile />
-      <ReportPhotos images={images} />
       <p className="mb-6 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900 print:hidden">
         Je kunt elke tekst ook direct in het <Link href="/co2/rapportage">jaarverslag</Link> bewerken (&ldquo;Tekst bewerken&rdquo; onder elk onderdeel), net
         als de paragrafen van de contextanalyse. Opmaak met de knoppen in de werkbalk: vet, cursief, kop, lijsten, link, afbeelding en tabellen.

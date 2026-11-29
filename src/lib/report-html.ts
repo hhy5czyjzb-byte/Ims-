@@ -1,6 +1,6 @@
 import { sanitizeContextHtml } from "@/lib/context-import";
 import { richBlocks, type ReportTexts } from "@/lib/co2-report";
-import { reportImageUrl, type ReportImages } from "@/lib/co2-report-photos";
+import { isFixedPhoto, reportImageUrl, type ReportImages } from "@/lib/co2-report-photos";
 
 /**
  * Teksten van het CO2-jaarverslag als opgemaakte tekst (HTML), bewerkbaar met dezelfde teksteditor als de
@@ -98,4 +98,38 @@ export function richToHtml(text: string, images: ReportImages = {}): string {
 export function cleanEditorHtml(html: string): string {
   const clean = sanitizeReportHtml(html).trim();
   return htmlIsEmpty(clean) ? "" : clean;
+}
+
+/**
+ * Oudere opzet omzetten: foto's die als aparte plek aan een onderdeel hingen komen bovenaan de tekst van dat onderdeel
+ * (grote foto rechts), en [foto:…] in een tekst wordt een afbeelding in de tekst. Daarna blijven alleen de vaste foto's
+ * (voorblad, handtekening, slotpagina) als plek over. Puur: geeft de nieuwe teksten en koppelingen terug.
+ */
+export function mergeSlotPhotos<T extends Record<string, string>>(texts: T, images: ReportImages): { texts: T; images: ReportImages; changed: boolean } {
+  const out = { ...texts } as Record<string, string>;
+  let changed = false;
+  for (const f of RICH_FIELDS) {
+    const id = images[f as keyof ReportImages];
+    const v = out[f] ?? "";
+    if (id) {
+      out[f] = `<p><img src="${reportImageUrl(id)}" alt="" /></p>${richToHtml(v, images)}`;
+      changed = true;
+    } else if (!isHtml(v) && /^\s*\[foto:/m.test(v)) {
+      out[f] = richToHtml(v, images);
+      changed = true;
+    }
+  }
+  const rest: ReportImages = {};
+  for (const [k, v] of Object.entries(images)) {
+    if (isFixedPhoto(k)) rest[k] = v;
+    else changed = true;
+  }
+  return { texts: out as T, images: rest, changed };
+}
+
+/** Ids van de afbeeldingen in de teksten (voor het tekstenbestand). */
+export function inlineImageIds(texts: Record<string, string>): string[] {
+  const ids = new Set<string>();
+  for (const v of Object.values(texts)) for (const m of v.matchAll(/\/co2\/rapportage\/afbeelding\/([0-9a-f-]{36})/g)) ids.add(m[1]);
+  return [...ids];
 }

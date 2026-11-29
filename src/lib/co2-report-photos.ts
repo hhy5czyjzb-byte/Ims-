@@ -3,7 +3,11 @@
 /** Koppeling foto-plek → afbeelding (ReviewImage met role "report"), in AppSetting `co2.report.images`. */
 export const REPORT_IMAGES_KEY = "co2.report.images";
 
-/** Plekken voor foto's in het jaarverslag (zoals in het verslag trede 1). `inline` = te gebruiken met [foto:…] in een tekst. */
+/**
+ * Plekken voor foto's. Alleen voorblad, handtekening en slotpagina zijn nog vaste plekken (`REPORT_FIXED_PHOTOS`, daar staat
+ * geen tekst); alle andere foto's staan ín de tekst van het onderdeel, net als bij de contextanalyse. De overige plekken
+ * blijven hier staan om oudere koppelingen en tekstenbestanden te kunnen omzetten (`mergeSlotPhotos`).
+ */
 export const REPORT_PHOTO_SLOTS = [
   { key: "cover", label: "Voorblad" },
   { key: "readingGuide", label: "Leeswijzer" },
@@ -49,3 +53,8 @@ export function parseReportImages(value: string | null | undefined): ReportImage
 }
 
 export const reportImageUrl = (id: string) => `/co2/rapportage/afbeelding/${id}`;
+
+/** Vaste foto's (zonder tekst eromheen): voorblad, handtekening, slotpagina. */
+export const REPORT_FIXED_PHOTOS = ["cover", "signature", "closing"] as const;
+export type FixedPhoto = (typeof REPORT_FIXED_PHOTOS)[number];
+export const isFixedPhoto = (k: string): k is FixedPhoto => (REPORT_FIXED_PHOTOS as readonly string[]).includes(k);

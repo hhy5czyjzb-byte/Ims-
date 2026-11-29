@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { determineAspectSignificance, parseSignificanceRule, SIGNIFICANCE_RULE_KEY } from "../src/lib/aspects";
 import { CO2_REPORT_KEY, REPORT_IMAGES_KEY, parseReportImages, parseReportTexts, reportTextSchema, textsFromFile } from "../src/lib/co2-report";
+import { migrateReportPhotos } from "../src/lib/co2-report-migrate";
 
 const prisma = new PrismaClient();
 
@@ -307,6 +308,7 @@ async function main() {
   }
   await recalcAspectSignificance();
   await seedReportTexts();
+  if (await migrateReportPhotos()) console.log("Seed: foto's van het CO2-jaarverslag naar de teksten verplaatst.");
   console.log("Seed klaar.");
 }
 

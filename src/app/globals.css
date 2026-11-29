@@ -121,12 +121,27 @@
   .doc em {
     @apply text-neutral-600;
   }
+  /* Teksteditor: afbeeldingen compact en aanklikbaar (selecteren om weg te halen) */
+  .doc[contenteditable] img {
+    @apply inline-block max-h-48 w-auto cursor-pointer;
+  }
+  .doc[contenteditable] img.is-selected {
+    @apply outline-4 outline-offset-2 outline-brand-red;
+  }
   /* CO2-jaarverslag: foto's in een tekst klein rechts naast de tekst (zoals de maatregelen in het verslag) */
   .report-doc img {
     @apply float-right my-1 mr-0 mb-2 ml-4 aspect-square w-28 rounded-[1.25rem] rounded-tl-[2.5rem] object-cover sm:w-36 print:w-[30mm];
   }
-  .report-doc:has(img) h3,
-  .report-doc:has(img) h4 {
+  /* Foto bovenaan de tekst = de grote foto van het onderdeel (afgeronde vorm rechts; op de telefoon over de volle breedte) */
+  .report-doc > p:first-child:has(> img:only-child) {
+    @apply m-0;
+  }
+  .report-doc > p:first-child:has(> img:only-child) > img {
+    @apply float-none mx-0 mt-0 mb-4 aspect-[4/3] w-full max-w-none rounded-[2rem] rounded-tl-[5rem] sm:float-right sm:mb-3 sm:ml-6 sm:w-2/5 sm:max-w-sm print:float-right print:ml-6 print:w-[42%];
+  }
+  /* Kleine foto's verderop (bijv. per maatregel): elke kop begint onder de vorige foto; de grote foto bovenaan telt niet mee */
+  .report-doc:has(> :not(:first-child) img) h3,
+  .report-doc:has(> :not(:first-child) img) h4 {
     clear: right;
   }
   .report-doc h4 {

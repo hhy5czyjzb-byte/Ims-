@@ -206,21 +206,3 @@ export function PdcaFigure({ plan, doText, check, act }: { plan: string; doText:
     </figure>
   );
 }
-
-/**
- * Foto bij een onderdeel, zoals in het jaarverslag: afgeronde vorm (één hoek extra rond), rechts naast de tekst.
- * Op de telefoon boven de tekst over de volle breedte.
- */
-export function Photo({ id, className = "", side = "right" }: { id?: string; className?: string; side?: "right" | "left" }) {
-  if (!id) return null;
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={reportImageUrl(id)}
-      alt=""
-      className={`mb-4 aspect-[4/3] w-full rounded-[2rem] object-cover sm:mb-3 sm:w-2/5 sm:max-w-sm ${
-        side === "right" ? "sm:float-right sm:ml-6 rounded-tl-[5rem]" : "sm:float-left sm:mr-6 rounded-tr-[5rem]"
-      } print:float-right print:ml-6 print:w-[42%] break-inside-avoid ${className}`}
-    />
-  );
-}

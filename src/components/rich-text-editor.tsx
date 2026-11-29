@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { shrink } from "@/components/review/image-shrink";
 
 type Props = {
   name: string;
@@ -27,7 +28,7 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
   }, [defaultValue]);
 
   const sync = () => {
-    if (hidden.current && ref.current) hidden.current.value = ref.current.innerHTML;
+    if (hidden.current && ref.current) hidden.current.value = ref.current.innerHTML.replace(/ class="is-selected"/g, "");
   };
   const exec = (cmd: string, value?: string) => {
     ref.current?.focus();
@@ -48,8 +49,10 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
     if (!file || !onUploadImage) return;
     setBusy(true);
     setMessage(null);
+    // Grote foto's (bijv. van een telefoon) eerst verkleinen in de browser (max. 1920 px, JPEG).
+    const { file: small } = await shrink(file, "photo", file.name);
     const fd = new FormData();
-    fd.append("image", file);
+    fd.append("image", small, file.name);
     const r = await onUploadImage(fd);
     setBusy(false);
     if (fileRef.current) fileRef.current.value = "";
@@ -58,6 +61,25 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
       return;
     }
     exec("insertImage", r.src);
+  };
+
+  // Afbeelding selecteren (klik) en weghalen met de knop; de selectierand wordt bij opslaan weggehaald.
+  const selected = useRef<HTMLImageElement | null>(null);
+  const select = (img: HTMLImageElement | null) => {
+    selected.current?.classList.remove("is-selected");
+    selected.current = img;
+    img?.classList.add("is-selected");
+  };
+  const onEditorClick = (e: React.MouseEvent<HTMLDivElement>) => select(e.target instanceof HTMLImageElement ? e.target : null);
+  const removeImage = () => {
+    const img = selected.current;
+    if (!img || !ref.current?.contains(img)) return setMessage("Klik eerst op de afbeelding die weg moet.");
+    setMessage(null);
+    const parent = img.parentElement;
+    img.remove();
+    selected.current = null;
+    if (parent && parent !== ref.current && parent.tagName === "P" && !parent.textContent?.trim() && !parent.querySelector("img")) parent.remove();
+    sync();
   };
 
   // Tabellen: invoegen en rijen toevoegen/weghalen bij de cursor (kolombreedtes en opmaak blijven bewaard).
@@ -143,8 +165,11 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
           </Btn>
           {onUploadImage && (
             <>
-              <Btn onClick={() => fileRef.current?.click()} title="Afbeelding invoegen">
+              <Btn onClick={() => fileRef.current?.click()} title="Afbeelding invoegen op de plek van de cursor">
                 {busy ? "Bezig…" : "Afbeelding"}
+              </Btn>
+              <Btn onClick={removeImage} title="Aangeklikte afbeelding weghalen">
+                Afbeelding weg
               </Btn>
               <input
                 ref={fileRef}
@@ -177,6 +202,7 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
           aria-label={label}
           onInput={sync}
           onBlur={sync}
+          onClick={onEditorClick}
           className="doc max-h-[70vh] min-h-40 overflow-y-auto px-3 py-2 outline-none"
         />
       </div>

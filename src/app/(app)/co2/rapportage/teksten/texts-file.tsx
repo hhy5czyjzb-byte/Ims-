@@ -3,7 +3,37 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { shrink } from "@/components/review/image-shrink";
-import { importReportTexts, uploadReportImage } from "../actions";
+import { importReportTexts, uploadReportImage, uploadReportInlineImage } from "../actions";
+
+const toBlob = (v: { mime: string; data: string }) => new Blob([Uint8Array.from(atob(v.data), (c) => c.charCodeAt(0))], { type: v.mime });
+
+/** Foto's in de teksten opslaan (nieuw id in deze omgeving) en de adressen in de teksten vervangen. */
+async function uploadInline(
+  inline: Record<string, { mime?: string; data?: string }>,
+  texts: Record<string, unknown>,
+  onStep: (n: number, total: number) => void,
+): Promise<string[]> {
+  const errors: string[] = [];
+  const entries = Object.entries(inline).filter(([id, v]) => /^[0-9a-f-]{36}$/.test(id) && typeof v?.data === "string" && typeof v?.mime === "string");
+  let i = 0;
+  for (const [id, v] of entries) {
+    onStep(++i, entries.length);
+    try {
+      const fd = new FormData();
+      fd.set("image", toBlob(v as { mime: string; data: string }), `${id}.${v.mime === "image/png" ? "png" : "jpg"}`);
+      const res = await uploadReportInlineImage(fd);
+      if (res.error || !res.src) {
+        errors.push(res.error ?? "foto in tekst niet opgeslagen");
+        continue;
+      }
+      const from = `/co2/rapportage/afbeelding/${id}`;
+      for (const [k, t] of Object.entries(texts)) if (typeof t === "string" && t.includes(from)) texts[k] = t.split(from).join(res.src);
+    } catch {
+      errors.push("foto in tekst niet gelezen");
+    }
+  }
+  return errors;
+}
 
 /** Foto's uit het bestand één voor één opslaan (elk apart verzoek, i.v.m. de limiet per verzoek). */
 async function uploadImages(images: Record<string, { mime?: string; data?: string }>, onStep: (n: number, total: number) => void): Promise<string[]> {
@@ -48,14 +78,19 @@ export function TextsFile() {
         setMsg({ ok: false, text: "Dit is geen geldig tekstenbestand." });
         return;
       }
-      const { images, imagesOmitted, ...rest } = data;
-      const errors = images && typeof images === "object" ? await uploadImages(images, (n, t) => setStep(`Foto ${n} van ${t} opslaan…`)) : [];
+      const { images, inlineImages, imagesOmitted, ...rest } = data as typeof data & { inlineImages?: Record<string, { mime?: string; data?: string }> };
+      const texts = (rest.texts && typeof rest.texts === "object" ? rest.texts : rest) as Record<string, unknown>;
+      const errors =
+        inlineImages && typeof inlineImages === "object"
+          ? await uploadInline(inlineImages, texts, (n, t) => setStep(`Foto ${n} van ${t} in de tekst opslaan…`))
+          : [];
+      if (images && typeof images === "object") errors.push(...(await uploadImages(images, (n, t) => setStep(`Foto ${n} van ${t} opslaan…`))));
       setStep("Teksten opslaan…");
       const res = await importReportTexts(JSON.stringify(rest));
       setStep(null);
       if (res?.error) setMsg({ ok: false, text: res.error });
       else {
-        const photos = images ? Object.keys(images).length - errors.length : 0;
+        const photos = (images ? Object.keys(images).length : 0) + (inlineImages ? Object.keys(inlineImages).length : 0) - errors.length;
         setMsg({
           ok: errors.length === 0,
           text: `Teksten ingelezen${photos ? ` met ${photos} foto('s)` : ""}. Controleer ze hieronder en in het jaarverslag.${

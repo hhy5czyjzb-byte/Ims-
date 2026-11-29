@@ -19,6 +19,7 @@ import {
 import { sniffImage } from "@/lib/image-sniff";
 import { cleanEditorHtml, isHtml, isRichField, sanitizeReportHtml } from "@/lib/report-html";
 import { reportImageUrl } from "@/lib/co2-report-photos";
+import { migrateReportPhotos } from "@/lib/co2-report-migrate";
 import { UserError } from "@/lib/action-result";
 
 /** Vaste teksten van het CO2-jaarverslag opslaan. */
@@ -62,6 +63,7 @@ export async function importReportTexts(json: string): Promise<ActionResult> {
       create: { key: CO2_REPORT_KEY, value, updatedById: user.id },
       update: { value, updatedById: user.id },
     });
+    await migrateReportPhotos(); // oudere bestanden: foto-plekken naar de tekst
     await logAudit({
       user,
       action: "UPDATE",
