@@ -1,5 +1,5 @@
 import { requirePagePermission } from "@/lib/auth";
-import { getReportImages, getReportTexts, type ReportTexts } from "@/lib/co2-report";
+import { dateToInput, getReportImages, getReportTexts, type ReportTexts } from "@/lib/co2-report";
 import { PageHeader } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
@@ -189,7 +189,9 @@ export default async function ReportTextsPage() {
               ) : (
                 <label key={f.key} className="block">
                   <span className="label">{f.label}</span>
-                  {f.rows === 0 ? (
+                  {f.key === "statementDate" ? (
+                    <input name={f.key} type="date" defaultValue={dateToInput(texts[f.key])} className="input max-w-xs" />
+                  ) : f.rows === 0 ? (
                     <input name={f.key} defaultValue={texts[f.key]} placeholder={f.placeholder} className="input max-w-md" />
                   ) : (
                     <textarea name={f.key} rows={f.rows ?? 4} defaultValue={texts[f.key]} placeholder={f.placeholder} className="input" />

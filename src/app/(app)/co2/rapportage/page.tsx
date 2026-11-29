@@ -8,6 +8,11 @@ import { loadPlanData } from "@/lib/co2-plan-data";
 import { emissionSummary, fuelSummary, getReportImages, getReportTexts, majorEnergyStreams, pipeTable, reportImageUrl } from "@/lib/co2-report";
 import { Chapter, Empty, Invalshoek, PdcaFigure, Rich, Section } from "./report-blocks";
 import { FixedPhotoControl } from "./fixed-photo";
+import { saveReportSignature } from "./actions";
+import { Disclosure, Field } from "@/components/ui";
+import { Form } from "@/components/form";
+import { SubmitButton } from "@/components/submit-button";
+import { dateToInput } from "@/lib/co2-report";
 import { migrateReportPhotos } from "@/lib/co2-report-migrate";
 import { PageHeader } from "@/components/ui";
 import { ChartCard } from "@/components/charts";
@@ -204,7 +209,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           empty="Nog geen managementstatement en energiebeleid."
           className={/<img/.test(texts.statement) ? "" : "lg:columns-2 lg:gap-8 [&>*]:break-inside-avoid"}
         />
-        {(texts.statementName || texts.statementDate) && (
+        {(texts.statementName || texts.statementDate || img.signature || canEdit) && (
           <table className="mt-5 w-full max-w-xl text-sm">
             <tbody>
               <tr className="text-xs text-neutral-500 uppercase">
@@ -225,6 +230,21 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
               </tr>
             </tbody>
           </table>
+        )}
+        {canEdit && (
+          <div className="mt-2 print:hidden">
+            <Disclosure compact summary="Datum en naam wijzigen">
+              <Form key={`${texts.statementDate}|${texts.statementName}`} action={saveReportSignature} className="flex flex-wrap items-end gap-3">
+                <Field label="Datum ondertekening">
+                  <input name="statementDate" type="date" defaultValue={dateToInput(texts.statementDate)} className="input" />
+                </Field>
+                <Field label="Naam (directie)">
+                  <input name="statementName" defaultValue={texts.statementName} maxLength={200} className="input w-64" />
+                </Field>
+                <SubmitButton>Opslaan</SubmitButton>
+              </Form>
+            </Disclosure>
+          </div>
         )}
       </Section>
 

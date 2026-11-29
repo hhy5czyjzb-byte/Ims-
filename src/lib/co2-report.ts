@@ -63,6 +63,21 @@ export const reportTextSchema = z.object({
 });
 export type ReportTexts = z.infer<typeof reportTextSchema>;
 
+/** Datum als tekst ("21-10-2026", "2026-10-21") → waarde voor een datumveld ("2026-10-21"); anders leeg. */
+export function dateToInput(text: string): string {
+  const t = text.trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = /^(\d{1,2})[-./](\d{1,2})[-./](\d{4})$/.exec(t);
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}
+
+/** Waarde van een datumveld ("2026-10-21") → zoals in het verslag ("21-10-2026"). */
+export function inputToDate(value: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : value.trim();
+}
+
 export const REPORT_FILE_TYPE = "ims-co2-jaarverslag-teksten";
 
 // ── Foto's (lijst en koppelingen in co2-report-photos.ts, ook bruikbaar in de browser) ──

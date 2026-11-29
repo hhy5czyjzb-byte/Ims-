@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emissionSummary, fuelSummary, majorEnergyStreams, parseReportImages, pipeTable, richBlocks } from "@/lib/co2-report";
+import { dateToInput, emissionSummary, fuelSummary, inputToDate, majorEnergyStreams, parseReportImages, pipeTable, richBlocks } from "@/lib/co2-report";
 
 const line = (name: string, quantity: number, unit = "liter", group = "Brandstofverbruik wagenpark") => ({ name, unit, scope: 1, group, quantity, kg: 0 });
 
@@ -112,4 +112,13 @@ test("richBlocks: foto op een eigen regel en fotokoppelingen", () => {
       cover: "0d8f1c3e-1111-4222-8333-944455556666",
     },
   );
+});
+
+test("dateToInput / inputToDate: datum van de ondertekening", () => {
+  assert.equal(dateToInput("21-10-2026"), "2026-10-21");
+  assert.equal(dateToInput("1.3.2026"), "2026-03-01");
+  assert.equal(dateToInput("2026-10-21"), "2026-10-21");
+  assert.equal(dateToInput("oktober 2026"), "");
+  assert.equal(inputToDate("2026-10-21"), "21-10-2026");
+  assert.equal(inputToDate(""), "");
 });

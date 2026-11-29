@@ -11,6 +11,7 @@ import {
   REPORT_IMAGES_KEY,
   getReportImages,
   getReportTexts,
+  inputToDate,
   isPhotoSlot,
   reportTextSchema,
   textsFromFile,
@@ -29,6 +30,7 @@ export async function saveReportTexts(formData: FormData): Promise<ActionResult>
     const raw = Object.fromEntries(
       Object.keys(reportTextSchema.shape).map((k) => {
         const v = String(formData.get(k) ?? "").trim();
+        if (k === "statementDate") return [k, inputToDate(v)];
         return [k, isRichField(k) && isHtml(v) ? cleanEditorHtml(v) : v];
       }),
     );
@@ -173,4 +175,24 @@ export async function uploadReportInlineImage(formData: FormData): Promise<{ err
     console.error("[co2-rapportage] afbeelding opslaan mislukt", err);
     return { error: "Afbeelding opslaan mislukt." };
   }
+}
+
+/** Datum en naam bij de handtekening van het management statement (vanuit het verslag zelf). */
+export async function saveReportSignature(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("co2.manage");
+    const date = inputToDate(String(formData.get("statementDate") ?? ""));
+    const name = String(formData.get("statementName") ?? "").trim();
+    if (date && !/^\d{2}-\d{2}-\d{4}$/.test(date)) throw new UserError("Ongeldige datum.");
+    if (name.length > 200) throw new UserError("De naam is te lang.");
+    const data = reportTextSchema.parse({ ...(await getReportTexts()), statementDate: date, statementName: name });
+    const value = JSON.stringify(data);
+    await prisma.appSetting.upsert({
+      where: { key: CO2_REPORT_KEY },
+      create: { key: CO2_REPORT_KEY, value, updatedById: user.id },
+      update: { value, updatedById: user.id },
+    });
+    await logAudit({ user, action: "UPDATE", entityType: "AppSetting", entityId: CO2_REPORT_KEY, summary: "Datum/naam ondertekening jaarverslag gewijzigd" });
+    revalidatePath("/co2/rapportage", "layout");
+  });
 }
