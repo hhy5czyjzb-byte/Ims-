@@ -401,3 +401,14 @@ const nfGJ = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 });
 export function formatGJ(gj: number, unit: "GJ" | "kWh" = "GJ"): string {
   return unit === "GJ" ? `${nfGJ.format(gj)} GJ` : `${nfGJ.format(gj * 277.7777778)} kWh`;
 }
+
+/** Herkomst van een verbruiksregel in gewone taal (Excel-regel van het CO2-dashboard, bronvermelding). */
+export function describeSource(externalRef: string | null, sourceRef: string | null): string {
+  const parts: string[] = [];
+  const m = /^co2dash:(\d{4}):(\d+)$/.exec(externalRef ?? "");
+  if (m) parts.push(`CO2-dashboard, tabblad "Data scope 1&2", regel ${m[2]}`);
+  else if (externalRef) parts.push(`Import (kenmerk ${externalRef})`);
+  else parts.push("Handmatig ingevoerd");
+  if (sourceRef?.trim()) parts.push(`bron: ${sourceRef.trim()}`);
+  return parts.join(" · ");
+}

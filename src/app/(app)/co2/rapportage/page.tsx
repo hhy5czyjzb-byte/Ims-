@@ -354,6 +354,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           {by(3).length > 0 && <ScopeTable s={3} title="Zakelijk reizen (business travel)" />}
         </div>
         <p className="text-sm font-semibold">Totale emissies scope 1, 2 en zakelijk reizen: {t2(inv.totalKg)} t CO2</p>
+        <p className="mt-1 text-xs print:hidden">
+          <Link href={`/co2/berekening?jaar=${year}`}>Hoe is dit berekend? Verantwoording per verbruiksregel →</Link>
+        </p>
         {inv.locationBased && (
           <div className="mt-3 overflow-x-auto">
             <table className="table" data-export-name="Location based">

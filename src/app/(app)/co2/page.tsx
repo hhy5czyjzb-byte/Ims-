@@ -185,6 +185,9 @@ export default async function Co2Page({ searchParams }: { searchParams: Promise<
               />
             </ChartCard>
           </div>
+          <p className="mt-3 text-sm print:hidden">
+            <Link href={`/co2/berekening?jaar=${year}`}>Hoe is dit berekend? Bekijk de verantwoording per verbruiksregel (voor de auditor) →</Link>
+          </p>
           <Link
             href={`/co2/rapportage?jaar=${year}`}
             className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-neutral-200 border-l-4 border-l-brand-red bg-white px-5 py-4 text-neutral-900 no-underline shadow-sm transition hover:bg-brand-red/5 hover:no-underline print:hidden"

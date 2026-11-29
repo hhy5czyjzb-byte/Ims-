@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  describeSource,
   computeFootprint,
   factorAt,
   groupKg,
@@ -109,4 +110,17 @@ test("formatFactor, formatPct en unitMatches", async () => {
   assert.equal(unitMatches("KWH", "kWh"), true);
   assert.equal(unitMatches("MWh", "kWh"), false);
   assert.equal(unitMatches("kg", "liter"), false);
+});
+
+test("describeSource: herkomst van een verbruiksregel", () => {
+  assert.equal(describeSource("co2dash:2025:57", "Tankpas Travelcard"), 'CO2-dashboard, tabblad "Data scope 1&2", regel 57 · bron: Tankpas Travelcard');
+  assert.equal(describeSource(null, null), "Handmatig ingevoerd");
+  assert.equal(describeSource("abc", " "), "Import (kenmerk abc)");
+});
+
+test("csvField: negatief getal blijft een getal, formules worden geneutraliseerd", async () => {
+  const { csvField } = await import("@/lib/csv");
+  assert.equal(csvField("-48475,06"), "-48475,06");
+  assert.equal(csvField("-1+2"), "'-1+2");
+  assert.equal(csvField("=SUM(A1)"), "'=SUM(A1)");
 });

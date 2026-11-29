@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   { href: "/co2", label: "Footprint" },
   { href: "/co2/inventaris", label: "Emissie-inventaris" },
+  { href: "/co2/berekening", label: "Berekening" },
   { href: "/co2/voortgang", label: "Voortgang" },
   { href: "/co2/energie", label: "Energie" },
   { href: "/co2/wagenpark", label: "Wagenpark" },

@@ -381,6 +381,13 @@ main .grid > * {
   details {
     display: none !important;
   }
+  /* Uitzondering: uitgeklapte blokken met inhoud voor op papier (bijv. de berekening per emissiestroom). */
+  details.print-keep[open] {
+    display: block !important;
+  }
+  details.print-keep > summary {
+    list-style: none;
+  }
   /* Tabellen volledig (niet afgekapt), kopregel op elke pagina, regels niet doorknippen. */
   .overflow-x-auto,
   .overflow-y-auto {

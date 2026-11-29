@@ -1,7 +1,8 @@
 /** CSV-veld voor Excel (NL): puntkomma als scheidingsteken, aanhalingstekens verdubbeld, geen formule-injectie. */
 export function csvField(v: unknown): string {
   let s = v == null ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  // Formule-injectie voorkomen; een gewoon (negatief) getal zoals "-48475,06" is geen formule en blijft een getal.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-\d[\d.,]*$/.test(s)) s = `'${s}`;
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
