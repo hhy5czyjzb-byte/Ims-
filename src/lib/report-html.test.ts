@@ -39,3 +39,11 @@ test("mergeSlotPhotos: foto's naar de tekst, alleen vaste plekken blijven", () =
   assert.deepEqual(inlineImageIds(r.texts).sort(), [id(1), id(2), id(3)].sort());
   assert.equal(mergeSlotPhotos(r.texts, r.images).changed, false);
 });
+
+test("sanitizeReportHtml: grootte en plaats van een afbeelding blijven, andere klassen niet", () => {
+  const src = "/co2/rapportage/afbeelding/0d8f1c3e-1111-4222-8333-944455556666";
+  assert.equal(
+    sanitizeReportHtml(`<p><img src="${src}" class="img-md img-left is-selected evil" /></p>`),
+    `<p><img src="${src}" class="img-md img-left" /></p>`,
+  );
+});

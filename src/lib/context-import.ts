@@ -213,6 +213,9 @@ export function parseContextHtml(html: string): ParsedContext {
 
 const CONTEXT_IMG = /^\/context\/afbeelding\/[0-9a-f-]{36}$/;
 
+/** Klassen voor grootte (klein/middel/groot) en plaats (links/midden/rechts) van een afbeelding in een tekst. */
+export const IMAGE_CLASSES = ["img-sm", "img-md", "img-lg", "img-left", "img-center", "img-right"] as const;
+
 /**
  * Alleen veilige opmaak: tekst, lijsten, tabellen, links (http/https/mailto) en afbeeldingen uit de eigen analyse
  * (of, met `imgSrc`, van een andere eigen afbeeldingsroute, zoals die van het CO2-jaarverslag).
@@ -246,6 +249,8 @@ export function sanitizeContextHtml(html: string, imgSrc: RegExp = CONTEXT_IMG):
       "img",
     ],
     allowedAttributes: { a: ["href", "target", "rel"], img: ["src", "alt"], td: ["colspan", "rowspan"], th: ["colspan", "rowspan"] },
+    // Grootte en plaats van een afbeelding (gekozen in de teksteditor); andere klassen vallen weg.
+    allowedClasses: { img: [...IMAGE_CLASSES] },
     allowedSchemes: ["http", "https", "mailto"],
     allowedSchemesByTag: { img: [] },
     allowProtocolRelative: false,

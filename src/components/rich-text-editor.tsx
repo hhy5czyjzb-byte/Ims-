@@ -28,7 +28,11 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
   }, [defaultValue]);
 
   const sync = () => {
-    if (hidden.current && ref.current) hidden.current.value = ref.current.innerHTML.replace(/ class="is-selected"/g, "");
+    if (hidden.current && ref.current)
+      hidden.current.value = ref.current.innerHTML
+        .replace(/\s*\bis-selected\b/g, "")
+        .replace(/ class="\s*"/g, "")
+        .replace(/class="\s+/g, 'class="');
   };
   const exec = (cmd: string, value?: string) => {
     ref.current?.focus();
@@ -63,23 +67,102 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
     exec("insertImage", r.src);
   };
 
-  // Afbeelding selecteren (klik) en weghalen met de knop; de selectierand wordt bij opslaan weggehaald.
+  // Afbeelding selecteren (klik): dan verschijnt een balk om de afbeelding te vervangen, draaien, de grootte en plaats
+  // te kiezen of weg te halen. De selectierand wordt bij opslaan weggehaald.
   const selected = useRef<HTMLImageElement | null>(null);
+  const replaceRef = useRef<HTMLInputElement>(null);
+  const [imgSel, setImgSel] = useState<{ size: string; align: string } | null>(null);
+  const readSel = (img: HTMLImageElement | null) =>
+    setImgSel(
+      img
+        ? {
+            size: ["img-sm", "img-md", "img-lg"].find((c) => img.classList.contains(c)) ?? "",
+            align: ["img-left", "img-center", "img-right"].find((c) => img.classList.contains(c)) ?? "",
+          }
+        : null,
+    );
   const select = (img: HTMLImageElement | null) => {
     selected.current?.classList.remove("is-selected");
     selected.current = img;
     img?.classList.add("is-selected");
+    readSel(img);
   };
   const onEditorClick = (e: React.MouseEvent<HTMLDivElement>) => select(e.target instanceof HTMLImageElement ? e.target : null);
-  const removeImage = () => {
+  const current = () => {
     const img = selected.current;
-    if (!img || !ref.current?.contains(img)) return setMessage("Klik eerst op de afbeelding die weg moet.");
+    if (!img || !ref.current?.contains(img)) {
+      setMessage("Klik eerst op de afbeelding.");
+      return null;
+    }
     setMessage(null);
+    return img;
+  };
+  const removeImage = () => {
+    const img = current();
+    if (!img) return;
     const parent = img.parentElement;
     img.remove();
-    selected.current = null;
+    select(null);
     if (parent && parent !== ref.current && parent.tagName === "P" && !parent.textContent?.trim() && !parent.querySelector("img")) parent.remove();
     sync();
+  };
+  /** Grootte of plaats zetten (opnieuw klikken op dezelfde keuze = terug naar automatisch). */
+  const setImgClass = (group: readonly string[], cls: string) => {
+    const img = current();
+    if (!img) return;
+    const had = img.classList.contains(cls);
+    img.classList.remove(...group);
+    if (!had) img.classList.add(cls);
+    readSel(img);
+    sync();
+  };
+  const upload = async (blob: Blob, name: string): Promise<string | null> => {
+    if (!onUploadImage) return null;
+    const fd = new FormData();
+    fd.append("image", blob, name);
+    const r = await onUploadImage(fd);
+    if (r.error || !r.src) {
+      setMessage(r.error ?? "Uploaden mislukt.");
+      return null;
+    }
+    return r.src;
+  };
+  const replaceImage = async (file: File | undefined) => {
+    const img = current();
+    if (!img || !file) return;
+    setBusy(true);
+    const { file: small } = await shrink(file, "photo", file.name);
+    const src = await upload(small, file.name);
+    setBusy(false);
+    if (replaceRef.current) replaceRef.current.value = "";
+    if (src) {
+      img.src = src;
+      sync();
+    }
+  };
+  const rotateImage = async () => {
+    const img = current();
+    if (!img) return;
+    setBusy(true);
+    try {
+      const bitmap = await createImageBitmap(await (await fetch(img.src)).blob());
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.height;
+      canvas.height = bitmap.width;
+      const ctx = canvas.getContext("2d")!;
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+      const src = blob ? await upload(blob, "gedraaid.jpg") : null;
+      if (src) {
+        img.src = src;
+        sync();
+      }
+    } catch {
+      setMessage("Draaien is niet gelukt.");
+    }
+    setBusy(false);
   };
 
   // Tabellen: invoegen en rijen toevoegen/weghalen bij de cursor (kolombreedtes en opmaak blijven bewaard).
@@ -121,14 +204,15 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
     sync();
   };
 
-  const Btn = ({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) => (
+  const Btn = ({ onClick, title, children, active }: { onClick: () => void; title: string; children: React.ReactNode; active?: boolean }) => (
     <button
       type="button"
       title={title}
       aria-label={title}
+      aria-pressed={active}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="rounded px-2 py-1 text-sm text-neutral-700 hover:bg-neutral-200"
+      className={`rounded px-2 py-1 text-sm hover:bg-neutral-200 ${active ? "bg-brand-red text-white hover:bg-brand-red-dark" : "text-neutral-700"}`}
     >
       {children}
     </button>
@@ -193,6 +277,57 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
             ↶
           </Btn>
         </div>
+        {imgSel && onUploadImage && (
+          <div className="flex flex-wrap items-center gap-0.5 border-b border-neutral-200 bg-amber-50 px-1 py-1 text-sm" role="toolbar" aria-label="Afbeelding">
+            <span className="px-2 text-xs font-semibold text-neutral-600">Afbeelding:</span>
+            <Btn onClick={() => replaceRef.current?.click()} title="Afbeelding vervangen door een andere">
+              {busy ? "Bezig…" : "Vervangen"}
+            </Btn>
+            <input
+              ref={replaceRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => replaceImage(e.target.files?.[0])}
+            />
+            <Btn onClick={rotateImage} title="Kwartslag draaien">
+              ↻ Draaien
+            </Btn>
+            <span className="mx-1 h-4 w-px bg-neutral-300" aria-hidden />
+            {(
+              [
+                ["img-sm", "Klein"],
+                ["img-md", "Middel"],
+                ["img-lg", "Groot"],
+              ] as const
+            ).map(([c, l]) => (
+              <Btn key={c} onClick={() => setImgClass(["img-sm", "img-md", "img-lg"], c)} title={`Grootte: ${l.toLowerCase()}`} active={imgSel.size === c}>
+                {l}
+              </Btn>
+            ))}
+            <span className="mx-1 h-4 w-px bg-neutral-300" aria-hidden />
+            {(
+              [
+                ["img-left", "Links"],
+                ["img-center", "Midden"],
+                ["img-right", "Rechts"],
+              ] as const
+            ).map(([c, l]) => (
+              <Btn
+                key={c}
+                onClick={() => setImgClass(["img-left", "img-center", "img-right"], c)}
+                title={`Plaats: ${l.toLowerCase()}`}
+                active={imgSel.align === c}
+              >
+                {l}
+              </Btn>
+            ))}
+            <span className="mx-1 h-4 w-px bg-neutral-300" aria-hidden />
+            <Btn onClick={removeImage} title="Afbeelding weghalen">
+              Weghalen
+            </Btn>
+          </div>
+        )}
         <div
           ref={ref}
           contentEditable
@@ -209,7 +344,8 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
       <input ref={hidden} type="hidden" name={name} defaultValue={defaultValue} />
       {message && <p className="mt-1 text-xs text-brand-red-dark">{message}</p>}
       <p className="mt-1 text-xs text-neutral-500">
-        Tabellen en afbeeldingen uit Word blijven staan. Plakken uit Word of Excel kan; opmaak die niet past wordt bij opslaan weggehaald.
+        Klik op een afbeelding om die te vervangen, te draaien, groter of kleiner te maken, te verplaatsen of weg te halen. Tabellen en afbeeldingen uit Word
+        blijven staan; plakken uit Word of Excel kan. Opmaak die niet past wordt bij opslaan weggehaald.
       </p>
     </div>
   );

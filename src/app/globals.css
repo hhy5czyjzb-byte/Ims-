@@ -121,12 +121,31 @@
   .doc em {
     @apply text-neutral-600;
   }
-  /* Teksteditor: afbeeldingen compact en aanklikbaar (selecteren om weg te halen) */
+  /* Teksteditor: afbeeldingen compact en aanklikbaar (selecteren om te vervangen, draaien, grootte/plaats of weghalen) */
   .doc[contenteditable] img {
-    @apply inline-block max-h-48 w-auto cursor-pointer;
+    @apply inline-block h-auto max-w-[60%] cursor-pointer;
   }
   .doc[contenteditable] img.is-selected {
     @apply outline-4 outline-offset-2 outline-brand-red;
+  }
+  /* Grootte en plaats van een afbeelding, gekozen in de teksteditor (gaan voor op de automatische opmaak) */
+  .doc img.img-sm {
+    @apply !w-36 !max-w-full;
+  }
+  .doc img.img-md {
+    @apply !w-2/5 !max-w-full;
+  }
+  .doc img.img-lg {
+    @apply !float-none !mx-0 !aspect-auto !w-full !max-w-full;
+  }
+  .doc img.img-left {
+    @apply !float-left !mr-5 !ml-0;
+  }
+  .doc img.img-right {
+    @apply !float-right !mr-0 !ml-5;
+  }
+  .doc img.img-center {
+    @apply !float-none !mx-auto !block;
   }
   /* CO2-jaarverslag: foto's in een tekst klein rechts naast de tekst (zoals de maatregelen in het verslag) */
   .report-doc img {
