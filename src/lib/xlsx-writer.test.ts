@@ -64,3 +64,43 @@ test("buildXlsx: leesbare werkmap met logo, titel, kopregel en getallen", async 
   );
   assert.ok(book[1].data.some((r) => r.includes("Alleen tekst")));
 });
+
+test("buildXlsx: formules met rijverwijzingen, opmaak en autofilter", async () => {
+  const bytes = await buildXlsx([
+    {
+      name: "Regels",
+      title: "Berekening",
+      tables: [
+        {
+          rows: [
+            ["Hoeveelheid", "Factor", "Uitstoot"],
+            [
+              { v: 10, s: "num" },
+              { v: 2.5, s: "factor" },
+              { f: "A{r}*B{r}", v: 25, s: "dec2" },
+            ],
+            [
+              { v: 4, s: "num" },
+              { v: 0.5, s: "factor" },
+              { f: "A{r}*B{r}", v: 2, s: "dec2" },
+            ],
+            ["Totaal", "", { f: "SUBTOTAL(9,C{row:1}:C{row:2})", v: 27, s: "total" }],
+          ],
+          headerRows: 1,
+          autoFilter: true,
+        },
+      ],
+      notes: ["Toelichting"],
+    },
+  ]);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file("xl/worksheets/sheet1.xml")!.async("string");
+  // Titel op rij 1, lege rij 2, kopregel rij 3, regels 4–5, totaal 6.
+  assert.match(xml, /<c r="C4" s="\d+"><f>A4\*B4<\/f><v>25<\/v><\/c>/);
+  assert.match(xml, /<f>SUBTOTAL\(9,C4:C5\)<\/f>/);
+  assert.match(xml, /<autoFilter ref="A3:C6"\/>/);
+  assert.match(xml, /<mergeCells count="1">/);
+  const book = await zip.file("xl/workbook.xml")!.async("string");
+  assert.match(book, /_xlnm\._FilterDatabase" localSheetId="0" hidden="1">'Regels'!\$A\$3:\$C\$6/);
+  assert.match(book, /fullCalcOnLoad="1"/);
+});

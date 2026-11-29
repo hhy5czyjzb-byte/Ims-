@@ -1,6 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+/**
+ * Ingeklapte onderdelen die bij een uitdraai mee moeten (`details.print-keep`, bijv. de verbruiksregels van de
+ * CO2-berekening) tijdelijk openklappen; geeft een functie terug die ze weer inklapt.
+ */
+function openPrintKeep(): () => void {
+  const closed = Array.from(document.querySelectorAll<HTMLDetailsElement>("main details.print-keep:not([open])"));
+  closed.forEach((d) => (d.open = true));
+  return () => closed.forEach((d) => (d.open = false));
+}
 
 /** Afdrukken of opslaan als PDF via de browser (menu, navigatie en knoppen worden verborgen). */
 export function PrintButton({ label = "Afdrukken / PDF" }: { label?: string }) {
@@ -15,9 +25,25 @@ export function PrintButton({ label = "Afdrukken / PDF" }: { label?: string }) {
  * Uitdraai van de pagina: PDF (afdrukken), Excel of Word, steeds met het logo van Rouwmaat Groep.
  * Excel en Word worden in de browser gemaakt uit de getoonde koppen, tekst en tabellen.
  */
-export function ExportButtons() {
+export function ExportButtons({ excelHref }: { excelHref?: string } = {}) {
   const [busy, setBusy] = useState<"xlsx" | "docx" | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Afdrukken / PDF (ook met Ctrl+P): ingeklapte onderdelen met print-keep komen volledig mee.
+  useEffect(() => {
+    let restore: (() => void) | null = null;
+    const before = () => (restore = openPrintKeep());
+    const after = () => {
+      restore?.();
+      restore = null;
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
 
   async function run(kind: "xlsx" | "docx") {
     setError(null);
@@ -38,7 +64,9 @@ export function ExportButtons() {
       const who = main.getAttribute("data-user-name");
       const when = new Date().toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Amsterdam" });
       const subtitle = `Rouwmaat Groep · Integraal managementsysteem · uitgedraaid op ${when}${who ? ` door ${who}` : ""}`;
+      const restore = openPrintKeep();
       const blocks = collectBlocks(main);
+      restore();
       const logo = await loadLogo("/brand/logo-kleur.png");
       if (kind === "xlsx") {
         const { buildXlsx } = await import("@/lib/xlsx-writer");
@@ -60,15 +88,21 @@ export function ExportButtons() {
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden" role="group" aria-label="Uitdraai">
       <PrintButton />
-      <button
-        type="button"
-        onClick={() => run("xlsx")}
-        disabled={busy !== null}
-        className="btn-secondary"
-        title="Tabellen van deze pagina als Excel-bestand, met logo"
-      >
-        {busy === "xlsx" ? "Bezig…" : "Excel"}
-      </button>
+      {excelHref ? (
+        <a href={excelHref} className="btn-secondary" title="Volledig rekenbestand in Excel, met logo en formules">
+          Excel
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={() => run("xlsx")}
+          disabled={busy !== null}
+          className="btn-secondary"
+          title="Tabellen van deze pagina als Excel-bestand, met logo"
+        >
+          {busy === "xlsx" ? "Bezig…" : "Excel"}
+        </button>
+      )}
       <button type="button" onClick={() => run("docx")} disabled={busy !== null} className="btn-secondary" title="Deze pagina als Word-document, met logo">
         {busy === "docx" ? "Bezig…" : "Word"}
       </button>

@@ -6,8 +6,26 @@ import JSZip from "jszip";
  * (kopregel vet met grijze achtergrond, getallen als echte getallen, kolombreedte op de inhoud).
  */
 
-export type SheetTable = { title?: string; rows: string[][]; headerRows: number };
-export type SheetInput = { name: string; title: string; subtitle?: string; tables: SheetTable[]; notes?: string[] };
+/** Opmaak van een cel met een getal, datum of formule. */
+export type CellStyle = "text" | "wrap" | "num" | "int" | "dec1" | "dec2" | "factor" | "pct" | "date" | "total" | "totalText" | "bold";
+/**
+ * Cel: tekst (een getal in NL-notatie wordt een getal), een getal, of een object met formule en/of waarde.
+ * In een formule wordt `{r}` het eigen rijnummer en `{row:N}` het rijnummer van regel N (0 = eerste kopregel) van dezelfde tabel.
+ * Een formule krijgt bij voorkeur ook de uitkomst (`v`), zodat programma's zonder herberekening hem tonen.
+ */
+export type XCell = string | number | null | { f?: string; v?: string | number | Date | null; s?: CellStyle };
+export type SheetTable = { title?: string; rows: XCell[][]; headerRows: number; autoFilter?: boolean };
+export type SheetInput = {
+  name: string;
+  title: string;
+  subtitle?: string;
+  tables: SheetTable[];
+  notes?: string[];
+  /** Vaste kolombreedtes (tekens); anders op de inhoud. */
+  widths?: number[];
+  /** Liggend afdrukken (standaard bij meer dan 6 kolommen). */
+  landscape?: boolean;
+};
 
 const esc = (s: string) =>
   s
@@ -52,35 +70,66 @@ export function sheetName(name: string, used: Set<string>): string {
   return n;
 }
 
-// Stijlen: 0 standaard, 1 kopregel, 2 titel, 3 getal, 4 tekst met terugloop, 5 subtitel, 6 tabeltitel
+// Stijlen (index in cellXfs). Kopregel in de huisstijl: rood met witte, vette tekst.
+const XF = {
+  text: 0,
+  header: 1,
+  title: 2,
+  num: 3,
+  wrap: 4,
+  subtitle: 5,
+  tableTitle: 6,
+  int: 7,
+  dec1: 8,
+  dec2: 9,
+  factor: 10,
+  pct: 11,
+  date: 12,
+  total: 13,
+  totalText: 14,
+  bold: 15,
+} as const;
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.###"/></numFmts>
-<fonts count="5">
+<numFmts count="7"><numFmt numFmtId="164" formatCode="#,##0.###"/><numFmt numFmtId="165" formatCode="#,##0"/><numFmt numFmtId="166" formatCode="#,##0.0"/><numFmt numFmtId="167" formatCode="#,##0.00"/><numFmt numFmtId="168" formatCode="0.000000"/><numFmt numFmtId="169" formatCode="0.00%"/><numFmt numFmtId="170" formatCode="dd-mm-yyyy"/></numFmts>
+<fonts count="6">
 <font><sz val="10"/><name val="Arial"/></font>
 <font><b/><sz val="10"/><name val="Arial"/></font>
 <font><b/><sz val="14"/><color rgb="FFE30613"/><name val="Arial"/></font>
 <font><sz val="9"/><color rgb="FF666666"/><name val="Arial"/></font>
-<font><b/><sz val="11"/><name val="Arial"/></font>
+<font><b/><sz val="11"/><color rgb="FFC00D0D"/><name val="Arial"/></font>
+<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
 </fonts>
-<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE5E5E5"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFBCBCBB"/></bottom><diagonal/></border></borders>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE30613"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD1D3D4"/></bottom><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF333333"/></top><bottom style="thin"><color rgb="FF333333"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="7">
+<cellXfs count="16">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
-<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="top" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="168" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="169" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="170" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="166" fontId="1" fillId="3" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="1" fillId="3" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
+/** Excel-datumgetal (dagen sinds 30-12-1899) van een UTC-datum. */
+export const excelDate = (d: Date) => d.getTime() / 86_400_000 + 25_569;
+
 const LOGO_ROWS = 3; // rij 1–3 voor het logo
 
-function sheetXml(sheet: SheetInput, hasLogo: boolean): string {
+function sheetXml(sheet: SheetInput, hasLogo: boolean): { xml: string; filterRef: string | null } {
   const rows: string[] = [];
   const widths: number[] = [];
   let r = 0;
@@ -92,6 +141,24 @@ function sheetXml(sheet: SheetInput, hasLogo: boolean): string {
     if (!text) return "";
     return `<c r="${ref}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${esc(text)}</t></is></c>`;
   };
+  /** Cel uit een tabel: tekst, getal, datum of formule. `rowOf` = rijnummers van de regels van deze tabel. */
+  const xcell = (c: number, v: XCell, header: boolean, rowOf: number[]): { xml: string; len: number } => {
+    if (v === null || v === "") return { xml: "", len: 0 };
+    if (typeof v === "string") return { xml: cell(c, v, header ? XF.header : XF.text), len: Math.max(...v.split("\n").map((l) => l.length)) };
+    const ref = `${colName(c)}${r}`;
+    if (typeof v === "number") return { xml: Number.isFinite(v) ? `<c r="${ref}" s="${XF.num}"><v>${v}</v></c>` : "", len: 12 };
+    const val = v.v instanceof Date ? excelDate(v.v) : v.v;
+    const st = XF[v.s ?? (v.v instanceof Date ? "date" : typeof val === "number" || v.f ? "num" : "text")];
+    const f = v.f ? `<f>${esc(v.f.replace(/\{r\}/g, String(r)).replace(/\{row:(\d+)\}/g, (_, n) => String(rowOf[Number(n)] ?? r)))}</f>` : "";
+    if (typeof val === "string")
+      return {
+        xml: `<c r="${ref}" t="${f ? "str" : "inlineStr"}" s="${st}">${f}${f ? `<v>${esc(val)}</v>` : `<is><t xml:space="preserve">${esc(val)}</t></is>`}</c>`,
+        len: val.length,
+      };
+    if (typeof val === "number" && Number.isFinite(val)) return { xml: `<c r="${ref}" s="${st}">${f}<v>${val}</v></c>`, len: 12 };
+    return { xml: f ? `<c r="${ref}" s="${st}">${f}</c>` : "", len: 10 };
+  };
+  let filterRef: string | null = null;
   const row = (cells: string, height?: number) => {
     r++;
     rows.push(`<row r="${r}"${height ? ` ht="${height}" customHeight="1"` : ""}>${cells}</row>`);
@@ -110,29 +177,48 @@ function sheetXml(sheet: SheetInput, hasLogo: boolean): string {
       r++;
       rows.push(`<row r="${r}">${cell(0, t.title, 6)}</row>`);
     }
+    const rowOf = t.rows.map((_, i) => r + 1 + i);
+    if (t.autoFilter && t.rows.length > t.headerRows) {
+      const lastCol = Math.max(...t.rows.map((x) => x.length)) - 1;
+      filterRef = `A${rowOf[t.headerRows - 1]}:${colName(lastCol)}${rowOf[rowOf.length - 1]}`;
+    }
     t.rows.forEach((cells, i) => {
       const header = i < t.headerRows;
       r++;
       if (header && headerRow === null && sheet.tables.length === 1) headerRow = r;
-      rows.push(`<row r="${r}">${cells.map((v, c) => cell(c, v, header ? 1 : 0)).join("")}</row>`);
-      cells.forEach((v, c) => {
-        const len = Math.max(...v.split("\n").map((l) => l.length));
-        widths[c] = Math.max(widths[c] ?? 8, Math.min(60, len + 2));
+      const out = cells.map((v, c) => xcell(c, v, header, rowOf));
+      // Kopregel met vaste kolombreedtes: hoogte op het aantal regels van de langste (teruglopende) kop.
+      const lines =
+        header && sheet.widths
+          ? Math.max(1, ...cells.map((v, c) => (typeof v === "string" ? Math.ceil(v.length / Math.max(4, (sheet.widths![c] ?? 10) - 1)) : 1)))
+          : 0;
+      rows.push(`<row r="${r}"${lines > 1 ? ` ht="${lines * 13}" customHeight="1"` : ""}>${out.map((o) => o.xml).join("")}</row>`);
+      out.forEach((o, c) => {
+        widths[c] = Math.max(widths[c] ?? 8, Math.min(60, o.len + 2));
       });
     });
   }
+  // Toelichting onder de tabellen over de volle breedte (samengevoegde cellen, hoogte op de tekst).
+  const merges: string[] = [];
+  const span = Math.max(1, sheet.widths?.length ?? widths.length);
+  const spanWidth = (sheet.widths ?? widths).reduce((n, w) => n + w, 0) || 80;
   for (const n of sheet.notes ?? []) {
-    r++;
-    rows.push(`<row r="${r}">${cell(0, n, 4)}</row>`);
+    r += 2;
+    rows.push(`<row r="${r - 1}"/>`);
+    rows.push(`<row r="${r}" ht="${Math.max(1, Math.ceil(n.length / (spanWidth * 1.1))) * 13}" customHeight="1">${cell(0, n, 4)}</row>`);
+    if (span > 1) merges.push(`A${r}:${colName(span - 1)}${r}`);
   }
+  sheet.widths?.forEach((w, i) => (widths[i] = w));
+  const landscape = sheet.landscape ?? widths.length > 6;
   const cols = widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
   // Kopregel vastzetten bij één tabel per tabblad.
   const pane =
     headerRow !== null
       ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
       : `<sheetViews><sheetView workbookViewId="0"/></sheetViews>`;
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${pane}<sheetFormatPr defaultRowHeight="13"/>${cols}<sheetData>${rows.join("")}</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${widths.length > 6 ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L${esc("Rouwmaat Groep · IMS")}&amp;RPagina &amp;P van &amp;N</oddFooter></headerFooter>${hasLogo ? `<drawing r:id="rId1"/>` : ""}</worksheet>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${pane}<sheetFormatPr defaultRowHeight="13"/>${cols}<sheetData>${rows.join("")}</sheetData>${filterRef ? `<autoFilter ref="${filterRef}"/>` : ""}${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L${esc("Rouwmaat Groep · IMS")}&amp;RPagina &amp;P van &amp;N</oddFooter></headerFooter>${hasLogo ? `<drawing r:id="rId1"/>` : ""}</worksheet>`;
+  return { xml, filterRef };
 }
 
 function drawingXml(logo: { width: number; height: number }): string {
@@ -154,6 +240,15 @@ export async function buildXlsx(sheets: SheetInput[], logo?: { png: Uint8Array; 
   const used = new Set<string>();
   const names = sheets.map((s) => sheetName(s.name, used));
   const hasLogo = !!logo;
+  const built = sheets.map((s) => sheetXml(s, hasLogo));
+  const abs = (ref: string) => ref.replace(/([A-Z]+)(\d+)/g, "$$$1$$$2");
+  const defined = built
+    .map((b, i) =>
+      b.filterRef
+        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(names[i].replace(/'/g, "''"))}'!${abs(b.filterRef)}</definedName>`
+        : "",
+    )
+    .join("");
   zip.file(
     "[Content_Types].xml",
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -179,7 +274,7 @@ export async function buildXlsx(sheets: SheetInput[], logo?: { png: Uint8Array; 
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names
       .map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
-      .join("")}</sheets></workbook>`,
+      .join("")}</sheets>${defined ? `<definedNames>${defined}</definedNames>` : ""}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
   );
   zip.file(
     "xl/_rels/workbook.xml.rels",
@@ -194,8 +289,8 @@ export async function buildXlsx(sheets: SheetInput[], logo?: { png: Uint8Array; 
       )}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
   );
   zip.file("xl/styles.xml", STYLES);
-  sheets.forEach((s, i) => {
-    zip.file(`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s, hasLogo));
+  sheets.forEach((_, i) => {
+    zip.file(`xl/worksheets/sheet${i + 1}.xml`, built[i].xml);
     if (logo) {
       zip.file(
         `xl/worksheets/_rels/sheet${i + 1}.xml.rels`,

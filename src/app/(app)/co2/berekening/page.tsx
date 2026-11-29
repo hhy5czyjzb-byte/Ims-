@@ -19,10 +19,15 @@ const pct = (f: number) => `${(f * 100).toLocaleString("nl-NL", { maximumFractio
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-red text-sm font-bold text-white">{n}</span>
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-red text-sm font-bold text-white" data-export="skip">
+        {n}
+      </span>
       <div className="min-w-0 text-sm leading-relaxed text-neutral-800">
-        <div className="font-semibold text-neutral-900">{title}</div>
-        {children}
+        <h3 className="text-sm font-semibold text-neutral-900">
+          <span className="hidden print:inline">{n}. </span>
+          {title}
+        </h3>
+        <div>{children}</div>
       </div>
     </li>
   );
@@ -48,6 +53,7 @@ export default async function CalculationPage({ searchParams }: { searchParams: 
       <span hidden data-export-title={`Berekening CO2-footprint ${year}`} />
       <PageHeader
         title="CO2-prestatieladder"
+        excelHref={`/co2/berekening/export?jaar=${year}`}
         description={`Hoe de CO2-footprint ${year} is berekend: de methode, de gebruikte emissiefactoren met bron, en per emissiestroom elke verbruiksregel met alle rekenstappen en de herkomst. Bedoeld als verantwoording voor de (interne en externe) auditor.`}
       />
       <Co2Nav />
@@ -66,12 +72,14 @@ export default async function CalculationPage({ searchParams }: { searchParams: 
         {showAll && <input type="hidden" name="regels" value="alle" />}
         <button className="btn-secondary">Tonen</button>
         <Link href={`/co2/berekening?jaar=${year}${showAll ? "" : "&regels=alle"}`} className="btn-secondary">
-          {showAll ? "Regels inklappen" : "Alle verbruiksregels uitklappen (voor afdrukken)"}
+          {showAll ? "Regels inklappen" : "Alle verbruiksregels uitklappen"}
         </Link>
-        <a href={`/co2/berekening/export?jaar=${year}`} className="btn-secondary">
-          Rekenbestand downloaden (CSV)
-        </a>
       </form>
+      <p className="mb-4 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900 print:hidden">
+        <strong>Uitdraai voor de auditor</strong> (knoppen bovenaan): <strong>Afdrukken / PDF</strong> en <strong>Word</strong> geven deze pagina met alle
+        verbruiksregels, op A4 liggend. <strong>Excel</strong> is het volledige rekenbestand met logo: samenvatting met controle, rekenmethode, per
+        emissiestroom, elke verbruiksregel met alle rekenstappen als formules (dus na te rekenen), herkomst per regel, emissiefactoren en organisatiegrens.
+      </p>
 
       {/* 1. Uitkomst en controle */}
       <section className="card mb-4">
@@ -252,7 +260,11 @@ export default async function CalculationPage({ searchParams }: { searchParams: 
                   {s.missing > 0 && <span className="text-xs text-amber-700">{s.missing} zonder factor</span>}
                 </summary>
                 <div className="overflow-x-auto border-t border-neutral-100">
-                  <table className="table" data-export-name={s.name.slice(0, 31)}>
+                  <table
+                    className="table"
+                    data-export-name={s.name}
+                    data-export-caption={`${s.name} (${SCOPE_NAME[s.scope]}): ${qty(s.allocated)} ${s.unit}${single !== null && single !== undefined ? ` × ${g(single)} g` : ""} = ${t(s.kg)} t CO2`}
+                  >
                     <thead>
                       <tr>
                         <th>Periode</th>

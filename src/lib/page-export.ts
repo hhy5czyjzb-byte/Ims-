@@ -7,7 +7,7 @@
 export type ExportBlock =
   | { kind: "heading"; level: 1 | 2 | 3; text: string }
   | { kind: "text"; text: string }
-  | { kind: "table"; title?: string; rows: string[][]; headerRows: number };
+  | { kind: "table"; title?: string; rows: string[][]; headerRows: number; caption?: string };
 
 const SKIP_TAGS = new Set([
   "SCRIPT",
@@ -101,7 +101,9 @@ function tableBlock(table: HTMLTableElement, title?: string): ExportBlock | null
     if (isHeader && rows.length === headerRows) headerRows++;
     rows.push(out);
   }
-  return rows.length ? { kind: "table", title, rows, headerRows } : null;
+  // Kop boven de tabel in Word (bijv. de emissiestroom met de som), als die op de pagina in een ingeklapte kop staat.
+  const caption = table.getAttribute("data-export-caption") ?? undefined;
+  return rows.length ? { kind: "table", title, rows, headerRows, caption } : null;
 }
 
 /**

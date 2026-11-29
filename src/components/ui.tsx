@@ -8,6 +8,7 @@ export function PageHeader({
   actions,
   breadcrumb,
   print = true,
+  excelHref,
 }: {
   title: string;
   description?: ReactNode;
@@ -15,6 +16,8 @@ export function PageHeader({
   breadcrumb?: { href: string; label: string }[];
   /** Knoppen "Afdrukken / PDF", "Excel" en "Word" tonen (standaard op elke pagina). */
   print?: boolean;
+  /** Eigen Excel-bestand (bijv. een rekenbestand met formules) in plaats van de tabellen van de pagina. */
+  excelHref?: string;
 }) {
   return (
     <div className="mb-6">
@@ -38,7 +41,7 @@ export function PageHeader({
         {(actions || print) && (
           <div className="flex flex-wrap gap-2 print:hidden">
             {actions}
-            {print && <ExportButtons />}
+            {print && <ExportButtons excelHref={excelHref} />}
           </div>
         )}
       </div>

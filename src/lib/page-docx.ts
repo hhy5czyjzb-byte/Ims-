@@ -26,6 +26,27 @@ import type { ExportBlock } from "@/lib/page-export";
  * Brede tabellen (meer dan 6 kolommen) → liggend.
  */
 const FONT = "Arial";
+
+/**
+ * Kolombreedtes (twips) naar de inhoud: lange tekst (herkomst, omschrijving) krijgt meer ruimte dan getallen,
+ * en alles past samen precies binnen de paginabreedte.
+ */
+export function columnWidths(rows: string[][], cols: number, total: number): number[] {
+  const weight = Array.from({ length: cols }, (_, c) => {
+    let longest = 0;
+    let word = 0;
+    for (const r of rows)
+      for (const line of (r[c] ?? "").split("\n")) {
+        longest = Math.max(longest, line.length);
+        for (const w of line.split(/\s+/)) word = Math.max(word, w.length);
+      }
+    return Math.min(45, Math.max(5, word + 1, Math.sqrt(longest) * 4));
+  });
+  const sum = weight.reduce((n, w) => n + w, 0);
+  const out = weight.map((w) => Math.floor((total * w) / sum));
+  out[out.length - 1] += total - out.reduce((n, w) => n + w, 0);
+  return out;
+}
 const RED = "E30613";
 const GREY = "666666";
 
@@ -102,10 +123,20 @@ export async function buildDocx(input: {
       );
     } else {
       const cols = Math.max(...b.rows.map((r) => r.length));
+      const widths = columnWidths(b.rows, cols, wide ? 14_838 : 9_906);
+      if (b.caption)
+        body.push(
+          new Paragraph({
+            spacing: { before: 200, after: 80 },
+            keepNext: true,
+            children: [new TextRun({ text: b.caption, bold: true, color: RED, font: FONT, size: 20 })],
+          }),
+        );
       body.push(
         new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
-          layout: TableLayoutType.AUTOFIT,
+          width: { size: widths.reduce((n, w) => n + w, 0), type: WidthType.DXA },
+          columnWidths: widths,
+          layout: TableLayoutType.FIXED,
           rows: b.rows.map(
             (r, i) =>
               new TableRow({
@@ -116,7 +147,9 @@ export async function buildDocx(input: {
                   const header = i < b.headerRows;
                   const numeric = !header && /^-?[\d.]+(,\d+)?( ?(%|t|kg|GJ))?$/.test(text.trim());
                   return new TableCell({
-                    shading: header ? { type: ShadingType.CLEAR, fill: "E5E5E5", color: "auto" } : undefined,
+                    width: { size: widths[c], type: WidthType.DXA },
+                    // Kopregel in de huisstijl (zoals in Excel): rood met witte tekst.
+                    shading: header ? { type: ShadingType.CLEAR, fill: RED, color: "auto" } : undefined,
                     margins: { top: 40, bottom: 40, left: 80, right: 80 },
                     children: [
                       new Paragraph({
@@ -125,7 +158,7 @@ export async function buildDocx(input: {
                           .split("\n")
                           .flatMap((line, k) => [
                             ...(k ? [new TextRun({ break: 1, text: "" })] : []),
-                            new TextRun({ text: line, bold: header, font: FONT, size: 17 }),
+                            new TextRun({ text: line, bold: header, color: header ? "FFFFFF" : undefined, font: FONT, size: 17 }),
                           ]),
                       }),
                     ],
