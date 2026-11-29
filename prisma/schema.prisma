@@ -1539,3 +1539,18 @@ model FleetCount {
 
   @@unique([year, vehicleType, kind, value])
 }
+
+/// Vastgestelde versie van het CO2-jaarverslag van een jaar: momentopname (cijfers, teksten, foto's, figuren) als bewijs.
+model Co2ReportVersion {
+  id             String   @id @default(cuid())
+  year           Int
+  status         String   @default("APPROVED") // APPROVED (geldend) | SUPERSEDED (vervangen door een latere vaststelling)
+  approvedAt     DateTime
+  approvedByText String
+  approvedById   String?
+  note           String?
+  snapshot       Json
+  createdAt      DateTime @default(now())
+
+  @@index([year])
+}

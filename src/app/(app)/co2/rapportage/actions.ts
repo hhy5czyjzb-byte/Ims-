@@ -31,6 +31,7 @@ import {
   type FigureSize,
 } from "@/lib/co2-report-photos";
 import { migrateReportPhotos } from "@/lib/co2-report-migrate";
+import { loadReportData, toSnapshot } from "@/lib/co2-report-snapshot";
 import { UserError } from "@/lib/action-result";
 
 /** Vaste teksten van het CO2-jaarverslag opslaan. */
@@ -287,4 +288,46 @@ export async function loadReportField(field: string): Promise<{ error?: string; 
     console.error("[co2-rapportage] tekst laden mislukt", err);
     return { error: "De tekst kon niet worden geladen." };
   }
+}
+
+/**
+ * Het CO2-jaarverslag van een jaar vaststellen: een momentopname van alle cijfers, grafieken, teksten, foto's en
+ * figuurinstellingen wordt bewaard en verandert daarna niet meer (bewijs). Een eerdere vaststelling van hetzelfde jaar
+ * krijgt de status "vervangen" en blijft te bekijken.
+ */
+export async function approveReport(year: number, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("co2report.approve");
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new UserError("Ongeldig verslagjaar.");
+    const dateText = String(formData.get("approvedAt") ?? "");
+    const approvedAt = /^\d{4}-\d{2}-\d{2}$/.test(dateText) ? new Date(`${dateText}T12:00:00Z`) : null;
+    if (!approvedAt || Number.isNaN(approvedAt.getTime())) throw new UserError("Vul de datum van vaststelling in.");
+    if (approvedAt.getTime() > Date.now() + 86_400_000) throw new UserError("De datum van vaststelling kan niet in de toekomst liggen.");
+    const approvedByText = String(formData.get("approvedByText") ?? "")
+      .trim()
+      .slice(0, 200);
+    if (!approvedByText) throw new UserError("Vul in door wie het verslag is vastgesteld.");
+    const note =
+      String(formData.get("note") ?? "")
+        .trim()
+        .slice(0, 2000) || null;
+    await migrateReportPhotos();
+    const snapshot = toSnapshot(await loadReportData(year));
+    if (snapshot.length > 8_000_000) throw new UserError("Het verslag is te groot om vast te leggen.");
+    const created = await prisma.$transaction(async (tx) => {
+      await tx.co2ReportVersion.updateMany({ where: { year, status: "APPROVED" }, data: { status: "SUPERSEDED" } });
+      return tx.co2ReportVersion.create({
+        data: { year, status: "APPROVED", approvedAt, approvedByText, approvedById: user.id, note, snapshot: JSON.parse(snapshot) },
+        select: { id: true },
+      });
+    });
+    await logAudit({
+      user,
+      action: "CREATE",
+      entityType: "Co2ReportVersion",
+      entityId: created.id,
+      summary: `CO2-jaarverslag ${year} vastgesteld (${approvedByText})`,
+    });
+    revalidatePath("/co2/rapportage", "layout");
+  });
 }

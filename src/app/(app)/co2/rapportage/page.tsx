@@ -3,26 +3,19 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { EMISSION_TYPE_LABEL } from "@/lib/co2";
-import { latestDataYear, loadInventory, loadProgress } from "@/lib/co2-data";
-import { loadPlanData } from "@/lib/co2-plan-data";
-import {
-  emissionSummary,
-  fuelSummary,
-  getReportFigures,
-  getReportImages,
-  getReportTexts,
-  majorEnergyStreams,
-  pipeTable,
-  reportImageUrl,
-} from "@/lib/co2-report";
+import { latestDataYear } from "@/lib/co2-data";
+import { emissionSummary, fuelSummary, majorEnergyStreams, pipeTable, reportImageUrl } from "@/lib/co2-report";
 import { Chapter, Empty, FigureFrame, Invalshoek, PdcaFigure, Rich, Section } from "./report-blocks";
 import { FixedPhotoControl } from "./fixed-photo";
-import { saveReportPdca, saveReportSignature } from "./actions";
+import { approveReport, saveReportPdca, saveReportSignature } from "./actions";
 import { Disclosure, Field } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { dateToInput } from "@/lib/co2-report";
 import { migrateReportPhotos } from "@/lib/co2-report-migrate";
+import { fromSnapshot, loadReportData } from "@/lib/co2-report-snapshot";
+import { logAudit } from "@/lib/audit";
+import { formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/ui";
 import { ChartCard } from "@/components/charts";
 import { Co2Nav } from "@/components/co2-nav";
@@ -35,27 +28,27 @@ const t1 = (kg: number) => (kg / 1000).toLocaleString("nl-NL", { minimumFraction
 const gj = (v: number) => v.toLocaleString("nl-NL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pc = (v: number, d = 1) => `${(Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString("nl-NL", { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
 
-export default async function ReportPage({ searchParams }: { searchParams: Promise<{ jaar?: string }> }) {
+export default async function ReportPage({ searchParams }: { searchParams: Promise<{ jaar?: string; versie?: string; concept?: string }> }) {
   const user = await requireUser();
   await migrateReportPhotos(); // eenmalig: oudere foto-plekken naar de tekst
-  const canEdit = can(user.role, "co2.manage");
   const sp = await searchParams;
   const year = Number(sp.jaar) >= 2000 && Number(sp.jaar) <= 2100 ? Number(sp.jaar) : await latestDataYear();
-  const first = await prisma.energyConsumption.findFirst({ orderBy: { periodStart: "asc" }, select: { periodStart: true } });
-  const firstYear = Math.max(first?.periodStart.getUTCFullYear() ?? year, year - 5);
-  const [inv, progress, plan, texts, fleetManual, fleetVehicles, img, figs] = await Promise.all([
-    loadInventory(year),
-    loadProgress(firstYear, year),
-    loadPlanData(),
-    getReportTexts(),
-    prisma.fleetCount.findMany(),
-    prisma.equipment.findMany({
-      where: { vehicleType: { not: null } },
-      select: { vehicleType: true, fuelType: true, euroClass: true, inServiceFrom: true, inServiceUntil: true, active: true },
-    }),
-    getReportImages(),
-    getReportFigures(),
-  ]);
+  // Vastgestelde versies van dit jaar; standaard de geldende vaststelling, met ?concept=1 het (bewerkbare) concept.
+  const versions = await prisma.co2ReportVersion.findMany({
+    where: { year },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, status: true, approvedAt: true, approvedByText: true, note: true, createdAt: true },
+  });
+  const approvedVersion = versions.find((v) => v.status === "APPROVED") ?? null;
+  const viewed = sp.versie ? (versions.find((v) => v.id === sp.versie) ?? null) : sp.concept ? null : approvedVersion;
+  const frozen = viewed ? await prisma.co2ReportVersion.findUnique({ where: { id: viewed.id }, select: { snapshot: true } }) : null;
+  const data = frozen ? fromSnapshot(JSON.stringify(frozen.snapshot)) : await loadReportData(year);
+  if (viewed)
+    await logAudit({ user, action: "VIEW", entityType: "Co2ReportVersion", entityId: viewed.id, summary: `Vastgesteld CO2-jaarverslag ${year} bekeken` });
+  // Een vastgestelde versie is alleen-lezen.
+  const canEdit = !viewed && can(user.role, "co2.manage");
+  const canApprove = !viewed && can(user.role, "co2report.approve");
+  const { inv, progress, plan, texts, fleetManual, fleetVehicles, img, figs } = data;
   const years = progress.map((p) => p.year);
   const fuel = fuelSummary(
     progress.map((p) => ({ year: p.year, lines: p.lines })),
@@ -146,6 +139,86 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
         )}
       </form>
 
+      {/* Status: concept of vastgesteld (zoals de contextanalyse) */}
+      <section className="card mb-6 text-sm print:hidden">
+        {viewed ? (
+          <div className={`rounded-md px-3 py-2 ${viewed.status === "APPROVED" ? "bg-green-50 text-green-900" : "bg-neutral-100 text-neutral-700"}`}>
+            <strong>
+              {viewed.status === "APPROVED" ? "Vastgestelde versie" : "Eerdere vastgestelde versie (vervangen)"} — vastgesteld op{" "}
+              {formatDate(viewed.approvedAt)} door {viewed.approvedByText}.
+            </strong>{" "}
+            Deze versie is bevroren: cijfers, grafieken, teksten en foto&apos;s blijven zoals bij de vaststelling (bewijs) en kunnen niet meer worden gewijzigd.
+            {viewed.note && <div className="mt-1 text-xs">Opmerking: {viewed.note}</div>}
+            {can(user.role, "co2.manage") && (
+              <div className="mt-2">
+                <Link href={`/co2/rapportage?jaar=${year}&concept=1`} className="btn-secondary">
+                  Concept {year} bekijken en bewerken →
+                </Link>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-md bg-sky-50 px-3 py-2 text-sky-900">
+            <strong>Concept {year}</strong> — cijfers en teksten zijn live en kunnen nog veranderen.
+            {approvedVersion ? (
+              <>
+                {" "}
+                Er is een vastgestelde versie van {formatDate(approvedVersion.approvedAt)}:{" "}
+                <Link href={`/co2/rapportage?jaar=${year}`}>vastgestelde versie bekijken</Link>. Opnieuw vaststellen vervangt die.
+              </>
+            ) : (
+              <> Nog niet vastgesteld.</>
+            )}
+          </div>
+        )}
+        {canApprove && (
+          <div className="mt-3">
+            <Disclosure compact summary={`CO2-jaarverslag ${year} vaststellen`}>
+              <Form action={approveReport.bind(null, year)} className="flex flex-wrap items-end gap-3">
+                <Field label="Vastgesteld op">
+                  <input name="approvedAt" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="input" />
+                </Field>
+                <Field label="Vastgesteld door">
+                  <input name="approvedByText" required defaultValue="Directie" maxLength={200} className="input w-64" />
+                </Field>
+                <Field label="Opmerking (optioneel)">
+                  <input name="note" maxLength={2000} className="input w-72" />
+                </Field>
+                <SubmitButton>Vaststellen</SubmitButton>
+              </Form>
+              <p className="mt-2 text-xs text-neutral-500">
+                De app bewaart een momentopname van dit verslag: alle cijfers, grafieken, teksten, foto&apos;s en figuurinstellingen zoals ze nu zijn. Die
+                verandert daarna niet meer, ook niet als er later verbruik, een factor of een tekst wijzigt.
+                {approvedVersion && " De huidige vastgestelde versie krijgt de status 'vervangen' en blijft te bekijken."}
+              </p>
+            </Disclosure>
+          </div>
+        )}
+        {versions.length > 0 && (
+          <div className="mt-3 border-t border-neutral-100 pt-2">
+            <div className="mb-1 text-xs font-semibold text-neutral-500 uppercase">Versies {year}</div>
+            <ul className="space-y-0.5 text-xs">
+              {!viewed ? (
+                <li className="font-semibold">▸ Concept (live) — u bekijkt deze</li>
+              ) : (
+                <li>
+                  <Link href={`/co2/rapportage?jaar=${year}&concept=1`}>Concept (live)</Link>
+                </li>
+              )}
+              {versions.map((v) => (
+                <li key={v.id} className={viewed?.id === v.id ? "font-semibold" : ""}>
+                  {viewed?.id === v.id ? "▸ " : ""}
+                  <Link href={`/co2/rapportage?jaar=${year}&versie=${v.id}`}>
+                    Vastgesteld op {formatDate(v.approvedAt)} door {v.approvedByText}
+                  </Link>{" "}
+                  <span className="text-neutral-500">{v.status === "APPROVED" ? "(geldend)" : "(vervangen)"}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
       {/* Voorblad */}
       <section className="relative mb-6 overflow-hidden rounded-2xl border border-neutral-200 bg-white px-8 py-10 print:flex print:min-h-[200mm] print:flex-col print:justify-center">
         <div className="absolute -top-16 -right-16 size-64 rounded-full bg-brand-red/10" aria-hidden />
@@ -163,6 +236,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           <h2 className="mt-4 text-4xl font-bold text-neutral-900">CO2-jaarverslag {year}</h2>
           <p className="mt-1 text-xl text-brand-red-dark">Rouwmaat Groep</p>
           {texts.publication && <p className="mt-1 text-sm text-neutral-500">{texts.publication}</p>}
+          <p className={`mt-2 inline-block rounded px-2 py-0.5 text-xs font-semibold ${viewed ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-800"}`}>
+            {viewed ? `Vastgesteld op ${formatDate(viewed.approvedAt)} door ${viewed.approvedByText}` : "Concept — niet vastgesteld"}
+          </p>
           <div className="mt-8 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               [t1(inv.totalKg), "t CO2 totaal"],

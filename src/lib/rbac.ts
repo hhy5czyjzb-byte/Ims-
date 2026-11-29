@@ -18,6 +18,7 @@ export const PERMISSIONS = {
   "aspects.edit": ["QHSE"],
   "co2.manage": ["QHSE"],
   "co2.enter": ["QHSE", "MIDDENKADER"],
+  "co2report.approve": ["QHSE", "DIRECTIE"],
   "context.edit": ["QHSE"],
   "reports.create": ["QHSE", "MIDDENKADER", "DIRECTIE"],
   "reports.manage": ["QHSE"],
