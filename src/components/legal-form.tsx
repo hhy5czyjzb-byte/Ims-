@@ -24,7 +24,7 @@ export function LegalForm({
     norms: { id: string }[];
   };
   formAction: (formData: FormData) => Promise<ActionResult>;
-  lookups: { users: Opt[]; disciplines: Opt[]; locations: Opt[] };
+  lookups: { users: Opt[]; disciplines: Opt[]; locations: Opt[]; choices?: Partial<Record<"legalTheme" | "regulationType", string[]>> };
   linkOptions: { processes: Opt[]; documents: Opt[]; risks: Opt[]; requirementGroups: { norm: string; options: Opt[] }[]; norms: Opt[] };
   submitLabel: string;
 }) {
@@ -40,10 +40,27 @@ export function LegalForm({
         <Select name="category" options={options(LEGAL_CATEGORY_LABEL)} defaultValue={req?.category ?? "OTHER"} />
       </Field>
       <Field label="Thema">
-        <input name="theme" maxLength={200} defaultValue={req?.theme ?? ""} className="input" placeholder="bijv. Milieu & Omgeving" />
+        <input name="theme" list="legal-theme" maxLength={200} defaultValue={req?.theme ?? ""} className="input" placeholder="bijv. Milieu & Omgeving" />
+        <datalist id="legal-theme">
+          {(lookups.choices?.legalTheme ?? []).map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
       </Field>
       <Field label="Soort regelgeving">
-        <input name="regulationType" maxLength={100} defaultValue={req?.regulationType ?? ""} className="input" placeholder="Wet, Besluit, Norm, Arbo…" />
+        <input
+          name="regulationType"
+          list="legal-regtype"
+          maxLength={100}
+          defaultValue={req?.regulationType ?? ""}
+          className="input"
+          placeholder="Wet, Besluit, Norm, Arbo…"
+        />
+        <datalist id="legal-regtype">
+          {(lookups.choices?.regulationType ?? []).map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
       </Field>
       <Field label="Van toepassing">
         <Select name="applicability" options={options(APPLICABILITY_LABEL)} defaultValue={req?.applicability ?? "YES"} />

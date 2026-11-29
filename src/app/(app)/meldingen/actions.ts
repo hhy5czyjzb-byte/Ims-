@@ -4,7 +4,7 @@ import { disciplineMap } from "@/lib/masterdata";
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
-import { ActionKind, ActionPriority, InjuryLevel, Prisma, ReportOrigin, ReportSeverity, ReportType } from "@prisma/client";
+import { ActionKind, ActionPriority, Prisma, ReportOrigin, ReportSeverity, ReportType } from "@prisma/client";
 import { rootCauseProblem } from "@/lib/corrective";
 import { safeAction, UserError, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
@@ -95,7 +95,9 @@ const createSchema = z.object({
     .transform((v) => v || null),
   immediateAction: optionalText,
   injury: z
-    .union([z.enum(InjuryLevel), z.literal("")])
+    .string()
+    .trim()
+    .max(100)
     .optional()
     .transform((v) => v || null),
   reporterText: optionalText,
@@ -117,18 +119,18 @@ function accidentFields<
     absenceLong: boolean;
     fatal: boolean;
     reportable: boolean;
-    injury?: InjuryLevel | null;
+    injury?: string | null;
   },
 >(data: T) {
-  const { absenceShort, absenceLong, fatal, ...rest } = data;
+  const { absenceShort, absenceLong, ...rest } = data;
   const { absence, error } = absenceFromInput(absenceShort, absenceLong, data.lostDays);
   if (error) throw new UserError(error);
   // Vinkje "fataal" = letsel dodelijk; een dodelijk ongeval is altijd meldplichtig (Arbeidsinspectie).
-  const injury = fatal ? "FATAL" : data.injury === "FATAL" ? null : (data.injury ?? null);
   return {
     ...rest,
-    injury,
-    reportable: fatal || data.reportable,
+    injury: data.injury ?? null,
+    fatal: data.fatal,
+    reportable: data.fatal || data.reportable,
     absence,
     accidentCategory: data.type === "ACCIDENT" ? (data.accidentCategory ?? null) : null,
   };
@@ -363,7 +365,9 @@ export async function importReports(rowsInput: ImportRow[], options: { updateExi
         disciplineId: r.discipline ? discMap.get(key(r.discipline)) : undefined,
         reporterText: r.reporter,
         severity: r.severity !== undefined ? (parseReportSeverity(r.severity) ?? undefined) : undefined,
-        injury: r.injury !== undefined ? (parseInjury(r.injury) ?? undefined) : undefined,
+        injury: r.injury !== undefined ? (parseInjury(r.injury).injury ?? undefined) : undefined,
+        fatal: r.injury !== undefined && parseInjury(r.injury).fatal ? true : undefined,
+        reportable: r.injury !== undefined && parseInjury(r.injury).fatal ? true : undefined,
         lostDays: r.lostDays !== undefined && Number.isInteger(Number(r.lostDays)) ? Number(r.lostDays) : undefined,
         absence:
           r.absence !== undefined

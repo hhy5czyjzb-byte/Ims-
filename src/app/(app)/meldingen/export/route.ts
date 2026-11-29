@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { reportCode } from "@/lib/reports";
 import { reportWhere, type ReportSearch } from "@/lib/report-filters";
-import { ABSENCE_LABEL, INJURY_LEVEL_LABEL, REPORT_ORIGIN_LABEL, REPORT_SEVERITY_LABEL, REPORT_STATUS_LABEL, REPORT_TYPE_LABEL } from "@/lib/labels";
+import { ABSENCE_LABEL, REPORT_ORIGIN_LABEL, REPORT_SEVERITY_LABEL, REPORT_STATUS_LABEL, REPORT_TYPE_LABEL } from "@/lib/labels";
 import { registerResponse } from "@/lib/register-export";
 import { formatDate } from "@/lib/format";
 
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
     r.discipline?.name ?? "",
     r.reporterText ?? r.reportedBy?.name ?? "",
     r.severity ? REPORT_SEVERITY_LABEL[r.severity] : "",
-    r.injury ? INJURY_LEVEL_LABEL[r.injury] : "",
+    r.fatal ? "Dodelijk" : (r.injury ?? ""),
     r.lostDays ?? "",
     r.absence ? ABSENCE_LABEL[r.absence] : "",
     r.accidentCategory ?? "",

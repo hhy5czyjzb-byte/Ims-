@@ -34,8 +34,10 @@ test("herkennen bij import (meldingen)", () => {
   assert.equal(parseReportType("Lekkage diesel"), "ENVIRONMENTAL_INCIDENT");
   assert.equal(parseReportType(""), null);
   assert.equal(parseReportSeverity("Hoog"), "HIGH");
-  assert.equal(parseInjury("EHBO"), "FIRST_AID");
-  assert.equal(parseInjury("verzuim"), "LOST_TIME");
+  assert.deepEqual(parseInjury("EHBO"), { injury: "EHBO", fatal: false });
+  assert.deepEqual(parseInjury("verzuim"), { injury: "Verzuim", fatal: false });
+  assert.deepEqual(parseInjury("Dodelijk"), { injury: null, fatal: true });
+  assert.deepEqual(parseInjury("Kneuzing"), { injury: "Kneuzing", fatal: false });
   assert.equal(parseReportStatus("Afgesloten"), "CLOSED");
   assert.equal(parseReportStatus("In behandeling"), "IN_PROGRESS");
   assert.equal(parseReportOrigin("Opdrachtgever"), "CUSTOMER");
@@ -93,5 +95,5 @@ test("groepen: klachten, afwijkingen en incidenten gescheiden; audit telt niet m
 });
 
 test("filters meldplichtig en fataal", () => {
-  assert.deepEqual(reportWhere({ status: "alle", meldplichtig: "ja", fataal: "ja" }), { AND: [{ reportable: true }, { injury: "FATAL" }] });
+  assert.deepEqual(reportWhere({ status: "alle", meldplichtig: "ja", fataal: "ja" }), { AND: [{ reportable: true }, { fatal: true }] });
 });

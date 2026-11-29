@@ -4,9 +4,9 @@ import { Field, Select } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
-import { INJURY_LEVEL_LABEL, REPORT_ORIGIN_LABEL, REPORT_SEVERITY_LABEL, REPORT_TYPE_LABEL, options } from "@/lib/labels";
+import { REPORT_ORIGIN_LABEL, REPORT_SEVERITY_LABEL, REPORT_TYPE_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
-import { ACCIDENT_CATEGORIES } from "@/lib/reports";
+import { choicesWithCurrent } from "@/lib/choice-lists";
 
 type Opt = { value: string; label: string };
 
@@ -15,6 +15,7 @@ export function ReportForm({
   report,
   formAction,
   lookups,
+  choices,
   processes,
   requirementGroups,
   full,
@@ -24,6 +25,8 @@ export function ReportForm({
   report?: Report & { requirements: Pick<NormRequirement, "id">[] };
   formAction: (fd: FormData) => Promise<ActionResult>;
   lookups: { users: Opt[]; disciplines: Opt[]; locations: Opt[] };
+  /** Keuzelijsten uit Stamgegevens (getChoiceMap(REPORT_CHOICES)). */
+  choices: Record<"accidentCategory" | "injury" | "rootCauseMethod" | "causeCategory", string[]>;
   processes?: Opt[];
   requirementGroups?: { norm: string; options: Opt[] }[];
   full?: boolean;
@@ -71,23 +74,22 @@ export function ReportForm({
         <Field label="Categorie ongeval" className="md:col-span-2">
           <select name="accidentCategory" defaultValue={report?.accidentCategory ?? ""} className="input">
             <option value="">—</option>
-            {ACCIDENT_CATEGORIES.map((c) => (
+            {choicesWithCurrent(choices.accidentCategory, report?.accidentCategory).map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
-            {report?.accidentCategory && !(ACCIDENT_CATEGORIES as readonly string[]).includes(report.accidentCategory) && (
-              <option value={report.accidentCategory}>{report.accidentCategory}</option>
-            )}
           </select>
         </Field>
         <Field label="Letsel">
-          <Select
-            name="injury"
-            options={options(INJURY_LEVEL_LABEL).filter((o) => o.value !== "FATAL")}
-            defaultValue={report?.injury === "FATAL" ? "" : (report?.injury ?? "")}
-            placeholder="—"
-          />
+          <select name="injury" defaultValue={report?.injury ?? ""} className="input">
+            <option value="">—</option>
+            {choicesWithCurrent(choices.injury, report?.injury).map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         </Field>
         <div className="space-y-1 self-end pb-1 text-sm">
           <label className="flex items-center gap-2">
@@ -100,7 +102,7 @@ export function ReportForm({
             <input type="checkbox" name="reportable" defaultChecked={report?.reportable ?? false} /> Meldplichtig (Arbeidsinspectie / bevoegd gezag)
           </label>
           <label className="flex items-center gap-2 font-semibold text-brand-red-dark">
-            <input type="checkbox" name="fatal" defaultChecked={report?.injury === "FATAL"} /> Fataal (dodelijk)
+            <input type="checkbox" name="fatal" defaultChecked={report?.fatal ?? false} /> Fataal (dodelijk)
           </label>
         </div>
         <p className="text-xs text-neutral-500 md:col-span-4">
@@ -149,21 +151,17 @@ export function ReportForm({
           <Field label="Methode">
             <input name="rootCauseMethod" list="rc-methods" maxLength={100} defaultValue={report?.rootCauseMethod ?? ""} className="input" />
             <datalist id="rc-methods">
-              <option value="5x waarom" />
-              <option value="Visgraat (Ishikawa)" />
-              <option value="Tripod Beta" />
-              <option value="Gesprek / interview" />
+              {choices.rootCauseMethod.map((c) => (
+                <option key={c} value={c} />
+              ))}
             </datalist>
           </Field>
           <Field label="Oorzaakcategorie">
             <input name="causeCategory" list="rc-categories" maxLength={100} defaultValue={report?.causeCategory ?? ""} className="input" />
             <datalist id="rc-categories">
-              <option value="Mens / gedrag" />
-              <option value="Materieel / middelen" />
-              <option value="Methode / werkwijze" />
-              <option value="Omgeving" />
-              <option value="Organisatie / communicatie" />
-              <option value="Leverancier / onderaannemer" />
+              {choices.causeCategory.map((c) => (
+                <option key={c} value={c} />
+              ))}
             </datalist>
           </Field>
           <div className="mt-2 border-t border-neutral-200 pt-3 text-sm font-semibold md:col-span-4">Effectiviteit van de maatregelen</div>

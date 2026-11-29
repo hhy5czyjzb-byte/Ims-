@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getChoices } from "@/lib/choices";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
@@ -91,7 +92,7 @@ export default async function LocationsPage() {
         <section className="card mt-6 print:hidden">
           <Disclosure summary="Nieuwe vestiging toevoegen">
             <Form resetOnSuccess action={createMasterData.bind(null, "location")} className="mt-3 space-y-3">
-              <LocationFields />
+              <LocationFields kinds={await getChoices("locationKind")} />
               <SubmitButton>Toevoegen</SubmitButton>
             </Form>
           </Disclosure>

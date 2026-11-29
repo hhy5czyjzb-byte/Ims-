@@ -1,4 +1,4 @@
-import type { AbsenceClass, ActionSource, InjuryLevel, ReportOrigin, ReportSeverity, ReportStatus, ReportType } from "@prisma/client";
+import type { AbsenceClass, ActionSource, ReportOrigin, ReportSeverity, ReportStatus, ReportType } from "@prisma/client";
 import { normText, type ImportField } from "@/lib/spreadsheet-import";
 
 /** Code van een melding: M-001. */
@@ -160,16 +160,21 @@ export function parseReportSeverity(value: unknown): ReportSeverity | null {
   return null;
 }
 
-export function parseInjury(value: unknown): InjuryLevel | null {
-  const v = normText(String(value ?? ""));
-  if (!v) return null;
-  if (/(dodelijk|fatal|overleden)/.test(v)) return "FATAL";
-  if (/(blijvend|permanent|invalid)/.test(v)) return "PERMANENT";
-  if (/(verzuim|lti|lost time|uitval)/.test(v)) return "LOST_TIME";
-  if (/(medisch|huisarts|ziekenhuis|eerste hulp post|seh|mti)/.test(v)) return "MEDICAL";
-  if (/(ehbo|first aid|pleister)/.test(v)) return "FIRST_AID";
-  if (/(geen|nee|none|n v t)/.test(v)) return "NONE";
-  return null;
+/**
+ * Letsel uit vrije tekst (import): bekende omschrijvingen naar de standaardwaarde van de keuzelijst, anders de tekst
+ * zelf (QHSE kan die in Stamgegevens → Keuzelijsten overnemen). "Dodelijk" wordt het vinkje fataal.
+ */
+export function parseInjury(value: unknown): { injury: string | null; fatal: boolean } {
+  const raw = String(value ?? "").trim();
+  const v = normText(raw);
+  if (!v) return { injury: null, fatal: false };
+  if (/(dodelijk|fatal|overleden)/.test(v)) return { injury: null, fatal: true };
+  if (/(blijvend|permanent|invalid)/.test(v)) return { injury: "Blijvend letsel", fatal: false };
+  if (/(verzuim|lti|lost time|uitval)/.test(v)) return { injury: "Verzuim", fatal: false };
+  if (/(medisch|huisarts|ziekenhuis|eerste hulp post|seh|mti)/.test(v)) return { injury: "Medische behandeling", fatal: false };
+  if (/(ehbo|first aid|pleister)/.test(v)) return { injury: "EHBO", fatal: false };
+  if (/(geen|nee|none|n v t)/.test(v)) return { injury: "Geen letsel", fatal: false };
+  return { injury: raw.slice(0, 100), fatal: false };
 }
 
 export function parseReportStatus(value: unknown): ReportStatus | null {

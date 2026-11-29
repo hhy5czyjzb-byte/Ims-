@@ -20,7 +20,7 @@ export function RiskForm({
 }: {
   risk?: Risk & { processes: Pick<Process, "id">[]; requirements: Pick<NormRequirement, "id">[]; disciplines: { id: string }[] };
   formAction: (formData: FormData) => Promise<ActionResult>;
-  lookups: { users: Opt[]; disciplines: Opt[]; locations: Opt[] };
+  lookups: { users: Opt[]; disciplines: Opt[]; locations: Opt[]; choices?: Partial<Record<"riskOrigin" | "riskTheme", string[]>> };
   processOptions: Opt[];
   requirementGroups: { norm: string; options: Opt[] }[];
   submitLabel: string;
@@ -39,15 +39,21 @@ export function RiskForm({
       <Field label="Herkomst">
         <input name="origin" list="risk-origin" maxLength={100} defaultValue={risk?.origin ?? ""} className="input" placeholder="Contextanalyse / Aanvullend" />
         <datalist id="risk-origin">
-          <option value="Contextanalyse" />
-          <option value="Aanvullend" />
+          {(lookups.choices?.riskOrigin ?? ["Contextanalyse", "Aanvullend"]).map((c) => (
+            <option key={c} value={c} />
+          ))}
         </datalist>
       </Field>
       <Field label="Contextfactor">
         <input name="contextFactor" maxLength={200} defaultValue={risk?.contextFactor ?? ""} className="input" />
       </Field>
       <Field label="Thema">
-        <input name="theme" maxLength={200} defaultValue={risk?.theme ?? ""} className="input" />
+        <input name="theme" list="risk-theme" maxLength={200} defaultValue={risk?.theme ?? ""} className="input" />
+        <datalist id="risk-theme">
+          {(lookups.choices?.riskTheme ?? []).map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
       </Field>
       <Field label="Categorie">
         <Select name="category" options={options(RISK_CATEGORY_LABEL)} defaultValue={risk?.category ?? "OTHER"} />

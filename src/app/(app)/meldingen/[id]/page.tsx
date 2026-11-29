@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getChoiceMap } from "@/lib/choices";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -12,7 +13,6 @@ import {
   ACTION_PRIORITY_LABEL,
   ACTION_STATUS_CLASS,
   ACTION_STATUS_LABEL,
-  INJURY_LEVEL_LABEL,
   ABSENCE_CLASS,
   ABSENCE_LABEL,
   REPORT_ORIGIN_LABEL,
@@ -33,6 +33,7 @@ import { createReportAction, deleteReport, setReportStatus, updateReport } from 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
+  const reportChoices = await getChoiceMap(["accidentCategory", "injury", "rootCauseMethod", "causeCategory"] as const);
   const r = await prisma.report.findUnique({
     where: { id },
     include: {
@@ -127,7 +128,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 </dd>
               </>
             )}
-            {(safety || r.injury || r.absence) && (
+            {(safety || r.injury || r.fatal || r.absence) && (
               <>
                 {r.accidentCategory && (
                   <>
@@ -139,7 +140,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 <dd>{r.absence ? <Badge className={ABSENCE_CLASS[r.absence]}>{ABSENCE_LABEL[r.absence]}</Badge> : "Geen / onbekend"}</dd>
                 <dt className="text-neutral-500">Letsel</dt>
                 <dd>
-                  {r.injury ? INJURY_LEVEL_LABEL[r.injury] : "—"}
+                  {r.fatal ? "Dodelijk" : (r.injury ?? "—")}
                   {r.lostDays ? ` · ${r.lostDays} verzuimdag(en)` : ""}
                 </dd>
                 <dt className="text-neutral-500">Meldplichtig</dt>
@@ -293,6 +294,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         <div className="mt-6">
           <Disclosure summary="Melding behandelen / wijzigen">
             <ReportForm
+              choices={reportChoices}
               key={r.updatedAt.toISOString()}
               report={r}
               formAction={updateReport.bind(null, id)}

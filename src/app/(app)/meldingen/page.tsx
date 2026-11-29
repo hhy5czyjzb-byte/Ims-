@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getChoiceMap } from "@/lib/choices";
+import { choicesWithCurrent } from "@/lib/choice-lists";
 import { withXlsx } from "@/lib/export-url";
 import type { ReportType } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
@@ -6,7 +8,7 @@ import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { getLookups } from "@/lib/lookups";
 import { formatDate } from "@/lib/format";
-import { ACCIDENT_CATEGORIES, REPORT_GROUPS, reportDisplayCode, reportGroup } from "@/lib/reports";
+import { REPORT_GROUPS, reportDisplayCode, reportGroup } from "@/lib/reports";
 import { reportWhere, type ReportSearch } from "@/lib/report-filters";
 import {
   ABSENCE_CLASS,
@@ -54,6 +56,7 @@ function countBy<T>(rows: T[], key: (r: T) => string | null | undefined, empty: 
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<ReportSearch> }) {
   const user = await requireUser();
+  const reportChoices = await getChoiceMap(["accidentCategory", "injury", "rootCauseMethod", "causeCategory"] as const);
   const raw = await searchParams;
   const group = reportGroup(raw.groep);
   const sp: ReportSearch = { ...raw, groep: group.key };
@@ -95,7 +98,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {can(user.role, "reports.create") && (
         <div className="mb-4">
           <Disclosure summary="Melding doen">
-            <ReportForm formAction={createReport} lookups={lookups} submitLabel="Melding opslaan" />
+            <ReportForm choices={reportChoices} formAction={createReport} lookups={lookups} submitLabel="Melding opslaan" />
           </Disclosure>
         </div>
       )}
@@ -139,6 +142,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         type: true,
         occurredAt: true,
         injury: true,
+        fatal: true,
         absence: true,
         lostDays: true,
         accidentCategory: true,
@@ -206,9 +210,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         />
         <Tile
           href={base({ fataal: "ja", status: "alle" })}
-          n={recent.filter((r) => r.injury === "FATAL").length}
+          n={recent.filter((r) => r.fatal).length}
           label="fataal (12 mnd)"
-          tone={recent.some((r) => r.injury === "FATAL") ? "text-brand-red" : ""}
+          tone={recent.some((r) => r.fatal) ? "text-brand-red" : ""}
         />
       </>
     );
@@ -245,7 +249,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             />
             <p className="mt-3 text-xs text-neutral-500">
               <Link href={base({ soort: "ACCIDENT", meldplichtig: "ja", status: "alle" })}>{accidents.filter((r) => r.reportable).length} meldplichtig</Link> ·{" "}
-              <Link href={base({ soort: "ACCIDENT", fataal: "ja", status: "alle" })}>{accidents.filter((r) => r.injury === "FATAL").length} fataal</Link>
+              <Link href={base({ soort: "ACCIDENT", fataal: "ja", status: "alle" })}>{accidents.filter((r) => r.fatal).length} fataal</Link>
             </p>
           </ChartCard>
         </div>
@@ -399,7 +403,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 </select>
               </Field>
               <Field label="Categorie ongeval">
-                <Select name="categorie" options={ACCIDENT_CATEGORIES.map((c) => ({ value: c, label: c }))} defaultValue={sp.categorie} placeholder="Alle" />
+                <Select
+                  name="categorie"
+                  options={choicesWithCurrent(reportChoices.accidentCategory, sp.categorie).map((c) => ({ value: c, label: c }))}
+                  defaultValue={sp.categorie}
+                  placeholder="Alle"
+                />
               </Field>
               <label className="flex items-center gap-1.5 self-end pb-2 text-sm">
                 <input type="checkbox" name="meldplichtig" value="ja" defaultChecked={sp.meldplichtig === "ja"} /> Meldplichtig
@@ -473,7 +482,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <Link href={`/meldingen/${r.id}`} className="font-medium">
                       {r.title}
                     </Link>
-                    {r.injury === "FATAL" && <Badge className="ml-1 bg-neutral-900 text-white">fataal</Badge>}
+                    {r.fatal && <Badge className="ml-1 bg-neutral-900 text-white">fataal</Badge>}
                     {r.reportable && <span className="ml-1 text-xs font-semibold text-brand-red">meldplichtig</span>}
                   </td>
                   <td className="text-xs">

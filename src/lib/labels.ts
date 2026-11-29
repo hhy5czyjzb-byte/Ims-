@@ -21,7 +21,6 @@ import type {
   FindingStatus,
   ImpactLevel,
   ImplementationStatus,
-  InjuryLevel,
   LegalCategory,
   NormCategory,
   ObligationCharacter,
@@ -146,15 +145,6 @@ export const REPORT_STATUS_CLASS: Record<ReportStatus, string> = {
 };
 export const ABSENCE_LABEL: Record<AbsenceClass, string> = { SHORT: "Verzuim 1–15 dagen", LONG: "Verzuim meer dan 15 dagen" };
 export const ABSENCE_CLASS: Record<AbsenceClass, string> = { SHORT: "bg-amber-100 text-amber-900", LONG: "bg-brand-red text-white" };
-export const INJURY_LEVEL_LABEL: Record<InjuryLevel, string> = {
-  NONE: "Geen letsel",
-  FIRST_AID: "EHBO",
-  MEDICAL: "Medische behandeling",
-  LOST_TIME: "Verzuim",
-  PERMANENT: "Blijvend letsel",
-  FATAL: "Dodelijk",
-};
-
 export const RACI_LABEL: Record<RaciType, string> = {
   R: "Responsible — voert uit",
   A: "Accountable — eindverantwoordelijk",

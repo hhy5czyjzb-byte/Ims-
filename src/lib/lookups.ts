@@ -1,12 +1,15 @@
 import { prisma } from "@/lib/db";
+import { getChoiceMap } from "@/lib/choices";
+import { CHOICE_LISTS } from "@/lib/choice-lists";
 
 /** Keuzelijsten voor formulieren. */
 export async function getLookups() {
-  const [users, disciplines, locations, jobFunctions] = await Promise.all([
+  const [users, disciplines, locations, jobFunctions, choices] = await Promise.all([
     prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.discipline.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     prisma.location.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     prisma.jobFunction.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    getChoiceMap(CHOICE_LISTS.map((l) => l.key)),
   ]);
   const opt = (rows: { id: string; name: string }[]) => rows.map((r) => ({ value: r.id, label: r.name }));
   return {
@@ -14,6 +17,8 @@ export async function getLookups() {
     disciplines: opt(disciplines),
     locations: opt(locations),
     jobFunctions: opt(jobFunctions),
+    /** Keuzelijsten uit Stamgegevens → Keuzelijsten. */
+    choices,
   };
 }
 

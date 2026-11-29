@@ -309,6 +309,7 @@ async function main() {
   }
   await recalcAspectSignificance();
   await seedReportTexts();
+  await seedChoiceLists();
   if (await migrateReportPhotos()) console.log("Seed: foto's van het CO2-jaarverslag naar de teksten verplaatst.");
   console.log("Seed klaar.");
 }
@@ -344,6 +345,15 @@ const SEEDED_PHOTO_HASHES = new Set([
  * aanvullen: alleen onderdelen die nog leeg zijn, nooit wat QHSE al heeft ingevuld. Daarna niet opnieuw (marker
  * `co2.report.seeded`), zodat een bewust leeggemaakt onderdeel leeg blijft. Foto's voegt QHSE zelf toe in de app.
  */
+/** Keuzelijsten (Stamgegevens): standaardwaarden alleen voor lijsten die nog helemaal leeg zijn. */
+async function seedChoiceLists() {
+  const { CHOICE_LISTS } = await import("../src/lib/choice-lists");
+  for (const def of CHOICE_LISTS) {
+    if (!def.defaults.length || (await prisma.choiceOption.count({ where: { list: def.key } }))) continue;
+    await prisma.choiceOption.createMany({ data: def.defaults.map((label, i) => ({ list: def.key, label, sortOrder: (i + 1) * 10 })), skipDuplicates: true });
+  }
+}
+
 async function seedReportTexts() {
   const file = join(process.cwd(), "prisma", "data", "co2-jaarverslag", "teksten.json");
   if (!existsSync(file)) return;

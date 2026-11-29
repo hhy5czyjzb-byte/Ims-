@@ -474,3 +474,119 @@ export async function suggestPassword(): Promise<string> {
   const { generatePassword } = await import("@/lib/passwords");
   return generatePassword();
 }
+
+// ── Keuzelijsten ───────────────────────────────────────────────────────────────────────────────
+
+const choiceLabel = z.object({ label: z.string().trim().min(1, "Vul een naam in.").max(200) });
+
+async function choiceListOrThrow(list: string) {
+  const { isChoiceListKey } = await import("@/lib/choice-lists");
+  if (!isChoiceListKey(list)) throw new UserError("Onbekende keuzelijst.");
+  return list;
+}
+
+function revalidateChoices() {
+  revalidatePath("/beheer/keuzelijsten");
+  revalidatePath("/", "layout");
+}
+
+/** Optie toevoegen aan een keuzelijst (achteraan). */
+export async function addChoiceOption(list: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("masterdata.edit");
+    const key = await choiceListOrThrow(list);
+    const { label } = parseForm(choiceLabel, formData);
+    const { ensureChoiceDefaults } = await import("@/lib/choices");
+    await ensureChoiceDefaults(key);
+    if (await prisma.choiceOption.findFirst({ where: { list: key, label: { equals: label, mode: "insensitive" } } }))
+      throw new UserError(`"${label}" staat al in deze lijst.`);
+    const last = await prisma.choiceOption.aggregate({ where: { list: key }, _max: { sortOrder: true } });
+    const created = await prisma.choiceOption.create({ data: { list: key, label, sortOrder: (last._max.sortOrder ?? 0) + 10 } });
+    await logAudit({ user, action: "CREATE", entityType: "ChoiceOption", entityId: created.id, summary: `Keuzelijst ${key}: "${label}" toegevoegd` });
+    revalidateChoices();
+  });
+}
+
+const choiceUpdate = choiceLabel.extend({ active: z.literal("on").optional() });
+
+/** Optie hernoemen en/of (de)activeren. Hernoemen werkt door in de bestaande records. */
+export async function updateChoiceOption(id: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("masterdata.edit");
+    const { label, active } = parseForm(choiceUpdate, formData);
+    const opt = await prisma.choiceOption.findUnique({ where: { id } });
+    if (!opt) throw new UserError("Deze optie bestaat niet (meer). Ververs de pagina.");
+    const key = await choiceListOrThrow(opt.list);
+    let renamed = 0;
+    if (label !== opt.label) {
+      if (await prisma.choiceOption.findFirst({ where: { list: key, label: { equals: label, mode: "insensitive" }, id: { not: id } } }))
+        throw new UserError(`"${label}" staat al in deze lijst.`);
+      const { renameUsedValue } = await import("@/lib/choices");
+      renamed = await renameUsedValue(key, opt.label, label);
+    }
+    await prisma.choiceOption.update({ where: { id }, data: { label, active: active === "on" } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "ChoiceOption",
+      entityId: id,
+      summary: `Keuzelijst ${key}: "${opt.label}"${label !== opt.label ? ` → "${label}" (${renamed} records bijgewerkt)` : ""}${active === "on" ? "" : " (verborgen)"}`,
+    });
+    revalidateChoices();
+  });
+}
+
+/** Optie een plek omhoog of omlaag. */
+export async function moveChoiceOption(id: string, direction: "up" | "down"): Promise<ActionResult> {
+  return safeAction(async () => {
+    await requirePermission("masterdata.edit");
+    const opt = await prisma.choiceOption.findUnique({ where: { id } });
+    if (!opt) throw new UserError("Deze optie bestaat niet (meer). Ververs de pagina.");
+    const all = await prisma.choiceOption.findMany({ where: { list: opt.list }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] });
+    const i = all.findIndex((o) => o.id === id);
+    const j = direction === "up" ? i - 1 : i + 1;
+    if (j < 0 || j >= all.length) return;
+    [all[i], all[j]] = [all[j], all[i]];
+    await prisma.$transaction(all.map((o, k) => prisma.choiceOption.update({ where: { id: o.id }, data: { sortOrder: (k + 1) * 10 } })));
+    revalidateChoices();
+  });
+}
+
+/** Optie verwijderen: alleen als hij nergens wordt gebruikt (anders verbergen). */
+export async function deleteChoiceOption(id: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("masterdata.edit");
+    const opt = await prisma.choiceOption.findUnique({ where: { id } });
+    if (!opt) throw new UserError("Deze optie bestaat niet (meer). Ververs de pagina.");
+    const key = await choiceListOrThrow(opt.list);
+    const { usedValues } = await import("@/lib/choices");
+    const n = (await usedValues(key)).get(opt.label) ?? 0;
+    if (n) throw new UserError(`"${opt.label}" wordt gebruikt in ${n} record(s). Verberg de optie (vinkje 'Actief' uit) in plaats van verwijderen.`);
+    await prisma.choiceOption.delete({ where: { id } });
+    await logAudit({ user, action: "DELETE", entityType: "ChoiceOption", entityId: id, summary: `Keuzelijst ${key}: "${opt.label}" verwijderd` });
+    revalidateChoices();
+  });
+}
+
+/** Waarden die in de records staan maar niet in de lijst, in één keer overnemen. */
+export async function adoptUsedChoices(list: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("masterdata.edit");
+    const key = await choiceListOrThrow(list);
+    const { ensureChoiceDefaults, usedValues } = await import("@/lib/choices");
+    await ensureChoiceDefaults(key);
+    const existing = await prisma.choiceOption.findMany({ where: { list: key } });
+    const have = new Set(existing.map((o) => o.label.toLowerCase()));
+    const missing = [...(await usedValues(key)).keys()].filter((v) => !have.has(v.toLowerCase())).sort((a, b) => a.localeCompare(b, "nl"));
+    if (!missing.length) return;
+    let order = Math.max(0, ...existing.map((o) => o.sortOrder));
+    await prisma.choiceOption.createMany({ data: missing.map((label) => ({ list: key, label, sortOrder: (order += 10) })), skipDuplicates: true });
+    await logAudit({
+      user,
+      action: "CREATE",
+      entityType: "ChoiceOption",
+      summary: `Keuzelijst ${key}: ${missing.length} waarde(n) uit de records overgenomen`,
+    });
+    revalidateChoices();
+  });
+}

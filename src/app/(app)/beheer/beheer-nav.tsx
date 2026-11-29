@@ -6,6 +6,7 @@ const TABS = [
   { href: "/beheer/bedrijfsonderdelen", label: "Bedrijfsonderdelen" },
   { href: "/beheer/functies", label: "Functies" },
   { href: "/beheer/gebruikers", label: "Gebruikers" },
+  { href: "/beheer/keuzelijsten", label: "Keuzelijsten" },
   { href: "/normen", label: "Normen" },
 ];
 

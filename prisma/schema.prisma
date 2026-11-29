@@ -1317,15 +1317,6 @@ enum AbsenceClass {
   LONG // verzuim meer dan 15 dagen
 }
 
-enum InjuryLevel {
-  NONE
-  FIRST_AID
-  MEDICAL
-  LOST_TIME
-  PERMANENT
-  FATAL
-}
-
 model Report {
   id                     String          @id @default(cuid())
   number                 Int             @unique @default(autoincrement())
@@ -1347,7 +1338,10 @@ model Report {
   process                Process?        @relation(fields: [processId], references: [id], onDelete: SetNull)
   severity               ReportSeverity?
   immediateAction        String? // directe maatregel / correctie
-  injury                 InjuryLevel? // bij ongevallen
+  /// Letsel (keuzelijst "injury" in Stamgegevens, bijv. "EHBO"); tekst zodat QHSE eigen waarden kan toevoegen.
+  injury                 String?
+  /// Fataal (dodelijk); altijd meldplichtig.
+  fatal                  Boolean         @default(false)
   lostDays               Int? // verzuimdagen
   accidentCategory       String? // soort ongeval (val van hoogte, beknelling, …), zie ACCIDENT_CATEGORIES
   absence                AbsenceClass? // letsel met verzuim: 1–15 dagen of meer dan 15 dagen
@@ -1575,4 +1569,19 @@ model PasswordToken {
   createdAt   DateTime  @default(now())
 
   @@index([userId])
+}
+
+/// Keuzelijsten in Stamgegevens (bijv. categorie ongeval, letsel, oorzaakcategorie): de waarde wordt als tekst bij het record opgeslagen.
+model ChoiceOption {
+  id        String   @id @default(cuid())
+  /// Sleutel van de lijst (CHOICE_LISTS in src/lib/choice-lists.ts)
+  list      String
+  label     String
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([list, label])
+  @@index([list, sortOrder])
 }

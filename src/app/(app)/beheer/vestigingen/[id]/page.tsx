@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getChoices } from "@/lib/choices";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -64,7 +65,7 @@ export default async function LocationPage({ params }: { params: Promise<{ id: s
         <section className="card lg:col-span-2">
           {canEdit ? (
             <Form key={l.updatedAt.toISOString()} action={updateLocation.bind(null, id)} className="space-y-4">
-              <LocationFields l={l} />
+              <LocationFields l={l} kinds={await getChoices("locationKind")} />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="active" defaultChecked={l.active} /> Actief (inactieve vestigingen verdwijnen uit keuzelijsten)
               </label>

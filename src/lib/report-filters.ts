@@ -33,7 +33,7 @@ export function reportWhere(sp: ReportSearch): Prisma.ReportWhereInput {
   else if (sp.verzuim === "lang") and.push({ absence: "LONG" });
   else if (sp.verzuim === "ja") and.push({ absence: { not: null } });
   if (sp.meldplichtig === "ja") and.push({ reportable: true });
-  if (sp.fataal === "ja") and.push({ injury: "FATAL" });
+  if (sp.fataal === "ja") and.push({ fatal: true });
   if (sp.categorie) and.push({ accidentCategory: sp.categorie });
   if (sp.herkomst && sp.herkomst in REPORT_ORIGIN_LABEL) and.push({ origin: sp.herkomst as ReportOrigin });
   if (sp.discipline) and.push({ disciplineId: sp.discipline });

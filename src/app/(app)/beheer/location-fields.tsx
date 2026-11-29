@@ -1,20 +1,8 @@
 import type { Location } from "@prisma/client";
 import { Field } from "@/components/ui";
 
-export const LOCATION_KINDS = [
-  "Hoofdkantoor",
-  "Vestiging",
-  "Betoncentrale",
-  "Prefabfabriek",
-  "Werkplaats",
-  "Depot / opslag",
-  "Recyclinglocatie",
-  "Kantoor",
-  "Overig",
-];
-
 /** Velden van een vestiging (toevoegen en wijzigen). */
-export function LocationFields({ l }: { l?: Location }) {
+export function LocationFields({ l, kinds }: { l?: Location; kinds: string[] }) {
   return (
     <div className="grid gap-3 md:grid-cols-6">
       <Field label="Naam" className="md:col-span-3">
@@ -23,7 +11,7 @@ export function LocationFields({ l }: { l?: Location }) {
       <Field label="Soort" className="md:col-span-2">
         <input name="kind" list="location-kinds" defaultValue={l?.kind ?? ""} className="input" placeholder="Kies of typ" />
         <datalist id="location-kinds">
-          {LOCATION_KINDS.map((k) => (
+          {kinds.map((k) => (
             <option key={k} value={k} />
           ))}
         </datalist>

@@ -18,7 +18,7 @@ export default async function MasterDataPage() {
   const canEdit = can(user.role, "masterdata.edit");
   const showBackups = localMode && can(user.role, "backup.manage");
   const backups = showBackups ? listBackups().slice(0, 8) : [];
-  const [locations, locNoAddress, disciplines, functions, users, norms, auditCount] = await Promise.all([
+  const [locations, locNoAddress, disciplines, functions, users, norms, auditCount, choiceCount] = await Promise.all([
     prisma.location.count({ where: { active: true } }),
     prisma.location.count({ where: { active: true, address: null } }),
     prisma.discipline.count({ where: { active: true } }),
@@ -26,6 +26,7 @@ export default async function MasterDataPage() {
     prisma.user.count({ where: { active: true } }),
     prisma.norm.count(),
     prisma.auditLog.count(),
+    prisma.choiceOption.count({ where: { active: true } }),
   ]);
   const tiles: { href: string; title: string; value: string; text: string; warn?: string; show?: boolean }[] = [
     {
@@ -37,7 +38,13 @@ export default async function MasterDataPage() {
     },
     { href: "/beheer/bedrijfsonderdelen", title: "Bedrijfsonderdelen", value: String(disciplines), text: "BU's met manager en andere namen voor de import." },
     { href: "/beheer/functies", title: "Functies", value: String(functions), text: "Voor de RACI en als functie van gebruikers." },
-    { href: "/beheer/gebruikers", title: "Gebruikers", value: String(users), text: "Functie toewijzen, (de)activeren; rol uit Microsoft 365." },
+    { href: "/beheer/gebruikers", title: "Gebruikers", value: String(users), text: "Personen toevoegen met rol, functie en inloggen." },
+    {
+      href: "/beheer/keuzelijsten",
+      title: "Keuzelijsten",
+      value: String(choiceCount || "—"),
+      text: "Keuzes in formulieren: categorie ongeval, letsel, oorzaakcategorie, thema's, soort vestiging, …",
+    },
     { href: "/normen", title: "Normen", value: String(norms), text: "Normen en eisen toevoegen, wijzigen en verwijderen." },
     { href: "/milieuaspecten/significantie", title: "Significantie", value: "⚙", text: "Wanneer is een milieuaspect significant?" },
     {
