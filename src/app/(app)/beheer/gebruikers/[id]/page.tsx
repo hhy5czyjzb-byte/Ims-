@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { can } from "@/lib/rbac";
+import { authMode } from "@/lib/env";
 import { formatDateTime } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/labels";
 import { Field, PageHeader, Select } from "@/components/ui";
@@ -50,10 +51,32 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                   options={functions.map((f) => ({ value: f.id, label: f.name }))}
                 />
               </Field>
+              <Field
+                label="E-mailadres"
+                hint={
+                  u.entraObjectId
+                    ? "Komt uit Microsoft 365 en kan hier niet worden gewijzigd."
+                    : "Het werk-e-mailadres; daarmee wordt de persoon bij de Microsoft 365-login gekoppeld."
+                }
+              >
+                <input name="email" type="email" required defaultValue={u.email} readOnly={!!u.entraObjectId} className="input" />
+              </Field>
+              <Field
+                label="Rol"
+                hint={authMode === "entra" ? "Let op: met de Microsoft 365-login wordt de rol bij elke login overgenomen uit de Entra ID-groep." : undefined}
+              >
+                <select name="role" defaultValue={u.role} className="input" disabled={u.id === user.id}>
+                  {(["MIDDENKADER", "DIRECTIE", "QHSE"] as const).map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABEL[r]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {u.id === user.id && <p className="text-xs text-neutral-500">Je eigen rol kun je niet wijzigen.</p>}
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="active" defaultChecked={u.active} /> Actief (niet actief = verdwijnt uit keuzelijsten voor eigenaar)
               </label>
-              <p className="text-xs text-neutral-500">De rol wijzig je in Microsoft 365 (Entra ID-groep).</p>
               <SubmitButton>Opslaan</SubmitButton>
             </Form>
           ) : (

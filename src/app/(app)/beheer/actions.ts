@@ -321,17 +321,69 @@ export async function updateJobFunction(id: string, formData: FormData): Promise
   });
 }
 
-const userSchema = z.object({ name: requiredText(200), jobFunctionId: optionalId, active: z.literal("on").optional() });
+const ROLES = ["QHSE", "DIRECTIE", "MIDDENKADER"] as const;
+const userSchema = z.object({
+  name: requiredText(200),
+  jobFunctionId: optionalId,
+  active: z.literal("on").optional(),
+  role: z.enum(ROLES).optional(),
+  email: z.string().trim().toLowerCase().email("Ongeldig e-mailadres.").max(200).optional(),
+});
 
-/** Naam, functie en actief-status van een gebruiker (de rol komt uit Microsoft 365 of de inlogmodus). */
+/**
+ * Naam, functie, rol en actief-status van een gebruiker. Het e-mailadres alleen zolang de persoon nog niet via
+ * Microsoft 365 heeft ingelogd. Let op: met de Microsoft 365-login komt de rol bij elke login uit Entra ID.
+ */
 export async function updateUserMasterData(id: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("masterdata.edit");
-    const { active, ...data } = parseForm(userSchema, formData);
+    const { active, role, email, ...data } = parseForm(userSchema, formData);
     if (id === user.id && active !== "on") throw new UserError("Je kunt jezelf niet op niet actief zetten.");
-    await prisma.user.update({ where: { id }, data: { ...data, active: active === "on" } });
-    await logAudit({ user, action: "UPDATE", entityType: "User", entityId: id, summary: `Gebruiker "${data.name}" gewijzigd` });
+    if (id === user.id && role && role !== "QHSE") throw new UserError("Je kunt je eigen rol QHSE niet afnemen (anders kun je hier niets meer beheren).");
+    const current = await prisma.user.findUnique({ where: { id }, select: { entraObjectId: true, email: true, role: true } });
+    if (!current) throw new UserError("Gebruiker niet gevonden.");
+    let newEmail: string | undefined;
+    if (email && email !== current.email.toLowerCase()) {
+      if (current.entraObjectId) throw new UserError("Het e-mailadres komt uit Microsoft 365 en kan hier niet worden gewijzigd.");
+      if (await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" }, id: { not: id } }, select: { id: true } }))
+        throw new UserError("Er bestaat al een gebruiker met dit e-mailadres.");
+      newEmail = email;
+    }
+    await prisma.user.update({
+      where: { id },
+      data: { ...data, active: active === "on", ...(role ? { role } : {}), ...(newEmail ? { email: newEmail } : {}) },
+    });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "User",
+      entityId: id,
+      summary: `Gebruiker "${data.name}" gewijzigd${role && role !== current.role ? ` (rol ${current.role} → ${role})` : ""}`,
+    });
     revalidateMasterData();
     redirect("/beheer/gebruikers");
+  });
+}
+
+const newUserSchema = z.object({
+  name: requiredText(200),
+  email: z.string().trim().toLowerCase().email("Ongeldig e-mailadres.").max(200),
+  role: z.enum(ROLES),
+  jobFunctionId: optionalId,
+});
+
+/**
+ * Persoon toevoegen (bijv. middenkader of directie) zodat die eigenaar kan zijn van acties, risico's, enz. Met de
+ * Microsoft 365-login wordt deze persoon bij de eerste login op e-mailadres gekoppeld (zie `auth.ts`).
+ */
+export async function createUser(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("masterdata.edit");
+    const data = parseForm(newUserSchema, formData);
+    if (await prisma.user.findFirst({ where: { email: { equals: data.email, mode: "insensitive" } }, select: { id: true } }))
+      throw new UserError("Er bestaat al een gebruiker met dit e-mailadres.");
+    const created = await prisma.user.create({ data: { name: data.name, email: data.email, role: data.role, jobFunctionId: data.jobFunctionId ?? null } });
+    await logAudit({ user, action: "CREATE", entityType: "User", entityId: created.id, summary: `Gebruiker "${data.name}" toegevoegd (${data.role})` });
+    revalidateMasterData();
   });
 }

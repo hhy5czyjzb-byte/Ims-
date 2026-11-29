@@ -1,26 +1,72 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { can } from "@/lib/rbac";
+import { authMode } from "@/lib/env";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/labels";
-import { Badge, PageHeader } from "@/components/ui";
+import { Badge, Disclosure, Field, PageHeader, Select } from "@/components/ui";
+import { Form } from "@/components/form";
+import { SubmitButton } from "@/components/submit-button";
+import { createUser } from "../actions";
 import { BeheerNav } from "../beheer-nav";
 
 export const metadata = { title: "Gebruikers" };
 
 export default async function UsersPage() {
-  await requireUser();
-  const users = await prisma.user.findMany({
-    orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }],
-    include: { jobFunction: true, _count: { select: { ownedActions: true } } },
-  });
+  const me = await requireUser();
+  const canEdit = can(me.role, "masterdata.edit");
+  const [users, functions] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }],
+      include: { jobFunction: true, _count: { select: { ownedActions: true } } },
+    }),
+    prisma.jobFunction.findMany({ orderBy: { name: "asc" } }),
+  ]);
+  const mode = authMode;
   return (
     <>
       <PageHeader
         title="Stamgegevens"
-        description="De rol (QHSE, middenkader, directie) komt uit Microsoft 365 en wordt bij elke login overgenomen. Naam, functie en actief/niet actief kun je hier aanpassen."
+        description="Personen in het IMS met hun rol (QHSE, directie, middenkader) en functie. Zij kunnen eigenaar zijn van acties, risico's, wettelijke eisen, processen en doelstellingen."
       />
       <BeheerNav active="/beheer/gebruikers" />
+      {canEdit && (
+        <div className="mb-6 print:hidden">
+          <Disclosure summary="Persoon toevoegen">
+            <Form action={createUser} resetOnSuccess className="grid gap-3 md:grid-cols-2">
+              <Field label="Naam">
+                <input name="name" required maxLength={200} className="input" placeholder="Voornaam Achternaam" />
+              </Field>
+              <Field label="E-mailadres" hint="Het werk-e-mailadres (Microsoft 365); daarmee wordt de persoon later gekoppeld.">
+                <input name="email" type="email" required maxLength={200} className="input" placeholder="naam@rouwmaat.nl" />
+              </Field>
+              <Field label="Rol">
+                <select name="role" defaultValue="MIDDENKADER" className="input">
+                  {(["MIDDENKADER", "DIRECTIE", "QHSE"] as const).map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABEL[r]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Functie">
+                <Select name="jobFunctionId" placeholder="Geen" options={functions.map((f) => ({ value: f.id, label: f.name }))} />
+              </Field>
+              <div className="md:col-span-2">
+                <SubmitButton>Toevoegen</SubmitButton>
+              </div>
+            </Form>
+            <p className="mt-3 text-xs text-neutral-500">
+              {mode === "entra"
+                ? "Met de Microsoft 365-login wordt deze persoon bij de eerste login op e-mailadres gekoppeld; de rol komt dan uit de Entra ID-groep."
+                : mode === "password"
+                  ? "Nu logt alleen de beheerder in; een toegevoegde persoon kan nog niet zelf inloggen, maar wel eigenaar zijn van acties, risico's enz. Zodra de Microsoft 365-login aanstaat, wordt hij bij de eerste login op e-mailadres gekoppeld."
+                  : "In de lokale versie kun je met 'Bekijken als' zien wat deze persoon ziet. Zodra de Microsoft 365-login aanstaat, wordt hij bij de eerste login op e-mailadres gekoppeld."}
+            </p>
+          </Disclosure>
+        </div>
+      )}
       <div className="card overflow-x-auto p-0">
         <table className="table">
           <thead>
@@ -44,7 +90,7 @@ export default async function UsersPage() {
                 </td>
                 <td className="text-neutral-600">{u.email}</td>
                 <td>
-                  <Badge className={u.role === "QHSE" ? "bg-brand-red text-white" : u.role === "DIRECTIE" ? "bg-neutral-800 text-white" : undefined}>
+                  <Badge className={u.role === "QHSE" ? "bg-brand-red text-white" : u.role === "DIRECTIE" ? "bg-brand-grey-light text-neutral-900" : undefined}>
                     {ROLE_LABEL[u.role]}
                   </Badge>
                 </td>

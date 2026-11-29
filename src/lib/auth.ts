@@ -131,10 +131,17 @@ export const authOptions: NextAuthOptions = {
           if (!role) throw new Error("NoRole"); // wordt al in signIn afgevangen
 
           const email = (p.email ?? p.preferred_username ?? user.email ?? "").toLowerCase();
+          const oid = p.oid ?? user.id;
+          // Iemand die QHSE al bij Stamgegevens heeft toegevoegd (zonder Microsoft-id): bij de eerste login op e-mail koppelen,
+          // zodat acties, eigenaarschap en functie behouden blijven (anders botst het unieke e-mailadres).
+          if (email && !(await prisma.user.findUnique({ where: { entraObjectId: oid }, select: { id: true } }))) {
+            const manual = await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" }, entraObjectId: null }, select: { id: true } });
+            if (manual) await prisma.user.update({ where: { id: manual.id }, data: { entraObjectId: oid } });
+          }
           const dbUser = await prisma.user.upsert({
-            where: { entraObjectId: p.oid ?? user.id },
+            where: { entraObjectId: oid },
             update: { name: p.name ?? user.name ?? email, email, role, lastLoginAt: new Date(), active: true },
-            create: { entraObjectId: p.oid ?? user.id, name: p.name ?? user.name ?? email, email, role, lastLoginAt: new Date() },
+            create: { entraObjectId: oid, name: p.name ?? user.name ?? email, email, role, lastLoginAt: new Date() },
           });
           dbUserId = dbUser.id;
           token.accessToken = account.access_token;
