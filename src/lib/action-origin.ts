@@ -17,6 +17,7 @@ type WithOrigin = {
   locationAuditAnswer?: { auditId: string; audit: { number: number } } | null;
   managementReview?: { id: string; year: number } | null;
   objective?: { id: string; number: number; externalRef: string | null } | null;
+  supplierEvaluation?: { id: string; round: { version: string }; supplier: { name: string } } | null;
 };
 
 /** Waar komt een actie vandaan? Code + link naar de herkomst (melding, auditbevinding, risico, …). */
@@ -30,6 +31,11 @@ export function actionOrigin(a: WithOrigin): { code: string; href: string } | nu
   if (a.environmentalAspect) return { code: aspectDisplayCode(a.environmentalAspect), href: `/milieuaspecten/${a.environmentalAspect.id}` };
   if (a.reductionTarget) return { code: a.reductionTarget.title, href: `/co2/doelstellingen/${a.reductionTarget.id}` };
   if (a.objective) return { code: objectiveDisplayCode(a.objective), href: `/doelstellingen/${a.objective.id}` };
+  if (a.supplierEvaluation)
+    return {
+      code: `${a.supplierEvaluation.supplier.name} ${a.supplierEvaluation.round.version}`,
+      href: `/leveranciers/beoordeling/${a.supplierEvaluation.id}`,
+    };
   if (a.managementReview) return { code: `Directiebeoordeling ${a.managementReview.year}`, href: `/directiebeoordeling/${a.managementReview.id}` };
   return null;
 }

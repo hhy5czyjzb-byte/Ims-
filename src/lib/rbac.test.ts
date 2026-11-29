@@ -68,3 +68,15 @@ test("auditor: alles lezen, niets wijzigen (ook niet als eigenaar)", () => {
   assert.equal(roleFromGroups(["g-aud"], { auditor: "g-aud" }), "AUDITOR");
   assert.equal(roleFromGroups(["g-aud", "g-mk"], { auditor: "g-aud", middenkader: "g-mk" }), "MIDDENKADER");
 });
+
+test("leveranciersbeoordeling: beoordelaar vult eigen concept in, QHSE tot vrijgeven, vrijgegeven alleen-lezen", async () => {
+  const { canFillSupplierEvaluation } = await import("./rbac");
+  const ev = { evaluatorId: "u1", status: "DRAFT", roundStatus: "OPEN" };
+  assert.equal(canFillSupplierEvaluation({ id: "u1", role: "MIDDENKADER" }, ev), true);
+  assert.equal(canFillSupplierEvaluation({ id: "u2", role: "MIDDENKADER" }, ev), false);
+  assert.equal(canFillSupplierEvaluation({ id: "u1", role: "MIDDENKADER" }, { ...ev, status: "SUBMITTED" }), false);
+  assert.equal(canFillSupplierEvaluation({ id: "q", role: "QHSE" }, { ...ev, status: "SUBMITTED" }), true);
+  assert.equal(canFillSupplierEvaluation({ id: "q", role: "QHSE" }, { ...ev, status: "RELEASED" }), false);
+  assert.equal(canFillSupplierEvaluation({ id: "q", role: "QHSE" }, { ...ev, roundStatus: "CLOSED" }), false);
+  assert.equal(canFillSupplierEvaluation({ id: "u1", role: "AUDITOR" }, ev), false);
+});

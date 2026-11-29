@@ -62,4 +62,5 @@ export const actionOriginInclude = {
   managementReview: { select: { id: true, year: true } },
   objective: { select: { id: true, number: true, externalRef: true } },
   locationAuditAnswer: { select: { auditId: true, audit: { select: { number: true } } } },
+  supplierEvaluation: { select: { id: true, round: { select: { version: true } }, supplier: { select: { name: true } } } },
 } as const;

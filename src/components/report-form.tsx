@@ -15,6 +15,7 @@ export function ReportForm({
   report,
   formAction,
   lookups,
+  suppliers,
   choices,
   processes,
   requirementGroups,
@@ -25,6 +26,8 @@ export function ReportForm({
   report?: Report & { requirements: Pick<NormRequirement, "id">[] };
   formAction: (fd: FormData) => Promise<ActionResult>;
   lookups: { users: Opt[]; disciplines: Opt[]; locations: Opt[] };
+  /** Leveranciers en onderaannemers (telt mee bij de leveranciersbeoordeling: klachten en incidenten van dat jaar). */
+  suppliers?: Opt[];
   /** Keuzelijsten uit Stamgegevens (getChoiceMap(REPORT_CHOICES)). */
   choices: Record<"accidentCategory" | "injury" | "rootCauseMethod" | "causeCategory", string[]>;
   processes?: Opt[];
@@ -51,6 +54,11 @@ export function ReportForm({
       <Field label="Herkomst">
         <Select name="origin" options={options(REPORT_ORIGIN_LABEL)} defaultValue={report?.origin ?? "INTERNAL"} />
       </Field>
+      {suppliers && suppliers.length > 0 && (
+        <Field label="Betreft leverancier/onderaannemer">
+          <Select name="supplierId" options={suppliers} defaultValue={report?.supplierId} placeholder="—" />
+        </Field>
+      )}
       <Field label="Ernst">
         <Select name="severity" options={options(REPORT_SEVERITY_LABEL)} defaultValue={report?.severity ?? ""} placeholder="—" />
       </Field>

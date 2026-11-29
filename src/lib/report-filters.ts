@@ -16,6 +16,7 @@ export type ReportSearch = {
   categorie?: string; // categorie ongeval
   meldplichtig?: string; // "ja"
   fataal?: string; // "ja"
+  leverancier?: string; // supplierId (leveranciersbeoordeling)
 };
 
 /** Filters van de meldingen (gedeeld door overzicht en export). soort "AUDIT" = alleen auditbevindingen (geen meldingen). */
@@ -24,6 +25,7 @@ export function reportWhere(sp: ReportSearch): Prisma.ReportWhereInput {
   const status = sp.status ?? "lopend";
   if (status === "lopend") and.push({ status: { in: ["NEW", "IN_PROGRESS"] } });
   else if (status in REPORT_STATUS_LABEL) and.push({ status: status as ReportStatus });
+  if (sp.leverancier) and.push({ supplierId: sp.leverancier });
   if (sp.soort === "veiligheid") and.push({ type: { in: ["ACCIDENT", "NEAR_MISS", "UNSAFE_SITUATION"] } });
   else if (sp.soort && sp.soort in REPORT_TYPE_LABEL) and.push({ type: sp.soort as ReportType });
   else if (sp.soort === "AUDIT") and.push({ id: "__geen__" });

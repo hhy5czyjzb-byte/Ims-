@@ -35,6 +35,13 @@ import type {
   RiskType,
   Role,
   StakeholderType,
+  SupplierCertificateKind,
+  SupplierCriterionCategory,
+  SupplierEvaluationStatus,
+  SupplierRoundStatus,
+  SupplierScoreType,
+  SupplierStatus,
+  SupplierType,
   TreatmentStatus,
 } from "@prisma/client";
 
@@ -88,6 +95,7 @@ export const ACTION_SOURCE_LABEL: Record<ActionSource, string> = {
   MANAGEMENT_REVIEW: "Directiebeoordeling",
   OBJECTIVE: "Doelstelling",
   COMPLAINT: "Klacht",
+  SUPPLIER_EVALUATION: "Leveranciersbeoordeling",
   OTHER: "Overig",
 };
 
@@ -440,4 +448,23 @@ export const OBJECTIVE_STATUS_CLASS: Record<ObjectiveStatus, string> = {
   PARTIAL: "bg-amber-400 text-neutral-900",
   NOT_ACHIEVED: "bg-brand-red text-white",
   CANCELLED: "bg-neutral-200 text-neutral-500 line-through",
+};
+
+// ── Leveranciersbeoordeling ──
+export const SUPPLIER_TYPE_LABEL: Record<SupplierType, string> = { SUPPLIER: "Leverancier", SUBCONTRACTOR: "Onderaannemer" };
+/** Eindoordeel (per beoordeling en het laatste oordeel van de leverancier). */
+export const SUPPLIER_STATUS_LABEL: Record<SupplierStatus, string> = {
+  NEW: "Nog niet beoordeeld",
+  APPROVED: "Goedgekeurd",
+  CONDITIONAL: "Voorwaardelijk",
+  REJECTED: "Afgekeurd",
+};
+export const SUPPLIER_CERT_KIND_LABEL: Record<SupplierCertificateKind, string> = { VCA: "VCA", ISO14001: "ISO 14001", ISO9001: "ISO 9001", OTHER: "Overig" };
+export const SUPPLIER_CRITERION_CATEGORY_LABEL: Record<SupplierCriterionCategory, string> = { QUALITY: "Kwaliteit", ENVIRONMENT: "Milieu", VCA: "VCA" };
+export const SUPPLIER_SCORE_TYPE_LABEL: Record<SupplierScoreType, string> = { GMS: "Goed / Matig / Slecht", YES_NO: "Ja / Nee" };
+export const SUPPLIER_ROUND_STATUS_LABEL: Record<SupplierRoundStatus, string> = { OPEN: "Open", CLOSED: "Afgesloten" };
+export const SUPPLIER_EVALUATION_STATUS_LABEL: Record<SupplierEvaluationStatus, string> = {
+  DRAFT: "Concept",
+  SUBMITTED: "Ingediend",
+  RELEASED: "Vrijgegeven",
 };

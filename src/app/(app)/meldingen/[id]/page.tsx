@@ -33,10 +33,14 @@ import { createReportAction, deleteReport, setReportStatus, updateReport } from 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
+  const reportSuppliers = (await prisma.supplier.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })).map(
+    (x) => ({ value: x.id, label: x.name }),
+  );
   const reportChoices = await getChoiceMap(["accidentCategory", "injury", "rootCauseMethod", "causeCategory"] as const);
   const r = await prisma.report.findUnique({
     where: { id },
     include: {
+      supplier: { select: { id: true, name: true } },
       reportedBy: { select: { name: true } },
       owner: { select: { name: true } },
       location: { select: { name: true } },
@@ -118,6 +122,14 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           <dl className="mt-5 grid grid-cols-[10rem_1fr] gap-y-1.5 border-t border-neutral-100 pt-4">
             <dt className="text-neutral-500">Herkomst</dt>
             <dd>{REPORT_ORIGIN_LABEL[r.origin]}</dd>
+            {r.supplier && (
+              <>
+                <dt className="text-neutral-500">Leverancier</dt>
+                <dd>
+                  <Link href={`/leveranciers/register/${r.supplier.id}`}>{r.supplier.name}</Link>
+                </dd>
+              </>
+            )}
             <dt className="text-neutral-500">Waar</dt>
             <dd>{[r.discipline?.name, r.location?.name, r.locationText].filter(Boolean).join(" · ") || "—"}</dd>
             {r.process && (
@@ -295,6 +307,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           <Disclosure summary="Melding behandelen / wijzigen">
             <ReportForm
               choices={reportChoices}
+              suppliers={reportSuppliers}
               key={r.updatedAt.toISOString()}
               report={r}
               formAction={updateReport.bind(null, id)}

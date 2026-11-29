@@ -56,6 +56,9 @@ function countBy<T>(rows: T[], key: (r: T) => string | null | undefined, empty: 
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<ReportSearch> }) {
   const user = await requireUser();
+  const reportSuppliers = (await prisma.supplier.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })).map(
+    (x) => ({ value: x.id, label: x.name }),
+  );
   const reportChoices = await getChoiceMap(["accidentCategory", "injury", "rootCauseMethod", "causeCategory"] as const);
   const raw = await searchParams;
   const group = reportGroup(raw.groep);
@@ -98,7 +101,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {can(user.role, "reports.create") && (
         <div className="mb-4">
           <Disclosure summary="Melding doen">
-            <ReportForm choices={reportChoices} formAction={createReport} lookups={lookups} submitLabel="Melding opslaan" />
+            <ReportForm choices={reportChoices} suppliers={reportSuppliers} formAction={createReport} lookups={lookups} submitLabel="Melding opslaan" />
           </Disclosure>
         </div>
       )}

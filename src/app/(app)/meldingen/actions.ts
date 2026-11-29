@@ -89,6 +89,7 @@ const createSchema = z.object({
   locationId: optionalId,
   locationText: optionalText,
   disciplineId: optionalId,
+  supplierId: optionalId,
   severity: z
     .union([z.enum(ReportSeverity), z.literal("")])
     .optional()

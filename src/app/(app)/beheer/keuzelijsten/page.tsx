@@ -8,7 +8,7 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { BeheerNav } from "../beheer-nav";
 import { addChoiceOption, adoptUsedChoices, deleteChoiceOption, moveChoiceOption, updateChoiceOption } from "../actions";
-import { ActionButton } from "./action-button";
+import { ActionButton } from "@/components/action-button";
 
 export const metadata = { title: "Keuzelijsten" };
 

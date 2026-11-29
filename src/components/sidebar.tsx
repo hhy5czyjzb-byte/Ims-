@@ -26,6 +26,7 @@ const NAV: { title?: string; items: NavItem[] }[] = [
       { href: "/milieuaspecten", label: "Milieuaspecten" },
       { href: "/co2", label: "CO2-prestatieladder" },
       { href: "/meldingen", label: "Meldingen" },
+      { href: "/leveranciers", label: "Leveranciers" },
       { href: "/acties", label: "Actielijst" },
       { href: "/directiebeoordeling", label: "Directiebeoordeling" },
     ],

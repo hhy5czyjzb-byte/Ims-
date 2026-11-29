@@ -28,6 +28,8 @@ export const PERMISSIONS = {
   "review.approve": ["QHSE", "DIRECTIE"],
   "backup.manage": ["QHSE"],
   "auditlog.view": ["QHSE", "AUDITOR"],
+  /** Leveranciersbeoordeling: leveranciers, criteria en drempels beheren, rondes openen/sluiten, vrijgeven. */
+  "suppliers.manage": ["QHSE"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -82,6 +84,16 @@ export function canEditConsumption(user: { id: string; role: Role }, c: { create
   if (isReadOnlyRole(user.role)) return false;
   if (can(user.role, "co2.manage")) return true;
   return can(user.role, "co2.enter") && c.createdById === user.id;
+}
+
+/**
+ * Mag deze gebruiker een leveranciersbeoordeling invullen? QHSE altijd (tot vrijgeven); anders alleen de aangewezen
+ * beoordelaar zolang de beoordeling een concept is. Vrijgegeven = alleen-lezen.
+ */
+export function canFillSupplierEvaluation(user: { id: string; role: Role }, e: { evaluatorId: string | null; status: string; roundStatus: string }): boolean {
+  if (isReadOnlyRole(user.role) || e.status === "RELEASED" || e.roundStatus !== "OPEN") return false;
+  if (can(user.role, "suppliers.manage")) return true;
+  return e.status === "DRAFT" && e.evaluatorId === user.id;
 }
 
 /**

@@ -38,7 +38,15 @@ export function Form({
     e.preventDefault();
     if (pending) return;
     const form = e.currentTarget;
-    const formData = new FormData(form);
+    // Met de ingedrukte knop erbij (name/value), bijv. "Opslaan" of "Opslaan en verder".
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    let formData: FormData;
+    try {
+      formData = new FormData(form, submitter);
+    } catch {
+      formData = new FormData(form);
+      if (submitter?.name) formData.set(submitter.name, submitter.value);
+    }
     startTransition(async () => {
       const result = await action(formData);
       if (result?.error) {

@@ -9,11 +9,16 @@ export function SubmitButton({
   variant = "primary",
   confirm,
   className,
+  name,
+  value,
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary" | "link";
   confirm?: string;
   className?: string;
+  /** Meegestuurd als deze knop is ingedrukt (bijv. name="next" value="milieu"). */
+  name?: string;
+  value?: string;
 }) {
   const status = useFormStatus();
   const formPending = useFormPending();
@@ -22,6 +27,8 @@ export function SubmitButton({
   return (
     <button
       type="submit"
+      name={name}
+      value={value}
       disabled={pending}
       className={`${cls} ${className ?? ""}`}
       onClick={(e) => {

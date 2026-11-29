@@ -61,7 +61,8 @@ model User {
   createdReviews           ManagementReview[]     @relation("ReviewCreatedBy")
   ownedStakeholders        Stakeholder[]          @relation("StakeholderOwner")
   raciAssignments          RaciAssignment[]
-  supplierEvaluations      SupplierEvaluation[]
+  supplierEvaluations      SupplierEvaluation[]   @relation("SupplierEvaluator")
+  releasedSupplierEvals    SupplierEvaluation[]   @relation("SupplierEvaluationReleasedBy")
   auditLogs                AuditLog[]
   locationAuditsAsAuditor  LocationAudit[]        @relation("LocationAuditAuditor")
   approvedContextAnalyses  ContextAnalysis[]      @relation("ContextApprovedBy")
@@ -519,6 +520,7 @@ enum ActionSource {
   MANAGEMENT_REVIEW
   OBJECTIVE
   COMPLAINT
+  SUPPLIER_EVALUATION
   OTHER
 }
 
@@ -565,6 +567,8 @@ model Action {
   rootCause             String? // oorzaakanalyse (verplicht bij een corrigerende maatregel)
   objectiveId           String?
   objective             Objective?           @relation(fields: [objectiveId], references: [id], onDelete: SetNull)
+  supplierEvaluationId  String?
+  supplierEvaluation    SupplierEvaluation?  @relation(fields: [supplierEvaluationId], references: [id], onDelete: SetNull)
   verifiedAt            DateTime? // effectiviteit gecontroleerd op
   verificationNote      String? // uitkomst controle effectiviteit
   createdAt             DateTime             @default(now())
@@ -580,6 +584,7 @@ model Action {
 // Leveranciers
 // ─────────────────────────────────────────────────────────────
 
+/// Eindoordeel van de laatste vrijgegeven beoordeling (en het oordeel per beoordeling).
 enum SupplierStatus {
   NEW
   APPROVED
@@ -587,14 +592,23 @@ enum SupplierStatus {
   REJECTED
 }
 
+enum SupplierType {
+  SUPPLIER
+  SUBCONTRACTOR
+}
+
 model Supplier {
   id           String         @id @default(cuid())
   name         String
-  category     String?
+  type         SupplierType   @default(SUPPLIER)
+  /// Product, dienst of materieel
+  products     String?
   contactName  String?
   email        String?
   phone        String?
   critical     Boolean        @default(false)
+  active       Boolean        @default(true)
+  /// Laatste eindoordeel (bij vrijgeven bijgewerkt)
   status       SupplierStatus @default(NEW)
   notes        String?
   disciplineId String?
@@ -602,24 +616,157 @@ model Supplier {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
+  evaluations  SupplierEvaluation[]
+  certificates SupplierCertificate[]
+  reports      Report[]
+
+  @@index([active, critical])
+}
+
+enum SupplierCertificateKind {
+  VCA
+  ISO14001
+  ISO9001
+  OTHER
+}
+
+model SupplierCertificate {
+  id         String                  @id @default(cuid())
+  supplierId String
+  supplier   Supplier                @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  kind       SupplierCertificateKind
+  /// Naam bij "overig" (bijv. BRL 9335, CO2-prestatieladder)
+  name       String?
+  number     String?
+  validUntil DateTime?
+  /// Link naar het certificaat (bijv. SharePoint)
+  link       String?
+  fileName   String?
+  fileType   String?
+  fileSize   Int?
+  fileData   Bytes?
+  createdAt  DateTime                @default(now())
+  updatedAt  DateTime                @updatedAt
+
+  @@index([supplierId])
+  @@index([validUntil])
+}
+
+enum SupplierCriterionCategory {
+  QUALITY
+  ENVIRONMENT
+  VCA
+}
+
+enum SupplierScoreType {
+  GMS
+  YES_NO
+}
+
+/// Criteria voor de leveranciersbeoordeling (instelbaar door QHSE).
+model SupplierCriterion {
+  id             String                    @id @default(cuid())
+  category       SupplierCriterionCategory
+  description    String
+  scoreType      SupplierScoreType         @default(GMS)
+  sortOrder      Int                       @default(0)
+  active         Boolean                   @default(true)
+  /// Alleen tonen als de leverancier geen geldig VCA-certificaat heeft
+  onlyWithoutVca Boolean                   @default(false)
+  /// Afleiden uit een certificaat (ja als geldig), bijv. ISO 14001
+  deriveFrom     SupplierCertificateKind?
+  /// Hulpgetal uit Meldingen: "complaints" of "incidents"
+  helpSource     String?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  scores SupplierScore[]
+}
+
+enum SupplierRoundStatus {
+  OPEN
+  CLOSED
+}
+
+model SupplierEvaluationRound {
+  id          String              @id @default(cuid())
+  year        Int
+  /// bijv. 2025.01
+  version     String              @unique
+  status      SupplierRoundStatus @default(OPEN)
+  /// Uiterlijk vrijgeven; daarna is een beoordeling achterstallig
+  dueDate     DateTime
+  notes       String?
+  createdById String?
+  closedAt    DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
   evaluations SupplierEvaluation[]
+
+  @@index([year])
+}
+
+enum SupplierEvaluationStatus {
+  DRAFT
+  SUBMITTED
+  RELEASED
 }
 
 model SupplierEvaluation {
-  id                 String    @id @default(cuid())
-  supplierId         String
-  supplier           Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  date               DateTime
-  quality            Int // 1–5
-  delivery           Int // 1–5
-  price              Int // 1–5
-  safety             Int // 1–5
-  environment        Int? // 1–5
-  remarks            String?
-  nextEvaluationDate DateTime?
-  evaluatedById      String?
-  evaluatedBy        User?     @relation(fields: [evaluatedById], references: [id], onDelete: SetNull)
-  createdAt          DateTime  @default(now())
+  id              String                   @id @default(cuid())
+  roundId         String
+  round           SupplierEvaluationRound  @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  supplierId      String
+  supplier        Supplier                 @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  evaluatorId     String?
+  evaluator       User?                    @relation("SupplierEvaluator", fields: [evaluatorId], references: [id], onDelete: SetNull)
+  date            DateTime?
+  status          SupplierEvaluationStatus @default(DRAFT)
+  /// Voorstel volgens de regels (bij indienen/vrijgeven vastgelegd)
+  proposedVerdict SupplierStatus?
+  /// Definitief eindoordeel (bij vrijgeven)
+  verdict         SupplierStatus?
+  /// Reden als het eindoordeel afwijkt van het voorstel
+  verdictReason   String?
+  summary         String?
+  /// Had de leverancier bij vrijgeven een geldig VCA-certificaat (VCA-criteria vervallen dan)?
+  vcaCertified    Boolean?
+  submittedAt     DateTime?
+  releasedAt      DateTime?
+  releasedById    String?
+  releasedBy      User?                    @relation("SupplierEvaluationReleasedBy", fields: [releasedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  scores  SupplierScore[]
+  actions Action[]
+
+  @@unique([roundId, supplierId])
+  @@index([evaluatorId])
+}
+
+/// Score per criterium; omschrijving en kenmerken worden overgenomen uit het criterium (blijft bewijs als de criteria wijzigen).
+model SupplierScore {
+  id             String                    @id @default(cuid())
+  evaluationId   String
+  evaluation     SupplierEvaluation        @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  criterionId    String?
+  criterion      SupplierCriterion?        @relation(fields: [criterionId], references: [id], onDelete: SetNull)
+  category       SupplierCriterionCategory
+  description    String
+  scoreType      SupplierScoreType
+  sortOrder      Int                       @default(0)
+  onlyWithoutVca Boolean                   @default(false)
+  deriveFrom     SupplierCertificateKind?
+  helpSource     String?
+  /// G, M, S (GMS) of JA, NEE (ja/nee)
+  value          String?
+  note           String?
+  updatedAt      DateTime                  @updatedAt
+
+  @@unique([evaluationId, criterionId])
+  @@index([evaluationId])
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1329,6 +1476,9 @@ model Report {
   reporterText           String? // melder (naam), als het geen gebruiker is
   reportedById           String?
   reportedBy             User?           @relation("ReportReportedBy", fields: [reportedById], references: [id], onDelete: SetNull)
+  /// Betreft leverancier/onderaannemer (klacht, afwijking of incident; telt mee bij de leveranciersbeoordeling)
+  supplierId             String?
+  supplier               Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   locationId             String?
   location               Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
   locationText           String? // bijv. project of werkadres

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { supplierSignals } from "@/lib/supplier-data";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getNormCoverage } from "@/lib/coverage";
@@ -189,6 +190,9 @@ export default async function DashboardPage() {
       contextWarning = `De herbeoordeling van de context- en stakeholderanalyse is verlopen (${formatDate(ctx.nextReviewDate)}).`;
   }
 
+  // Leveranciersbeoordeling: certificaten die (bijna) verlopen, achterstallige beoordelingen, verlopen verbeteracties.
+  const supplier = await supplierSignals();
+
   const legalSummary = complianceSummary(legalStatuses.map((l) => l.status));
 
   const activeNorms = coverage.filter((n) => n.active);
@@ -214,6 +218,35 @@ export default async function DashboardPage() {
           <Link href="/context" className="font-medium">
             Naar de analyse →
           </Link>
+        </div>
+      )}
+      {supplier.any && (
+        <div role="alert" className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <strong>Leveranciers:</strong>{" "}
+          {[
+            supplier.expired > 0 && (
+              <Link key="v" href="/leveranciers/register?kritisch=ja&certificaat=let-op">
+                {supplier.expired} certificaat/certificaten van kritische leveranciers verlopen
+              </Link>
+            ),
+            supplier.expiring > 0 && (
+              <Link key="b" href="/leveranciers/register?certificaat=let-op">
+                {supplier.expiring} certificaat/certificaten verlopen binnen 60 dagen
+              </Link>
+            ),
+            supplier.overdue > 0 && (
+              <Link key="a" href="/leveranciers">
+                {supplier.overdue} beoordeling(en) achterstallig
+              </Link>
+            ),
+            supplier.lateActions > 0 && (
+              <Link key="c" href="/acties?bron=SUPPLIER_EVALUATION&status=verlopen">
+                {supplier.lateActions} verbeteractie(s) over de deadline
+              </Link>
+            ),
+          ]
+            .filter(Boolean)
+            .flatMap((x, i) => (i ? [" · ", x] : [x]))}
         </div>
       )}
       <span hidden data-export-title="Dashboard IMS" />

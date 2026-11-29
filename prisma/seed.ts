@@ -310,6 +310,7 @@ async function main() {
   await recalcAspectSignificance();
   await seedReportTexts();
   await seedChoiceLists();
+  await seedSupplierCriteria();
   if (await migrateReportPhotos()) console.log("Seed: foto's van het CO2-jaarverslag naar de teksten verplaatst.");
   console.log("Seed klaar.");
 }
@@ -345,6 +346,23 @@ const SEEDED_PHOTO_HASHES = new Set([
  * aanvullen: alleen onderdelen die nog leeg zijn, nooit wat QHSE al heeft ingevuld. Daarna niet opnieuw (marker
  * `co2.report.seeded`), zodat een bewust leeggemaakt onderdeel leeg blijft. Foto's voegt QHSE zelf toe in de app.
  */
+/** Criteria leveranciersbeoordeling (zoals de huidige Excel): alleen als er nog geen criteria zijn. Leveranciers zelf niet (klantgegevens). */
+async function seedSupplierCriteria() {
+  if (await prisma.supplierCriterion.count()) return;
+  const { DEFAULT_CRITERIA } = await import("../src/lib/supplier-evaluation");
+  await prisma.supplierCriterion.createMany({
+    data: DEFAULT_CRITERIA.map((c, i) => ({
+      category: c.category,
+      description: c.description,
+      scoreType: c.scoreType,
+      onlyWithoutVca: c.onlyWithoutVca ?? false,
+      deriveFrom: c.deriveFrom ?? null,
+      helpSource: c.helpSource ?? null,
+      sortOrder: (i + 1) * 10,
+    })),
+  });
+}
+
 /** Keuzelijsten (Stamgegevens): standaardwaarden alleen voor lijsten die nog helemaal leeg zijn. */
 async function seedChoiceLists() {
   const { CHOICE_LISTS } = await import("../src/lib/choice-lists");
