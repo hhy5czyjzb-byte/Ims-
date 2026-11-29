@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { requireUser } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { EMISSION_TYPE_LABEL } from "@/lib/co2";
@@ -7,24 +5,7 @@ import { latestDataYear } from "@/lib/co2-data";
 import { loadCalculation } from "@/lib/co2-calculation";
 import { calculationWorkbook } from "@/lib/co2-calculation-xlsx";
 import { buildXlsx } from "@/lib/xlsx-writer";
-
-/** Logo voor in het Excel-bestand: uit de map public, anders via de eigen site (online staat public niet altijd bij de functie). */
-async function loadLogo(request: Request) {
-  let png: Uint8Array | null = null;
-  try {
-    png = new Uint8Array(await readFile(path.join(process.cwd(), "public/brand/logo-kleur.png")));
-  } catch {
-    try {
-      const res = await fetch(new URL("/brand/logo-kleur.png", request.url));
-      if (res.ok) png = new Uint8Array(await res.arrayBuffer());
-    } catch {
-      png = null;
-    }
-  }
-  if (!png || png.length < 24) return null;
-  const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
-  return { png, width: dv.getUint32(16), height: dv.getUint32(20) };
-}
+import { serverLogo, subtitleFor } from "@/lib/register-export";
 
 /**
  * Rekenbestand voor de auditor (Excel, met logo en in de huisstijl): samenvatting met controle, rekenmethode,
@@ -35,11 +16,10 @@ export async function GET(request: Request) {
   const sp = new URL(request.url).searchParams;
   const y = Number(sp.get("jaar"));
   const year = y >= 2000 && y <= 2100 ? y : await latestDataYear();
-  const [calc, logo] = await Promise.all([loadCalculation(year), loadLogo(request)]);
-  const when = new Date().toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Amsterdam" });
+  const [calc, logo] = await Promise.all([loadCalculation(year), serverLogo(request)]);
   const sheets = calculationWorkbook(calc, {
     typeLabel: EMISSION_TYPE_LABEL[calc.inv.type],
-    subtitle: `Rouwmaat Groep · Integraal managementsysteem · uitgedraaid op ${when} door ${user.name}`,
+    subtitle: subtitleFor(user.name),
   });
   const bytes = await buildXlsx(sheets, logo);
   await logAudit({

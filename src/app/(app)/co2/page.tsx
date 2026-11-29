@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withXlsx } from "@/lib/export-url";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
@@ -55,6 +56,7 @@ export default async function Co2Page({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader
+        excelHref={withXlsx(`/co2/export${exportQuery ? `?${exportQuery}` : ""}`)}
         title="CO2-prestatieladder"
         description="Footprint per scope op basis van het vastgelegde energie- en brandstofverbruik en de emissiefactoren die golden in de verbruiksperiode."
         actions={
@@ -65,7 +67,7 @@ export default async function Co2Page({ searchParams }: { searchParams: Promise<
               </Link>
             )}
             <a href={`/co2/export${exportQuery ? `?${exportQuery}` : ""}`} className="btn-secondary">
-              Exporteren (CSV)
+              CSV
             </a>
           </>
         }

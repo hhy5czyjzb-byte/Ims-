@@ -1,4 +1,5 @@
 import { RiskCharts } from "@/components/module-charts";
+import { withXlsx } from "@/lib/export-url";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -93,6 +94,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
+        excelHref={withXlsx(`/risicos/export${exportQuery ? `?${exportQuery}` : ""}`)}
         title="Risico's en kansen"
         description="Risico- en kansenregister inclusief RI&E. Beoordeling met de 5×5-matrix (kans × effect), vóór en na maatregelen, met eigenaar en acties."
         actions={
@@ -103,7 +105,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
               </Link>
             )}
             <a href={`/risicos/export${exportQuery ? `?${exportQuery}` : ""}`} className="btn-secondary">
-              Exporteren naar Excel (CSV)
+              CSV (voor herimport)
             </a>
           </>
         }

@@ -5,7 +5,7 @@ import { APPLICABILITY_LABEL, COMPLIANCE_STATUS_LABEL, IMPACT_LEVEL_LABEL, IMPLE
 import { riskDisplayCode } from "@/lib/risk";
 import { legalCode } from "@/lib/compliance";
 import { legalWhere, type LegalSearch } from "@/lib/legal-filters";
-import { csvResponse, toCsv } from "@/lib/csv";
+import { registerResponse } from "@/lib/register-export";
 import { formatDate } from "@/lib/format";
 
 /** Export van het register als CSV (opent in Excel), met dezelfde filters als het overzicht. Kolommen sluiten aan op de import. */
@@ -96,5 +96,12 @@ export async function GET(request: Request) {
     r.active ? "ja" : "nee",
   ]);
   await logAudit({ user, action: "VIEW", entityType: "LegalRequirement", summary: `Register wet- en regelgeving geëxporteerd (${reqs.length} regels)` });
-  return csvResponse(toCsv([header, ...rows]), `register-wet-en-regelgeving-${new Date().toISOString().slice(0, 10)}.csv`);
+  return registerResponse(request, {
+    userName: user.name,
+    title: "Register wet- en regelgeving",
+    sheetName: "Wet- en regelgeving",
+    fileBase: "register-wet-en-regelgeving",
+    header,
+    rows,
+  });
 }

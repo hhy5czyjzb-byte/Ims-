@@ -4,7 +4,7 @@ import { logAudit } from "@/lib/audit";
 import { actionOrigin } from "@/lib/action-origin";
 import { actionOriginInclude, actionWhere, type ActionSearch } from "@/lib/action-filters";
 import { ACTION_KIND_LABEL, ACTION_PRIORITY_LABEL, ACTION_SOURCE_LABEL, ACTION_STATUS_LABEL } from "@/lib/labels";
-import { csvResponse, toCsv } from "@/lib/csv";
+import { registerResponse } from "@/lib/register-export";
 import { formatDate } from "@/lib/format";
 
 /** Export van de actielijst (zelfde filters als het overzicht); kolommen direct weer te importeren. */
@@ -56,5 +56,12 @@ export async function GET(request: Request) {
     ];
   });
   await logAudit({ user, action: "VIEW", entityType: "Action", summary: `Actielijst geëxporteerd (${actions.length} regels)` });
-  return csvResponse(toCsv([header, ...rows]), `actielijst-${new Date().toISOString().slice(0, 10)}.csv`);
+  return registerResponse(request, {
+    userName: user.name,
+    title: "Actielijst",
+    sheetName: "Actielijst",
+    fileBase: "actielijst",
+    header,
+    rows,
+  });
 }

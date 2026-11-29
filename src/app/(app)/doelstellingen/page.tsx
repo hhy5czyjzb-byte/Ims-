@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withXlsx } from "@/lib/export-url";
 import type { ObjectiveCategory, ObjectiveStatus } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -105,6 +106,7 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader
+        excelHref={withXlsx(`/doelstellingen/export${exportQuery ? `?${exportQuery}` : ""}`)}
         title="Doelstellingen"
         description="Kwaliteits-, milieu-, VGM- en CO2-doelstellingen (ISO 9001 en 14001 §6.2, VCA, CO2-prestatieladder): SMART vastgelegd, met eigenaar, termijn en een beoordeling van de voortgang (historie = bewijs)."
         actions={
@@ -115,7 +117,7 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
               </Link>
             )}
             <a href={`/doelstellingen/export${exportQuery ? `?${exportQuery}` : ""}`} className="btn-secondary">
-              Exporteren (CSV)
+              CSV (voor herimport)
             </a>
           </>
         }

@@ -3,6 +3,8 @@ import { logAudit } from "@/lib/audit";
 import { PERIOD_PARTS, type PeriodPart } from "@/lib/co2";
 import { latestDataYear, loadFootprint } from "@/lib/co2-data";
 import { csvResponse, toCsv } from "@/lib/csv";
+import { subtitleFor, wantsXlsx, xlsxResponse } from "@/lib/register-export";
+import { registerSheet, toXCell } from "@/lib/xlsx-writer";
 import { formatDate } from "@/lib/format";
 
 /** Export van de footprint (per verbruiksregel, naar rato toegerekend) voor de gekozen periode. */
@@ -48,5 +50,12 @@ export async function GET(request: Request) {
     ["Totaal (kg)", fp.totalKg.toFixed(2).replace(".", ",")],
   ];
   await logAudit({ user, action: "VIEW", entityType: "EnergyConsumption", summary: `CO2-footprint ${fp.range.label} geëxporteerd (${rows.length} regels)` });
-  return csvResponse(toCsv([[`CO2-footprint ${fp.range.label}`], header, ...rows, ...totals]), `co2-footprint-${fp.range.label.replace(/\s+/g, "-")}.csv`);
+  const file = `co2-footprint-${fp.range.label.replace(/\s+/g, "-")}`;
+  if (wantsXlsx(request)) {
+    const sheet = registerSheet({ name: "Footprint", title: `CO2-footprint ${fp.range.label}`, subtitle: subtitleFor(user.name), header, rows });
+    // Totalen onder de regels, vet met een lijn erboven (buiten het filter).
+    sheet.tables.push({ rows: totals.filter((t) => t.length).map((t) => t.map((c) => toXCell(c, true))), headerRows: 0 });
+    return xlsxResponse(request, [sheet], `${file}.xlsx`);
+  }
+  return csvResponse(toCsv([[`CO2-footprint ${fp.range.label}`], header, ...rows, ...totals]), `${file}.csv`);
 }

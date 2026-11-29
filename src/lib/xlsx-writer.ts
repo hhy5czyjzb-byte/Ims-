@@ -7,7 +7,8 @@ import JSZip from "jszip";
  */
 
 /** Opmaak van een cel met een getal, datum of formule. */
-export type CellStyle = "text" | "wrap" | "num" | "int" | "dec1" | "dec2" | "factor" | "pct" | "date" | "total" | "totalText" | "bold";
+export type CellStyle =
+  "text" | "wrap" | "num" | "int" | "dec1" | "dec2" | "factor" | "pct" | "date" | "total" | "totalText" | "bold" | "totalNum" | "totalPct";
 /**
  * Cel: tekst (een getal in NL-notatie wordt een getal), een getal, of een object met formule en/of waarde.
  * In een formule wordt `{r}` het eigen rijnummer en `{row:N}` het rijnummer van regel N (0 = eerste kopregel) van dezelfde tabel.
@@ -88,6 +89,8 @@ const XF = {
   total: 13,
   totalText: 14,
   bold: 15,
+  totalNum: 16,
+  totalPct: 17,
 } as const;
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -103,7 +106,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE30613"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD1D3D4"/></bottom><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF333333"/></top><bottom style="thin"><color rgb="FF333333"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="16">
+<cellXfs count="18">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
@@ -120,12 +123,69 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="166" fontId="1" fillId="3" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>
 <xf numFmtId="0" fontId="1" fillId="3" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="1" fillId="3" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>
+<xf numFmtId="169" fontId="1" fillId="3" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
 /** Excel-datumgetal (dagen sinds 30-12-1899) van een UTC-datum. */
 export const excelDate = (d: Date) => d.getTime() / 86_400_000 + 25_569;
+
+/**
+ * Waarde uit een register of van de pagina als getypeerde cel: datums (dd-mm-jjjj) als echte datum, percentages
+ * ("85%", "12,5 %") als percentage, getallen als getal (tekst in NL-notatie herkent de schrijver zelf), ja/nee als tekst.
+ * Codes zoals "R01", "W001" of "007" blijven tekst.
+ */
+export function toXCell(v: unknown, total = false): XCell {
+  if (v === null || v === undefined || v === "") return total ? { v: "", s: "totalText" } : "";
+  if (v instanceof Date) return { v, s: "date" };
+  if (typeof v === "boolean") return v ? "ja" : "nee";
+  if (typeof v === "number") return Number.isFinite(v) ? (total ? { v, s: "totalNum" } : v) : "";
+  const s = String(v).trim();
+  const d = /^(\d{2})-(\d{2})-(\d{4})$/.exec(s);
+  if (d) {
+    const date = new Date(Date.UTC(Number(d[3]), Number(d[2]) - 1, Number(d[1])));
+    if (date.getUTCDate() === Number(d[1]) && date.getUTCMonth() === Number(d[2]) - 1) return { v: date, s: "date" };
+  }
+  const pct = /^(-?\d{1,3}(?:\.\d{3})*(?:,\d+)?|-?\d+(?:,\d+)?)\s?%$/.exec(s);
+  if (pct) {
+    const n = Number(pct[1].replace(/\./g, "").replace(",", "."));
+    if (Number.isFinite(n)) return { v: n / 100, s: total ? "totalPct" : "pct" };
+  }
+  if (total) {
+    const n = cellNumber(s);
+    return n !== null ? { v: n, s: "totalNum" } : { v: s, s: "totalText" };
+  }
+  return s;
+}
+
+/** Totaalregel? (eerste gevulde cel begint met "Totaal" of "Som") */
+export const isTotalRow = (cells: unknown[]) => {
+  const first = cells.find((c) => c !== null && c !== undefined && String(c).trim() !== "");
+  return typeof first === "string" && /^(totaal|som|subtotaal)\b/i.test(first.trim());
+};
+
+/**
+ * Register als Excel in de huisstijl: logo, titel, regel met datum/gebruiker, rode kopregel, filter, vaste kopregel,
+ * datums en getallen als echte waarden. Voor de exports van de registers (naast de CSV voor herimport).
+ */
+export function registerSheet(p: { name: string; title: string; subtitle: string; header: string[]; rows: unknown[][]; notes?: string[] }): SheetInput {
+  return {
+    name: p.name,
+    title: p.title,
+    subtitle: p.subtitle,
+    landscape: p.header.length > 6,
+    tables: [
+      {
+        rows: [p.header, ...p.rows.map((r) => r.map((c) => toXCell(c)))],
+        headerRows: 1,
+        autoFilter: p.rows.length > 0,
+      },
+    ],
+    notes: p.notes,
+  };
+}
 
 const LOGO_ROWS = 3; // rij 1–3 voor het logo
 
@@ -194,7 +254,7 @@ function sheetXml(sheet: SheetInput, hasLogo: boolean): { xml: string; filterRef
           : 0;
       rows.push(`<row r="${r}"${lines > 1 ? ` ht="${lines * 13}" customHeight="1"` : ""}>${out.map((o) => o.xml).join("")}</row>`);
       out.forEach((o, c) => {
-        widths[c] = Math.max(widths[c] ?? 8, Math.min(60, o.len + 2));
+        widths[c] = Math.max(widths[c] ?? 8, Math.min(45, o.len + 2));
       });
     });
   }

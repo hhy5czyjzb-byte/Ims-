@@ -4,7 +4,7 @@ import { logAudit } from "@/lib/audit";
 import { RISK_STATUS_LABEL, RISK_TYPE_LABEL, TREATMENT_STATUS_LABEL } from "@/lib/labels";
 import { PRIORITY_LABEL, RISK_LEVEL_LABEL, riskDisplayCode, riskLevel, riskPriority } from "@/lib/risk";
 import { riskWhere, type RiskSearch } from "@/lib/risk-filters";
-import { csvResponse, toCsv } from "@/lib/csv";
+import { registerResponse } from "@/lib/register-export";
 import { formatDate } from "@/lib/format";
 
 /**
@@ -101,5 +101,12 @@ export async function GET(request: Request) {
     });
 
   await logAudit({ user, action: "VIEW", entityType: "Risk", summary: `Risico- en kansenregister geëxporteerd (${risks.length} regels)` });
-  return csvResponse(toCsv([header, ...rows]), `risico-en-kansenregister-${new Date().toISOString().slice(0, 10)}.csv`);
+  return registerResponse(request, {
+    userName: user.name,
+    title: "Risico- en kansenregister",
+    sheetName: "Risico's en kansen",
+    fileBase: "risico-en-kansenregister",
+    header,
+    rows,
+  });
 }

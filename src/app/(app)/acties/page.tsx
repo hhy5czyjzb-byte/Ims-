@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withXlsx } from "@/lib/export-url";
 import type { ActionSource } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -100,6 +101,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
+        excelHref={withXlsx(`/acties/export${exportQuery ? `?${exportQuery}` : ""}`)}
         title="Actielijst"
         description="Alle acties op één plek: taken, directe correcties, corrigerende maatregelen en verbeteringen — uit meldingen (afwijkingen, klachten, ongevallen), audits, risico's, wet- en regelgeving, milieuaspecten, CO2 en de directiebeoordeling."
         actions={
@@ -110,7 +112,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
               </Link>
             )}
             <a href={`/acties/export${exportQuery ? `?${exportQuery}` : ""}`} className="btn-secondary">
-              Exporteren (CSV)
+              CSV (voor herimport)
             </a>
           </>
         }

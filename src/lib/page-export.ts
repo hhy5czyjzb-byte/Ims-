@@ -1,3 +1,4 @@
+import { isTotalRow, toXCell } from "@/lib/xlsx-writer";
 /**
  * Uitdraai van de huidige pagina naar Excel of Word (in de browser), met het logo van Rouwmaat Groep.
  * De inhoud wordt uit de pagina zelf gehaald: koppen, tekst en tabellen; menu, filters, knoppen,
@@ -224,6 +225,13 @@ export function blocksToSheets(title: string, subtitle: string, blocks: ExportBl
     name: t.title ? t.title : untitled === 1 ? pageName : `Tabel ${i + 1}`,
     title: t.title && !title.includes(t.title) ? `${title} – ${t.title}` : title,
     subtitle,
-    tables: [{ rows: t.rows, headerRows: t.headerRows }],
+    tables: [
+      {
+        // Zelfde stijl als de registers: datums en percentages als echte waarden, totaalregels vet, filter op de kopregel.
+        rows: t.rows.map((r, j) => (j < t.headerRows ? r : r.map((c) => toXCell(c, isTotalRow(r))))),
+        headerRows: t.headerRows,
+        autoFilter: t.headerRows > 0 && t.rows.length - t.headerRows >= 3,
+      },
+    ],
   }));
 }

@@ -4,7 +4,7 @@ import { can } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import { readChanges } from "@/lib/audit-diff";
 import { AUDIT_ACTION_LABEL, CO2_ENTITY_LABEL, co2AuditWhere, type Co2AuditSearch } from "@/lib/co2-audit";
-import { csvResponse, toCsv } from "@/lib/csv";
+import { registerResponse } from "@/lib/register-export";
 import { formatDateTime } from "@/lib/format";
 
 /** Export van de CO2-audit trail (zelfde filters als het logboek). */
@@ -30,5 +30,12 @@ export async function GET(request: Request) {
       .join("; "),
   ]);
   await logAudit({ user, action: "VIEW", entityType: "AuditLog", summary: `CO2-logboek geëxporteerd (${rows.length} regels)` });
-  return csvResponse(toCsv([header, ...data]), `co2-logboek-${new Date().toISOString().slice(0, 10)}.csv`);
+  return registerResponse(request, {
+    userName: user.name,
+    title: "CO2-prestatieladder – Logboek",
+    sheetName: "Logboek",
+    fileBase: "co2-logboek",
+    header,
+    rows: data,
+  });
 }

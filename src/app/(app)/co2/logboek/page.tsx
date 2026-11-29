@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth";
+import { withXlsx } from "@/lib/export-url";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/format";
@@ -38,11 +39,12 @@ export default async function Co2LogPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
+        excelHref={withXlsx(`/co2/logboek/export${exportQuery ? `?${exportQuery}` : ""}`)}
         title="CO2-prestatieladder"
         description="Audit trail van de CO2-prestatieladder: wie heeft wanneer welke emissiefactor, welk verbruik, welke maatregel of instelling toegevoegd, gewijzigd of verwijderd — met de oude en nieuwe waarde. Bewijs voor de borging van de emissie-inventaris (ISO 14064-1)."
         actions={
           <a href={`/co2/logboek/export${exportQuery ? `?${exportQuery}` : ""}`} className="btn-secondary">
-            Exporteren (CSV)
+            CSV
           </a>
         }
       />

@@ -1,4 +1,5 @@
 import { AspectCharts } from "@/components/module-charts";
+import { withXlsx } from "@/lib/export-url";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -88,6 +89,7 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
+        excelHref={withXlsx(`/milieuaspecten/export${exportQuery ? `?${exportQuery}` : ""}`)}
         title="Milieuaspecten"
         description="Milieuaspectenregister (MAR) per bedrijfsonderdeel, locatie en activiteit (ISO 14001 6.1.2). Risico = effect × voorkomen × waarschijnlijkheid; de prio (H/M/L) is de eigen weging."
         actions={
@@ -103,7 +105,7 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
               </Link>
             )}
             <a href={`/milieuaspecten/export${exportQuery ? `?${exportQuery}` : ""}`} className="btn-secondary">
-              Exporteren (CSV)
+              CSV (voor herimport)
             </a>
           </>
         }

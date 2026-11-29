@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { COMPLIANCE_STATUS_LABEL } from "@/lib/labels";
-import { csvResponse, toCsv } from "@/lib/csv";
+import { registerResponse } from "@/lib/register-export";
 import { formatDate } from "@/lib/format";
 import { locationAuditCode } from "@/lib/location-audit";
 
@@ -74,5 +74,12 @@ export async function GET(request: Request) {
     ]),
   );
   await logAudit({ user, action: "VIEW", entityType: "LocationAudit", summary: `Compliance-audit geëxporteerd (${audits.length} audit(s))` });
-  return csvResponse(toCsv([header, ...rows]), `compliance-audit-vestigingen-${new Date().toISOString().slice(0, 10)}.csv`);
+  return registerResponse(request, {
+    userName: user.name,
+    title: "Compliance-audit per vestiging",
+    sheetName: "Compliance-audit",
+    fileBase: "compliance-audit-vestigingen",
+    header,
+    rows,
+  });
 }

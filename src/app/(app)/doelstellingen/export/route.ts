@@ -4,7 +4,7 @@ import { logAudit } from "@/lib/audit";
 import { objectiveWhere, type ObjectiveSearch } from "@/lib/objective-filters";
 import { objectiveDisplayCode } from "@/lib/objectives";
 import { OBJECTIVE_CATEGORY_LABEL, OBJECTIVE_STATUS_LABEL } from "@/lib/labels";
-import { csvResponse, toCsv } from "@/lib/csv";
+import { registerResponse } from "@/lib/register-export";
 import { formatDate } from "@/lib/format";
 
 /** Export van de doelstellingen (zelfde filters als het overzicht); kolommen direct weer te importeren. */
@@ -54,5 +54,12 @@ export async function GET(request: Request) {
     o.nextReviewDate ? formatDate(o.nextReviewDate) : "",
   ]);
   await logAudit({ user, action: "VIEW", entityType: "Objective", summary: `Doelstellingen geëxporteerd (${list.length} regels)` });
-  return csvResponse(toCsv([header, ...rows]), `doelstellingen-${new Date().toISOString().slice(0, 10)}.csv`);
+  return registerResponse(request, {
+    userName: user.name,
+    title: "Doelstellingen",
+    sheetName: "Doelstellingen",
+    fileBase: "doelstellingen",
+    header,
+    rows,
+  });
 }

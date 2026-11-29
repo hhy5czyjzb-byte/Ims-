@@ -50,6 +50,7 @@ export default async function LocationAuditsPage() {
   return (
     <>
       <PageHeader
+        excelHref={"/wetgeving/vestigingen/export?formaat=xlsx"}
         title="Wet- en regelgeving"
         description="Per vestiging de auditvragen langslopen: voldoen we hier aan de wettelijke eisen? Score = voldoet gedeeld door alle beoordeelde vragen zonder n.v.t. (groen vanaf 90%, geel vanaf 70%)."
         actions={
@@ -61,7 +62,7 @@ export default async function LocationAuditsPage() {
             )}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- download (CSV), geen pagina */}
             <a href="/wetgeving/vestigingen/export" className="btn-secondary">
-              Exporteren (CSV)
+              CSV (voor herimport)
             </a>
           </>
         }

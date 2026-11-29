@@ -4,7 +4,7 @@ import { logAudit } from "@/lib/audit";
 import { reportCode } from "@/lib/reports";
 import { reportWhere, type ReportSearch } from "@/lib/report-filters";
 import { ABSENCE_LABEL, INJURY_LEVEL_LABEL, REPORT_ORIGIN_LABEL, REPORT_SEVERITY_LABEL, REPORT_STATUS_LABEL, REPORT_TYPE_LABEL } from "@/lib/labels";
-import { csvResponse, toCsv } from "@/lib/csv";
+import { registerResponse } from "@/lib/register-export";
 import { formatDate } from "@/lib/format";
 
 /** Export van de meldingen (zelfde filters als het overzicht); kolommen direct weer te importeren. */
@@ -75,5 +75,12 @@ export async function GET(request: Request) {
     reportCode(r.number),
   ]);
   await logAudit({ user, action: "VIEW", entityType: "Report", summary: `Meldingen geëxporteerd (${reports.length} regels)` });
-  return csvResponse(toCsv([header, ...rows]), `meldingen-${new Date().toISOString().slice(0, 10)}.csv`);
+  return registerResponse(request, {
+    userName: user.name,
+    title: "Meldingen",
+    sheetName: "Meldingen",
+    fileBase: "meldingen",
+    header,
+    rows,
+  });
 }

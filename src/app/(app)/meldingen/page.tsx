@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withXlsx } from "@/lib/export-url";
 import type { ReportType } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -72,6 +73,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const header = (
     <>
       <PageHeader
+        excelHref={withXlsx(`/meldingen/export?${new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString()}`)}
         title="Meldingen"
         description={group.description}
         actions={
@@ -85,7 +87,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               href={`/meldingen/export?${new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString()}`}
               className="btn-secondary"
             >
-              Exporteren (CSV)
+              CSV (voor herimport)
             </a>
           </>
         }

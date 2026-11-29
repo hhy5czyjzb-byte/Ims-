@@ -1,4 +1,5 @@
 import { LegalCharts } from "@/components/module-charts";
+import { withXlsx } from "@/lib/export-url";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -58,6 +59,7 @@ export default async function LegalRegisterPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader
+        excelHref={withXlsx(`/wetgeving/export${exportQuery ? `?${exportQuery}` : ""}`)}
         title="Wet- en regelgeving"
         description="Register van wettelijke eisen en andere bindende verplichtingen met per eis een compliancestatus. Toetsingen worden vastgelegd als bewijs voor ISO 14001 (6.1.3 en 9.1.2) en de andere normen."
         actions={
@@ -68,7 +70,7 @@ export default async function LegalRegisterPage({ searchParams }: { searchParams
               </Link>
             )}
             <a href={`/wetgeving/export${exportQuery ? `?${exportQuery}` : ""}`} className="btn-secondary">
-              Exporteren (CSV)
+              CSV (voor herimport)
             </a>
           </>
         }

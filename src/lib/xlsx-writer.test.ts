@@ -104,3 +104,21 @@ test("buildXlsx: formules met rijverwijzingen, opmaak en autofilter", async () =
   assert.match(book, /_xlnm\._FilterDatabase" localSheetId="0" hidden="1">'Regels'!\$A\$3:\$C\$6/);
   assert.match(book, /fullCalcOnLoad="1"/);
 });
+
+test("toXCell: datums, percentages, getallen en codes; totaalregels", async () => {
+  const { toXCell, isTotalRow, registerSheet } = await import("@/lib/xlsx-writer");
+  const d = toXCell("31-12-2025") as { v: Date; s: string };
+  assert.equal(d.s, "date");
+  assert.equal(d.v.toISOString(), "2025-12-31T00:00:00.000Z");
+  assert.equal(toXCell("31-02-2025"), "31-02-2025");
+  assert.deepEqual(toXCell("12,5 %"), { v: 0.125, s: "pct" });
+  assert.equal(toXCell(12), 12);
+  assert.equal(toXCell("R01"), "R01");
+  assert.equal(toXCell(true), "ja");
+  assert.deepEqual(toXCell("5.723,9", true), { v: 5723.9, s: "totalNum" });
+  assert.equal(isTotalRow(["", "Totaal", "12"]), true);
+  assert.equal(isTotalRow(["Totale uitstoot"]), false);
+  const sheet = registerSheet({ name: "Register", title: "Register", subtitle: "x", header: ["Nr", "Datum"], rows: [["W001", "01-02-2026"]] });
+  assert.equal(sheet.tables[0].autoFilter, true);
+  assert.deepEqual((sheet.tables[0].rows[1][1] as { s: string }).s, "date");
+});

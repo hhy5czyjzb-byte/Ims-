@@ -6,7 +6,7 @@ import { aspectMatches, aspectWhere, type AspectSearch } from "@/lib/aspect-filt
 import { ASPECT_PRIORITY_SHORT, ASPECT_SITE_TYPE_LABEL } from "@/lib/labels";
 import { legalDisplayCode } from "@/lib/compliance";
 import { riskDisplayCode } from "@/lib/risk";
-import { csvResponse, toCsv } from "@/lib/csv";
+import { registerResponse } from "@/lib/register-export";
 import { formatDate } from "@/lib/format";
 
 const dec = (v: unknown) => (v === null || v === undefined ? "" : Number(String(v)).toLocaleString("nl-NL", { maximumFractionDigits: 2 }));
@@ -137,5 +137,12 @@ export async function GET(request: Request) {
     ];
   });
   await logAudit({ user, action: "VIEW", entityType: "EnvironmentalAspect", summary: `Milieuaspectenregister geëxporteerd (${aspects.length} regels)` });
-  return csvResponse(toCsv([header, ...data]), `milieuaspectenregister-${new Date().toISOString().slice(0, 10)}.csv`);
+  return registerResponse(request, {
+    userName: user.name,
+    title: "Milieuaspectenregister (MAR)",
+    sheetName: "MAR",
+    fileBase: "milieuaspectenregister",
+    header,
+    rows: data,
+  });
 }
