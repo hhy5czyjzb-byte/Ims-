@@ -1,12 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { reportImageUrl, richBlocks, type ReportImages } from "@/lib/co2-report";
-import { isHtml, richToHtml, sanitizeReportHtml, type RichField } from "@/lib/report-html";
-import { Disclosure } from "@/components/ui";
-import { Form } from "@/components/form";
-import { SubmitButton } from "@/components/submit-button";
-import { RichTextEditor } from "@/components/rich-text-editor";
-import { saveReportField, uploadReportInlineImage } from "./actions";
+import { isHtml, sanitizeReportHtml, type RichField } from "@/lib/report-html";
+import { FieldEditor } from "./field-editor";
 import { FigureControls } from "./figure-controls";
 import { REPORT_FIGURES, figureSetting, type FigureKey, type ReportFigures } from "@/lib/co2-report-photos";
 
@@ -70,18 +66,13 @@ export function Rich(props: {
   /** Tekst van het bewerk-linkje als het veld nog leeg is. */
   editLabel?: string;
 }) {
-  const { value, field, canEdit = false, images = {} } = props;
+  const { value, field, canEdit = false } = props;
   if (!field || !canEdit) return <RichContent {...props} />;
   return (
     <>
       <RichContent {...props} canEdit={false} />
       <div className="mt-2 border-t border-neutral-100 pt-2 print:hidden">
-        <Disclosure compact summary={value.trim() ? "Tekst bewerken" : (props.editLabel ?? "Tekst invullen")}>
-          <Form key={`${field}-${value.length}-${value.slice(0, 40)}`} action={saveReportField.bind(null, field)} className="space-y-3">
-            <RichTextEditor name="html" label="Tekst" defaultValue={richToHtml(value, images)} onUploadImage={uploadReportInlineImage} />
-            <SubmitButton>Tekst opslaan</SubmitButton>
-          </Form>
-        </Disclosure>
+        <FieldEditor field={field} label={value.trim() ? "Tekst bewerken" : (props.editLabel ?? "Tekst invullen")} />
       </div>
     </>
   );
@@ -238,14 +229,23 @@ export function FigureFrame({
         className={`mb-4 flex flex-wrap items-center gap-2 rounded border border-dashed border-neutral-300 px-3 py-2 text-xs text-neutral-500 print:hidden ${className}`}
       >
         <span>&ldquo;{label}&rdquo; is verborgen en staat niet in het verslag.</span>
-        <FigureControls id={id} size={st.size} align={st.align} hidden />
+        <FigureControls id={id} size={st.size} align={st.align} hidden image={st.image} />
       </div>
     );
   }
   return (
     <div className={`w-full ${FIGURE_WIDTH[st.size]} ${FIGURE_ALIGN[st.align]} ${className}`}>
-      {children}
-      {canEdit && <FigureControls id={id} size={st.size} align={st.align} hidden={false} />}
+      {st.image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={reportImageUrl(st.image)}
+          alt={REPORT_FIGURES.find((f) => f.key === id)!.label}
+          className="my-2 h-auto w-full rounded-xl break-inside-avoid"
+        />
+      ) : (
+        children
+      )}
+      {canEdit && <FigureControls id={id} size={st.size} align={st.align} hidden={false} image={st.image} />}
     </div>
   );
 }

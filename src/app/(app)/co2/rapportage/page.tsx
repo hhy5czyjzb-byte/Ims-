@@ -17,7 +17,7 @@ import {
 } from "@/lib/co2-report";
 import { Chapter, Empty, FigureFrame, Invalshoek, PdcaFigure, Rich, Section } from "./report-blocks";
 import { FixedPhotoControl } from "./fixed-photo";
-import { saveReportSignature } from "./actions";
+import { saveReportPdca, saveReportSignature } from "./actions";
 import { Disclosure, Field } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
@@ -281,10 +281,38 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           canEdit={canEdit}
           empty="Beschrijf hoe het energie- en CO2-managementsysteem volgens de PDCA-cyclus werkt."
         />
-        {(texts.pdcaPlan || texts.pdcaDo || texts.pdcaCheck || texts.pdcaAct || texts.planning) && (
+        {(texts.pdcaPlan || texts.pdcaDo || texts.pdcaCheck || texts.pdcaAct || texts.planning || canEdit) && (
           <FigureFrame id="pdca" figs={figs} canEdit={canEdit}>
             <PdcaFigure plan={texts.pdcaPlan} doText={texts.pdcaDo} check={texts.pdcaCheck} act={texts.pdcaAct} />
           </FigureFrame>
+        )}
+        {canEdit && (
+          <div className="mt-2 print:hidden">
+            <Disclosure compact summary="PDCA-teksten bewerken">
+              <Form
+                key={[texts.pdcaPlan, texts.pdcaDo, texts.pdcaCheck, texts.pdcaAct].join("|")}
+                action={saveReportPdca}
+                className="grid gap-3 sm:grid-cols-2"
+              >
+                {(
+                  [
+                    ["pdcaAct", "Act"],
+                    ["pdcaPlan", "Plan"],
+                    ["pdcaCheck", "Check"],
+                    ["pdcaDo", "Do"],
+                  ] as const
+                ).map(([k, l]) => (
+                  <Field key={k} label={l}>
+                    <textarea name={k} rows={3} maxLength={1000} defaultValue={texts[k]} className="input" />
+                  </Field>
+                ))}
+                <div className="sm:col-span-2">
+                  <SubmitButton>PDCA-teksten opslaan</SubmitButton>
+                  <span className="ml-3 text-xs text-neutral-500">Elke regel wordt een aparte regel in het figuur.</span>
+                </div>
+              </Form>
+            </Disclosure>
+          </div>
         )}
       </Section>
       <Section title="Wetgeving en risicobeheer">

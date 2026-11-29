@@ -212,7 +212,11 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
       aria-pressed={active}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={`rounded px-2 py-1 text-sm hover:bg-neutral-200 ${active ? "bg-brand-red text-white hover:bg-brand-red-dark" : "text-neutral-700"}`}
+      className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-sm shadow-sm transition ${
+        active
+          ? "border-brand-red bg-brand-red text-white hover:bg-brand-red-dark"
+          : "border-neutral-300 bg-white text-neutral-800 hover:border-neutral-400 hover:bg-neutral-100"
+      }`}
     >
       {children}
     </button>
@@ -222,38 +226,39 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
     <div>
       <span className="label">{label}</span>
       <div className="rounded-md border border-neutral-300 bg-white focus-within:border-brand-red focus-within:ring-2 focus-within:ring-brand-red/20">
-        <div className="flex flex-wrap items-center gap-0.5 border-b border-neutral-200 bg-neutral-50 px-1 py-1" role="toolbar" aria-label="Opmaak">
+        <div className="flex flex-wrap items-center gap-1 border-b border-neutral-200 bg-neutral-50 px-1.5 py-1.5" role="toolbar" aria-label="Opmaak">
           <Btn onClick={() => exec("bold")} title="Vet">
             <strong>B</strong>
           </Btn>
           <Btn onClick={() => exec("italic")} title="Cursief">
             <em>I</em>
           </Btn>
+          <span className="mx-1 h-5 w-px bg-neutral-300" aria-hidden />
           <Btn onClick={() => exec("formatBlock", "h3")} title="Tussenkop">
             Kop
           </Btn>
           <Btn onClick={() => exec("formatBlock", "p")} title="Gewone tekst">
             Tekst
           </Btn>
+          <span className="mx-1 h-5 w-px bg-neutral-300" aria-hidden />
           <Btn onClick={() => exec("insertUnorderedList")} title="Opsomming">
             • Lijst
           </Btn>
           <Btn onClick={() => exec("insertOrderedList")} title="Genummerde lijst">
             1. Lijst
           </Btn>
+          <span className="mx-1 h-5 w-px bg-neutral-300" aria-hidden />
           <Btn onClick={addLink} title="Link">
-            Link
+            🔗 Link
           </Btn>
           <Btn onClick={() => exec("unlink")} title="Link weghalen">
             Link weg
           </Btn>
           {onUploadImage && (
             <>
+              <span className="mx-1 h-5 w-px bg-neutral-300" aria-hidden />
               <Btn onClick={() => fileRef.current?.click()} title="Afbeelding invoegen op de plek van de cursor">
-                {busy ? "Bezig…" : "Afbeelding"}
-              </Btn>
-              <Btn onClick={removeImage} title="Aangeklikte afbeelding weghalen">
-                Afbeelding weg
+                {busy ? "Bezig…" : "🖼 Afbeelding toevoegen"}
               </Btn>
               <input
                 ref={fileRef}
@@ -264,8 +269,9 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
               />
             </>
           )}
+          <span className="mx-1 h-5 w-px bg-neutral-300" aria-hidden />
           <Btn onClick={insertTable} title="Tabel invoegen">
-            Tabel
+            ▦ Tabel
           </Btn>
           <Btn onClick={addRow} title="Rij toevoegen onder de cursor">
             + rij
@@ -273,8 +279,9 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
           <Btn onClick={removeRow} title="Rij met de cursor weghalen">
             − rij
           </Btn>
+          <span className="mx-1 h-5 w-px bg-neutral-300" aria-hidden />
           <Btn onClick={() => exec("undo")} title="Ongedaan maken">
-            ↶
+            ↶ Ongedaan
           </Btn>
         </div>
         {imgSel && onUploadImage && (
@@ -344,8 +351,9 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
       <input ref={hidden} type="hidden" name={name} defaultValue={defaultValue} />
       {message && <p className="mt-1 text-xs text-brand-red-dark">{message}</p>}
       <p className="mt-1 text-xs text-neutral-500">
-        Klik op een afbeelding om die te vervangen, te draaien, groter of kleiner te maken, te verplaatsen of weg te halen. Tabellen en afbeeldingen uit Word
-        blijven staan; plakken uit Word of Excel kan. Opmaak die niet past wordt bij opslaan weggehaald.
+        Afbeelding toevoegen: zet de cursor op de plek en klik op &ldquo;🖼 Afbeelding toevoegen&rdquo;. Klik daarna op de afbeelding om die te vervangen, te
+        draaien, groter of kleiner te maken, te verplaatsen of weg te halen. Tabellen en afbeeldingen uit Word blijven staan; plakken uit Word of Excel kan.
+        Opmaak die niet past wordt bij opslaan weggehaald.
       </p>
     </div>
   );

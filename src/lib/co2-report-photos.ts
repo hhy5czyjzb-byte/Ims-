@@ -79,7 +79,8 @@ export const FIGURE_SIZES = ["sm", "md", "lg"] as const;
 export const FIGURE_ALIGNS = ["left", "center", "right"] as const;
 export type FigureSize = (typeof FIGURE_SIZES)[number];
 export type FigureAlign = (typeof FIGURE_ALIGNS)[number];
-export type FigureSetting = { size?: FigureSize; align?: FigureAlign; hidden?: boolean };
+/** `image` = eigen afbeelding in plaats van de figuur van de app (id van een ReviewImage). */
+export type FigureSetting = { size?: FigureSize; align?: FigureAlign; hidden?: boolean; image?: string };
 export type ReportFigures = Partial<Record<FigureKey, FigureSetting>>;
 
 /** Instellingen lezen; onbekende figuren of waarden vallen weg. */
@@ -94,6 +95,7 @@ export function parseReportFigures(value: string | null | undefined): ReportFigu
       if (FIGURE_SIZES.includes(s.size as FigureSize)) set.size = s.size as FigureSize;
       if (FIGURE_ALIGNS.includes(s.align as FigureAlign)) set.align = s.align as FigureAlign;
       if (s.hidden === true) set.hidden = true;
+      if (typeof s.image === "string" && /^[0-9a-f-]{36}$/.test(s.image)) set.image = s.image;
       out[k] = set;
     }
   } catch {
@@ -103,8 +105,8 @@ export function parseReportFigures(value: string | null | undefined): ReportFigu
 }
 
 /** Instelling van één figuur, met de standaardgrootte van die figuur en standaard in het midden. */
-export function figureSetting(figs: ReportFigures, key: FigureKey): Required<FigureSetting> {
+export function figureSetting(figs: ReportFigures, key: FigureKey): { size: FigureSize; align: FigureAlign; hidden: boolean; image: string | null } {
   const def = REPORT_FIGURES.find((f) => f.key === key)!.defaultSize;
   const s = figs[key] ?? {};
-  return { size: s.size ?? def, align: s.align ?? "center", hidden: s.hidden ?? false };
+  return { size: s.size ?? def, align: s.align ?? "center", hidden: s.hidden ?? false, image: s.image ?? null };
 }

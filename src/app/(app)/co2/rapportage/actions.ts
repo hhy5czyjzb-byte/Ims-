@@ -19,7 +19,7 @@ import {
   type ReportImages,
 } from "@/lib/co2-report";
 import { sniffImage } from "@/lib/image-sniff";
-import { cleanEditorHtml, isHtml, isRichField, sanitizeReportHtml } from "@/lib/report-html";
+import { cleanEditorHtml, isHtml, isRichField, richToHtml, sanitizeReportHtml } from "@/lib/report-html";
 import {
   FIGURE_ALIGNS,
   FIGURE_SIZES,
@@ -211,7 +211,10 @@ export async function saveReportSignature(formData: FormData): Promise<ActionRes
  * Grootte, plaats of zichtbaarheid van een figuur in het jaarverslag (PDCA-cirkel, grafieken) aanpassen.
  * `null` zet een waarde terug naar de standaard.
  */
-export async function saveReportFigure(key: string, patch: { size?: string | null; align?: string | null; hidden?: boolean }): Promise<ActionResult> {
+export async function saveReportFigure(
+  key: string,
+  patch: { size?: string | null; align?: string | null; hidden?: boolean; image?: string | null },
+): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("co2.manage");
     if (!isFigureKey(key)) throw new UserError("Onbekende figuur.");
@@ -231,6 +234,11 @@ export async function saveReportFigure(key: string, patch: { size?: string | nul
       if (patch.hidden) cur.hidden = true;
       else delete cur.hidden;
     }
+    if (patch.image !== undefined) {
+      if (patch.image === null) delete cur.image;
+      else if (/^[0-9a-f-]{36}$/.test(patch.image) && (await prisma.reviewImage.count({ where: { id: patch.image } }))) cur.image = patch.image;
+      else throw new UserError("Onbekende afbeelding.");
+    }
     const next = { ...figs, [key]: cur };
     const value = JSON.stringify(next);
     await prisma.appSetting.upsert({
@@ -241,4 +249,42 @@ export async function saveReportFigure(key: string, patch: { size?: string | nul
     await logAudit({ user, action: "UPDATE", entityType: "AppSetting", entityId: REPORT_FIGURES_KEY, summary: `Figuur jaarverslag aangepast: ${key}` });
     revalidatePath("/co2/rapportage", "layout");
   });
+}
+
+/** De korte teksten in de PDCA-cirkel (Plan, Do, Check, Act), vanuit het verslag zelf. */
+export async function saveReportPdca(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("co2.manage");
+    const patch = Object.fromEntries(
+      (["pdcaPlan", "pdcaDo", "pdcaCheck", "pdcaAct"] as const).map((k) => [
+        k,
+        String(formData.get(k) ?? "")
+          .trim()
+          .slice(0, 1000),
+      ]),
+    );
+    const data = reportTextSchema.parse({ ...(await getReportTexts()), ...patch });
+    const value = JSON.stringify(data);
+    await prisma.appSetting.upsert({
+      where: { key: CO2_REPORT_KEY },
+      create: { key: CO2_REPORT_KEY, value, updatedById: user.id },
+      update: { value, updatedById: user.id },
+    });
+    await logAudit({ user, action: "UPDATE", entityType: "AppSetting", entityId: CO2_REPORT_KEY, summary: "PDCA-teksten jaarverslag gewijzigd" });
+    revalidatePath("/co2/rapportage", "layout");
+  });
+}
+
+/** Tekst van één onderdeel als HTML voor de teksteditor (pas geladen als de editor wordt geopend). */
+export async function loadReportField(field: string): Promise<{ error?: string; html?: string }> {
+  try {
+    await requirePermission("co2.manage");
+    if (!isRichField(field)) return { error: "Onbekend onderdeel van het jaarverslag." };
+    const [texts, images] = await Promise.all([getReportTexts(), getReportImages()]);
+    return { html: richToHtml(texts[field], images) };
+  } catch (err) {
+    if (err instanceof UserError) return { error: err.message };
+    console.error("[co2-rapportage] tekst laden mislukt", err);
+    return { error: "De tekst kon niet worden geladen." };
+  }
 }

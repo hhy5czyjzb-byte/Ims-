@@ -125,9 +125,11 @@ test("dateToInput / inputToDate: datum van de ondertekening", () => {
 });
 
 test("parseReportFigures / figureSetting: grootte, plaats en verbergen van figuren", () => {
-  const f = parseReportFigures('{"pdca":{"size":"lg","align":"left"},"fuelChart":{"hidden":true,"size":"xl"},"onbekend":{"size":"sm"}}');
-  assert.deepEqual(f, { pdca: { size: "lg", align: "left" }, fuelChart: { hidden: true } });
-  assert.deepEqual(figureSetting(f, "pdca"), { size: "lg", align: "left", hidden: false });
-  assert.deepEqual(figureSetting(f, "fuelChart"), { size: "lg", align: "center", hidden: true });
-  assert.deepEqual(figureSetting({}, "pdca"), { size: "sm", align: "center", hidden: false });
+  const f = parseReportFigures(
+    '{"pdca":{"size":"lg","align":"left","image":"0d8f1c3e-1111-4222-8333-944455556666"},"fuelChart":{"hidden":true,"size":"xl","image":"x"},"onbekend":{"size":"sm"}}',
+  );
+  assert.deepEqual(f, { pdca: { size: "lg", align: "left", image: "0d8f1c3e-1111-4222-8333-944455556666" }, fuelChart: { hidden: true } });
+  assert.deepEqual(figureSetting(f, "pdca"), { size: "lg", align: "left", hidden: false, image: "0d8f1c3e-1111-4222-8333-944455556666" });
+  assert.deepEqual(figureSetting(f, "fuelChart"), { size: "lg", align: "center", hidden: true, image: null });
+  assert.deepEqual(figureSetting({}, "pdca"), { size: "sm", align: "center", hidden: false, image: null });
 });
