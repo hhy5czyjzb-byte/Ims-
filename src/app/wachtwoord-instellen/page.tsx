@@ -29,7 +29,9 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
         <label className="block">
           <span className="label">Nieuw wachtwoord</span>
           <input name="password" type="password" required minLength={MIN_USER_PASSWORD} autoComplete="new-password" className="input" />
-          <span className="mt-1 block text-xs text-neutral-500">Minimaal {MIN_USER_PASSWORD} tekens. Tip: een zin van een paar woorden is sterk en makkelijk te onthouden.</span>
+          <span className="mt-1 block text-xs text-neutral-500">
+            Minimaal {MIN_USER_PASSWORD} tekens. Tip: een zin van een paar woorden is sterk en makkelijk te onthouden.
+          </span>
         </label>
         <label className="block">
           <span className="label">Nogmaals</span>

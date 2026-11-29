@@ -26,7 +26,8 @@ export async function sendMail(msg: { to: string; subject: string; text: string;
     host: c.host,
     port: c.port,
     secure: c.port === 465,
-    requireTLS: c.port !== 465,
+    // Met inloggegevens altijd versleuteld (STARTTLS), zodat het wachtwoord nooit onversleuteld gaat.
+    requireTLS: !!c.user && c.port !== 465,
     auth: c.user ? { user: c.user, pass: c.pass } : undefined,
     // Geen bestanden of URL's als bijlage/inhoud laten ophalen.
     disableFileAccess: true,

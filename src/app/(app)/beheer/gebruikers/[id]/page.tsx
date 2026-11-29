@@ -92,7 +92,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
           <section className="card lg:col-span-2">
             <h2 className="mb-3">Inloggen met e-mail en wachtwoord</h2>
             <PasswordAccess
-              key={`${u.passwordSetAt?.toISOString() ?? "geen"}-${openLink?.id ?? ""}`}
+              key={u.passwordSetAt?.toISOString() ?? "geen"}
               userId={u.id}
               email={u.email}
               isSelf={u.id === user.id}
