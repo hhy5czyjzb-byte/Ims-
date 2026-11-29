@@ -121,6 +121,17 @@
   .doc em {
     @apply text-neutral-600;
   }
+  /* CO2-jaarverslag: foto's in een tekst klein rechts naast de tekst (zoals de maatregelen in het verslag) */
+  .report-doc img {
+    @apply float-right my-1 mr-0 mb-2 ml-4 aspect-square w-28 rounded-[1.25rem] rounded-tl-[2.5rem] object-cover sm:w-36 print:w-[30mm];
+  }
+  .report-doc:has(img) h3,
+  .report-doc:has(img) h4 {
+    clear: right;
+  }
+  .report-doc h4 {
+    @apply text-brand-red-dark;
+  }
 }
 
 /* Afdrukken / PDF: rustige opmaak zonder kaders, kopjes niet los onderaan een pagina, afbeeldingen en tabellen niet splitsen. */

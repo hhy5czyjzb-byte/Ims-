@@ -17,13 +17,20 @@ import {
   type ReportImages,
 } from "@/lib/co2-report";
 import { sniffImage } from "@/lib/image-sniff";
+import { cleanEditorHtml, isHtml, isRichField, sanitizeReportHtml } from "@/lib/report-html";
+import { reportImageUrl } from "@/lib/co2-report-photos";
 import { UserError } from "@/lib/action-result";
 
 /** Vaste teksten van het CO2-jaarverslag opslaan. */
 export async function saveReportTexts(formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("co2.manage");
-    const raw = Object.fromEntries(Object.keys(reportTextSchema.shape).map((k) => [k, String(formData.get(k) ?? "").trim()]));
+    const raw = Object.fromEntries(
+      Object.keys(reportTextSchema.shape).map((k) => {
+        const v = String(formData.get(k) ?? "").trim();
+        return [k, isRichField(k) && isHtml(v) ? cleanEditorHtml(v) : v];
+      }),
+    );
     const data = reportTextSchema.parse(raw);
     const value = JSON.stringify(data);
     await prisma.appSetting.upsert({
@@ -47,6 +54,7 @@ export async function importReportTexts(json: string): Promise<ActionResult> {
     } catch (e) {
       throw new UserError(e instanceof Error ? e.message : "Het bestand kon niet worden gelezen.");
     }
+    for (const [k, v] of Object.entries(incoming)) if (typeof v === "string" && isHtml(v)) incoming[k as keyof typeof incoming] = sanitizeReportHtml(v);
     const data = reportTextSchema.parse({ ...(await getReportTexts()), ...incoming });
     const value = JSON.stringify(data);
     await prisma.appSetting.upsert({
@@ -119,4 +127,48 @@ export async function removeReportImage(slot: string): Promise<ActionResult> {
     await logAudit({ user, action: "UPDATE", entityType: "AppSetting", entityId: REPORT_IMAGES_KEY, summary: `Foto jaarverslag weggehaald: ${slot}` });
     revalidatePath("/co2/rapportage", "layout");
   });
+}
+
+/** Eén tekst van het jaarverslag opslaan vanuit de teksteditor op de verslagpagina (zoals een paragraaf van de contextanalyse). */
+export async function saveReportField(field: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("co2.manage");
+    if (!isRichField(field)) throw new UserError("Onbekend onderdeel van het jaarverslag.");
+    const html = cleanEditorHtml(String(formData.get("html") ?? ""));
+    const current = await getReportTexts();
+    const data = reportTextSchema.parse({ ...current, [field]: html });
+    const value = JSON.stringify(data);
+    await prisma.appSetting.upsert({
+      where: { key: CO2_REPORT_KEY },
+      create: { key: CO2_REPORT_KEY, value, updatedById: user.id },
+      update: { value, updatedById: user.id },
+    });
+    await logAudit({ user, action: "UPDATE", entityType: "AppSetting", entityId: CO2_REPORT_KEY, summary: `Tekst jaarverslag gewijzigd: ${field}` });
+    revalidatePath("/co2/rapportage", "layout");
+  });
+}
+
+/** Afbeelding invoegen in een tekst van het jaarverslag (knop "Afbeelding" in de teksteditor). */
+export async function uploadReportInlineImage(formData: FormData): Promise<{ error?: string; src?: string }> {
+  try {
+    await requirePermission("co2.manage");
+    const file = formData.get("image");
+    if (!(file instanceof File) || file.size === 0) return { error: "Lege afbeelding." };
+    if (file.size > MAX_IMAGE) return { error: "Afbeelding groter dan 4 MB." };
+    const data = new Uint8Array(await file.arrayBuffer());
+    const mime = sniffImage(data);
+    if (!mime) return { error: "Geen PNG-, JPEG-, GIF- of WebP-afbeelding." };
+    const hash = createHash("sha256").update(data).digest("hex");
+    const img = await prisma.reviewImage.upsert({
+      where: { hash },
+      create: { hash, role: "report", mime, data, name: file.name.slice(0, 200) },
+      update: {},
+      select: { id: true },
+    });
+    return { src: reportImageUrl(img.id) };
+  } catch (err) {
+    if (err instanceof UserError) return { error: err.message };
+    console.error("[co2-rapportage] afbeelding opslaan mislukt", err);
+    return { error: "Afbeelding opslaan mislukt." };
+  }
 }

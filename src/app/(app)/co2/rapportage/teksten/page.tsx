@@ -4,14 +4,17 @@ import { PageHeader } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Co2Nav } from "@/components/co2-nav";
-import { saveReportTexts } from "../actions";
+import Link from "next/link";
+import { saveReportTexts, uploadReportInlineImage } from "../actions";
+import { RichTextEditor } from "@/components/rich-text-editor";
+import { isRichField, richToHtml } from "@/lib/report-html";
 import { TextsFile } from "./texts-file";
 import { ReportPhotos } from "./report-photos";
 
 export const metadata = { title: "Teksten CO2-jaarverslag" };
 
 type Field = { key: keyof ReportTexts; label: string; rows?: number; hint?: string; placeholder?: string };
-const TABLE_HINT = "Tabel: kolommen gescheiden door |, eerste regel = kolomkoppen; een regel met alleen tekst in de eerste kolom wordt een tussenkop.";
+const TABLE_HINT = "Tabel: knop Tabel, + rij en − rij in de werkbalk; plakken uit Word of Excel kan ook.";
 const GROUPS: { title: string; fields: Field[] }[] = [
   {
     title: "Voorblad, leeswijzer en management statement",
@@ -27,7 +30,7 @@ const GROUPS: { title: string; fields: Field[] }[] = [
         key: "statement",
         label: "Management statement & energiebeleid",
         rows: 14,
-        hint: "Gebruik ## voor de kopjes (Inleiding, Doelstelling en strategische richting, …).",
+        hint: "Kopjes met de knop Kop (Inleiding, Doelstelling en strategische richting, …).",
       },
       { key: "statementDate", label: "Datum ondertekening", rows: 0, placeholder: "bijv. 21-10-2026" },
       { key: "statementName", label: "Naam (directie)", rows: 0 },
@@ -37,7 +40,7 @@ const GROUPS: { title: string; fields: Field[] }[] = [
     title: "Algemene eisen",
     fields: [
       { key: "organisation", label: "Organisatiebeschrijving", rows: 8 },
-      { key: "boundary", label: "Organisatiegrens (methode en entiteiten)", rows: 10, hint: "Entiteiten als opsomming: elke regel met - ervoor." },
+      { key: "boundary", label: "Organisatiegrens (methode en entiteiten)", rows: 10, hint: "Entiteiten als opsomming (knop • Lijst)." },
       { key: "planning", label: "Planning (PDCA-cyclus)", rows: 8 },
       { key: "pdcaPlan", label: "PDCA-figuur: Plan", rows: 2 },
       { key: "pdcaDo", label: "PDCA-figuur: Do", rows: 2 },
@@ -117,14 +120,14 @@ const GROUPS: { title: string; fields: Field[] }[] = [
       },
       { key: "support", label: "Ondersteuning (externe adviseur)", rows: 3 },
       { key: "communication", label: "Communicatieplan (inleiding)", rows: 4 },
-      { key: "channels", label: "Middelen", rows: 4, hint: "Opsomming: elke regel met - ervoor." },
+      { key: "channels", label: "Middelen", rows: 4, hint: "Opsomming met de knop • Lijst." },
       { key: "audienceExternal", label: "Externe doelgroep (tabel)", rows: 8, hint: TABLE_HINT, placeholder: "Doelgroepen | Boodschap | Doel" },
       { key: "audienceInternal", label: "Interne doelgroep (tabel)", rows: 6, hint: TABLE_HINT, placeholder: "Doelgroepen | Boodschap | Doel" },
       {
         key: "commPlanning",
         label: "Verantwoordelijke en planning",
         rows: 12,
-        hint: "Per middel een kopje met ### (bijv. ### 1. Eigen website) met daaronder planning, verantwoordelijke en toelichting.",
+        hint: "Per middel een kopje (bijv. 1. Eigen website) met daaronder planning, verantwoordelijke en toelichting.",
       },
     ],
   },
@@ -135,7 +138,7 @@ const GROUPS: { title: string; fields: Field[] }[] = [
         key: "collaboration",
         label: "Inventarisatie kennis- en samenwerkingsbehoeftes",
         rows: 12,
-        hint: "Per behoefte een kopje met ### en daaronder de toelichting.",
+        hint: "Per behoefte een kopje en daaronder de toelichting.",
       },
       { key: "partners", label: "Samenwerkingsverbanden", rows: 4, hint: "Eén per regel." },
       { key: "partnersText", label: "Toelichting samenwerkingsverbanden", rows: 6 },
@@ -168,36 +171,33 @@ export default async function ReportTextsPage() {
       <Co2Nav />
       <TextsFile />
       <ReportPhotos images={images} />
-      <section className="card mb-6 text-sm print:hidden">
-        <h2 className="mb-2">Opmaak in de teksten</h2>
-        <ul className="grid gap-x-6 gap-y-1 text-neutral-700 sm:grid-cols-2">
-          <li>Lege regel = nieuwe alinea</li>
-          <li>
-            <code>## Kop</code> en <code>### Tussenkop</code>
-          </li>
-          <li>
-            <code>- punt</code> of <code>• punt</code> = opsomming
-          </li>
-          <li>
-            <code>a | b | c</code> = tabel (eerste regel = kolomkoppen)
-          </li>
-        </ul>
-      </section>
+      <p className="mb-6 rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900 print:hidden">
+        Je kunt elke tekst ook direct in het <Link href="/co2/rapportage">jaarverslag</Link> bewerken (&ldquo;Tekst bewerken&rdquo; onder elk onderdeel), net
+        als de paragrafen van de contextanalyse. Opmaak met de knoppen in de werkbalk: vet, cursief, kop, lijsten, link, afbeelding en tabellen.
+      </p>
       <Form key={hashKey(JSON.stringify(texts))} action={saveReportTexts} className="space-y-6">
         {GROUPS.map((g) => (
           <section key={g.title} className="card space-y-3">
             <h2>{g.title}</h2>
-            {g.fields.map((f) => (
-              <label key={f.key} className="block">
-                <span className="label">{f.label}</span>
-                {f.rows === 0 ? (
-                  <input name={f.key} defaultValue={texts[f.key]} placeholder={f.placeholder} className="input max-w-md" />
-                ) : (
-                  <textarea name={f.key} rows={f.rows ?? 4} defaultValue={texts[f.key]} placeholder={f.placeholder} className="input" />
-                )}
-                {f.hint && <span className="mt-1 block text-xs text-neutral-500">{f.hint}</span>}
-              </label>
-            ))}
+            {g.fields.map((f) =>
+              isRichField(f.key) ? (
+                // Geen <label> om de editor heen: een klik in de tekst zou anders de eerste knop van de werkbalk indrukken.
+                <div key={f.key}>
+                  <RichTextEditor name={f.key} label={f.label} defaultValue={richToHtml(texts[f.key], images)} onUploadImage={uploadReportInlineImage} />
+                  {f.hint && <span className="mt-1 block text-xs text-neutral-500">{f.hint}</span>}
+                </div>
+              ) : (
+                <label key={f.key} className="block">
+                  <span className="label">{f.label}</span>
+                  {f.rows === 0 ? (
+                    <input name={f.key} defaultValue={texts[f.key]} placeholder={f.placeholder} className="input max-w-md" />
+                  ) : (
+                    <textarea name={f.key} rows={f.rows ?? 4} defaultValue={texts[f.key]} placeholder={f.placeholder} className="input" />
+                  )}
+                  {f.hint && <span className="mt-1 block text-xs text-neutral-500">{f.hint}</span>}
+                </label>
+              ),
+            )}
           </section>
         ))}
         <div className="sticky bottom-0 -mx-1 bg-neutral-50/90 px-1 py-3 backdrop-blur">

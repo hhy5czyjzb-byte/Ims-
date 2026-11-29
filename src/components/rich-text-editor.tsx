@@ -60,6 +60,45 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
     exec("insertImage", r.src);
   };
 
+  // Tabellen: invoegen en rijen toevoegen/weghalen bij de cursor (kolombreedtes en opmaak blijven bewaard).
+  const currentRow = (): HTMLTableRowElement | null => {
+    const node = window.getSelection()?.anchorNode;
+    const el = node instanceof Element ? node : node?.parentElement;
+    const tr = el?.closest("tr");
+    return tr && ref.current?.contains(tr) ? (tr as HTMLTableRowElement) : null;
+  };
+  const insertTable = () =>
+    exec(
+      "insertHTML",
+      "<table><thead><tr><th>Kop</th><th>Kop</th><th>Kop</th></tr></thead><tbody><tr><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>",
+    );
+  const addRow = () => {
+    const tr = currentRow();
+    if (!tr) return setMessage("Zet de cursor eerst in een tabelregel.");
+    setMessage(null);
+    const inHead = tr.parentElement?.tagName === "THEAD";
+    const body = inHead ? (tr.closest("table")?.querySelector("tbody") ?? null) : null;
+    const row = document.createElement("tr");
+    for (const cell of Array.from(tr.cells)) {
+      const td = document.createElement("td");
+      if (cell.colSpan > 1) td.colSpan = cell.colSpan;
+      td.innerHTML = "<br>";
+      row.appendChild(td);
+    }
+    if (body) body.insertBefore(row, body.firstChild);
+    else tr.after(row);
+    sync();
+  };
+  const removeRow = () => {
+    const tr = currentRow();
+    if (!tr) return setMessage("Zet de cursor eerst in de tabelregel die weg moet.");
+    setMessage(null);
+    const table = tr.closest("table");
+    tr.remove();
+    if (table && !table.querySelector("tr")) table.remove();
+    sync();
+  };
+
   const Btn = ({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) => (
     <button
       type="button"
@@ -116,6 +155,15 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
               />
             </>
           )}
+          <Btn onClick={insertTable} title="Tabel invoegen">
+            Tabel
+          </Btn>
+          <Btn onClick={addRow} title="Rij toevoegen onder de cursor">
+            + rij
+          </Btn>
+          <Btn onClick={removeRow} title="Rij met de cursor weghalen">
+            − rij
+          </Btn>
           <Btn onClick={() => exec("undo")} title="Ongedaan maken">
             ↶
           </Btn>
@@ -135,7 +183,7 @@ export function RichTextEditor({ name, defaultValue, onUploadImage, label = "Tek
       <input ref={hidden} type="hidden" name={name} defaultValue={defaultValue} />
       {message && <p className="mt-1 text-xs text-brand-red-dark">{message}</p>}
       <p className="mt-1 text-xs text-neutral-500">
-        Tabellen en afbeeldingen uit Word blijven staan. Plakken uit Word kan; opmaak die niet past wordt bij opslaan weggehaald.
+        Tabellen en afbeeldingen uit Word blijven staan. Plakken uit Word of Excel kan; opmaak die niet past wordt bij opslaan weggehaald.
       </p>
     </div>
   );

@@ -1,6 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { reportImageUrl, richBlocks, type ReportImages } from "@/lib/co2-report";
+import { isHtml, richToHtml, sanitizeReportHtml, type RichField } from "@/lib/report-html";
+import { Disclosure } from "@/components/ui";
+import { Form } from "@/components/form";
+import { SubmitButton } from "@/components/submit-button";
+import { RichTextEditor } from "@/components/rich-text-editor";
+import { saveReportField, uploadReportInlineImage } from "./actions";
 
 /** Kop van een invalshoek, met een gekleurde band (in de PDF op een nieuwe pagina). */
 export function Invalshoek({ id, letter, title, subtitle }: { id: string; letter: string; title: string; subtitle: string }) {
@@ -32,7 +38,7 @@ export function Section({ title, children, id, className = "" }: { title?: strin
   );
 }
 
-/** Lege tekst: uitnodiging om in te vullen (alleen op het scherm). */
+/** Lege tekst: uitnodiging om in te vullen (alleen op het scherm; bewerken kan direct eronder of via de tekstenpagina). */
 export function Empty({ text, canEdit }: { text: string; canEdit: boolean }) {
   return (
     <p className="rounded border border-dashed border-neutral-300 px-3 py-2 text-sm text-neutral-500 print:hidden">
@@ -50,7 +56,36 @@ export function Empty({ text, canEdit }: { text: string; canEdit: boolean }) {
  * Verslagtekst met eenvoudige opmaak (zie `richBlocks`): alinea's, koppen, opsommingen en tabellen.
  * Leeg = uitnodiging om in te vullen (alleen op het scherm), of niets als `empty` ontbreekt.
  */
-export function Rich({
+export function Rich(props: {
+  value: string;
+  empty?: string;
+  canEdit?: boolean;
+  className?: string;
+  /** Foto's voor [foto:…] in de tekst. */
+  images?: ReportImages;
+  /** Veld van het verslag: met `canEdit` kan de tekst hier direct worden bewerkt (zoals een paragraaf van de contextanalyse). */
+  field?: RichField;
+  /** Tekst van het bewerk-linkje als het veld nog leeg is. */
+  editLabel?: string;
+}) {
+  const { value, field, canEdit = false, images = {} } = props;
+  if (!field || !canEdit) return <RichContent {...props} />;
+  return (
+    <>
+      <RichContent {...props} canEdit={false} />
+      <div className="mt-2 border-t border-neutral-100 pt-2 print:hidden">
+        <Disclosure compact summary={value.trim() ? "Tekst bewerken" : (props.editLabel ?? "Tekst invullen")}>
+          <Form key={`${field}-${value.length}-${value.slice(0, 40)}`} action={saveReportField.bind(null, field)} className="space-y-3">
+            <RichTextEditor name="html" label="Tekst" defaultValue={richToHtml(value, images)} onUploadImage={uploadReportInlineImage} />
+            <SubmitButton>Tekst opslaan</SubmitButton>
+          </Form>
+        </Disclosure>
+      </div>
+    </>
+  );
+}
+
+function RichContent({
   value,
   empty,
   canEdit = false,
@@ -61,10 +96,11 @@ export function Rich({
   empty?: string;
   canEdit?: boolean;
   className?: string;
-  /** Foto's voor [foto:…] in de tekst. */
   images?: ReportImages;
 }) {
   if (!value.trim()) return empty ? <Empty text={empty} canEdit={canEdit} /> : null;
+  // Opgemaakte tekst uit de teksteditor; opgeschoond bij opslaan én bij tonen.
+  if (isHtml(value)) return <div className={`doc report-doc flow-root ${className}`} dangerouslySetInnerHTML={{ __html: sanitizeReportHtml(value) }} />;
   return (
     <div className={`flow-root space-y-3 text-sm leading-relaxed text-neutral-800 ${className}`}>
       {(() => {

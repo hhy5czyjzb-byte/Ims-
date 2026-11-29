@@ -211,8 +211,13 @@ export function parseContextHtml(html: string): ParsedContext {
   return { meta, sections, factors, stakeholders, obligations };
 }
 
-/** Alleen veilige opmaak: tekst, lijsten, tabellen, links (http/https/mailto) en afbeeldingen uit de eigen analyse. */
-export function sanitizeContextHtml(html: string): string {
+const CONTEXT_IMG = /^\/context\/afbeelding\/[0-9a-f-]{36}$/;
+
+/**
+ * Alleen veilige opmaak: tekst, lijsten, tabellen, links (http/https/mailto) en afbeeldingen uit de eigen analyse
+ * (of, met `imgSrc`, van een andere eigen afbeeldingsroute, zoals die van het CO2-jaarverslag).
+ */
+export function sanitizeContextHtml(html: string, imgSrc: RegExp = CONTEXT_IMG): string {
   return sanitizeHtml(html, {
     allowedTags: [
       "h3",
@@ -249,7 +254,7 @@ export function sanitizeContextHtml(html: string): string {
       h1: "h3",
       h2: "h3",
     },
-    exclusiveFilter: (frame) => frame.tag === "img" && !/^\/context\/afbeelding\/[0-9a-f-]{36}$/.test(frame.attribs.src ?? ""),
+    exclusiveFilter: (frame) => frame.tag === "img" && !imgSrc.test(frame.attribs.src ?? ""),
   });
 }
 
