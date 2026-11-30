@@ -229,6 +229,20 @@ main .grid > * {
   }
 }
 
+/* Eenvoudig bewerken van een processtap: alleen het vervolg-blok van het gekozen soort stap tonen. */
+.step-editor .only-activity,
+.step-editor .only-decision,
+.step-editor .only-end {
+  display: none;
+}
+.step-editor:has(input[name="type"][value="ACTIVITY"]:checked) .only-activity,
+.step-editor:has(input[name="type"][value="DECISION"]:checked) .only-decision {
+  display: grid;
+}
+.step-editor:has(input[name="type"][value="END"]:checked) .only-end {
+  display: block;
+}
+
 @media print {
   /* Pagina's met brede tabellen (8 kolommen of meer) liggend afdrukken. */
   @page breed {

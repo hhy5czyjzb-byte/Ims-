@@ -23,10 +23,10 @@ export default async function ProcessDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ stap?: string; bewerken?: string }>;
+  searchParams: Promise<{ stap?: string; bewerken?: string; wijzig?: string }>;
 }) {
   const { id } = await params;
-  const { stap, bewerken } = await searchParams;
+  const { stap, bewerken, wijzig } = await searchParams;
   const user = await requireUser();
 
   const process = await prisma.process.findUnique({
@@ -110,7 +110,7 @@ export default async function ProcessDetailPage({
           process={process}
           problems={problems}
           stepProblems={Object.fromEntries(flowSteps.map((s) => [s.id, processProblems([s], transitions).map((p) => p.replace(/^Stap \d+ \([^)]*\) /, ""))]))}
-          linkStepId={selected?.id ?? null}
+          editStepId={process.steps.some((s) => s.id === wijzig) ? (wijzig ?? null) : null}
           lookups={lookups}
           documentGroups={documentGroups}
           requirementGroups={requirementGroups.map((g) => ({ label: g.norm, options: g.options }))}

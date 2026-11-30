@@ -108,7 +108,7 @@ export async function createStep(processId: string, formData: FormData): Promise
     }
     await logAudit({ user, action: "CREATE", entityType: "ProcessStep", entityId: step.id, summary: `Stap "${step.name}" toegevoegd` });
     revalidateProcess(processId);
-    redirect(`/processen/${processId}?bewerken=1#stap-${step.id}`);
+    redirect(`/processen/${processId}?bewerken=1&wijzig=${step.id}#stap-${step.id}`);
   });
 }
 
@@ -331,5 +331,105 @@ export async function removeTransition(processId: string, transitionId: string):
       summary: `Overgang "${t.fromStep.name}" → "${t.toStep.name}" verwijderd`,
     });
     revalidateProcess(processId);
+  });
+}
+
+// ── Eenvoudig bewerken: één stap in één formulier ─────────────
+
+const simpleStepSchema = z.object({
+  name: requiredText(200),
+  type: z.enum(ProcessStepType),
+  description: optionalText,
+  term: optionalText,
+  imsLink: stepSchema.shape.imsLink,
+  manageTransitions: z.string().optional(),
+  next: optionalText,
+  extraTo: optionalText,
+  extraLabel: optionalText,
+  yesTo: optionalText,
+  noTo: optionalText,
+  A: optionalText,
+  R: z.array(z.string().min(1)).max(100),
+  C: z.array(z.string().min(1)).max(100),
+  I: z.array(z.string().min(1)).max(100),
+});
+
+/**
+ * Eén stap opslaan vanuit het eenvoudige formulier: naam, soort, omschrijving, termijn, vervolg (activiteit: daarna + een
+ * eventuele extra vertakking; vraag: Ja / Nee) en de rollen (A één keuze, R/C/I vinkjes; functies). Toewijzingen aan
+ * personen en toelichtingen blijven staan. Vertakkingen die dit formulier niet kan tonen (`manageTransitions` leeg)
+ * blijven ongewijzigd; die beheer je onder "Uitgebreid".
+ */
+export async function saveStepSimple(processId: string, stepId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("processes.edit");
+    const d = parseForm(simpleStepSchema, formData, ["R", "C", "I"]);
+    const step = await prisma.processStep.findFirst({ where: { id: stepId, processId }, include: { raci: true } });
+    if (!step) throw new UserError("Processtap niet gevonden.");
+    const stepIds = new Set((await prisma.processStep.findMany({ where: { processId }, select: { id: true } })).map((x) => x.id));
+
+    // Vervolg bepalen en controleren.
+    const manage = d.manageTransitions === "1";
+    const transitions: { toStepId: string; label: string | null }[] = [];
+    if (manage) {
+      if (d.type === "DECISION") {
+        if (!d.yesTo || !d.noTo) throw new UserError("Kies bij een vraag waar het bij Ja en waar het bij Nee naartoe gaat.");
+        if (d.yesTo === d.noTo) throw new UserError("Ja en Nee gaan naar dezelfde stap; kies twee verschillende stappen.");
+        transitions.push({ toStepId: d.yesTo, label: "Ja" }, { toStepId: d.noTo, label: "Nee" });
+      } else if (d.type === "ACTIVITY") {
+        if (d.next) transitions.push({ toStepId: d.next, label: null });
+        if (d.extraTo && !d.extraLabel) throw new UserError("Geef de extra vertakking een naam, bijv. 'Meldplicht'.");
+        if (d.extraLabel && !d.extraTo) throw new UserError("Kies naar welke stap de extra vertakking gaat.");
+        if (d.extraTo) {
+          if (d.extraTo === d.next) throw new UserError("De extra vertakking gaat naar dezelfde stap als 'Daarna'; kies een andere stap.");
+          transitions.push({ toStepId: d.extraTo, label: d.extraLabel! });
+        }
+      }
+      for (const t of transitions) {
+        if (t.toStepId === stepId) throw new UserError("Een stap kan niet naar zichzelf gaan.");
+        if (!stepIds.has(t.toStepId)) throw new UserError("Onbekende vervolgstap. Vernieuw de pagina en probeer het opnieuw.");
+      }
+    }
+
+    // Rollen (functies).
+    const ids = [...new Set([...d.R, ...(d.A ? [d.A] : []), ...d.C, ...d.I])];
+    if (ids.length && (await prisma.jobFunction.count({ where: { id: { in: ids } } })) !== ids.length) {
+      throw new UserError("Onbekende rol gekozen. Vernieuw de pagina en probeer het opnieuw.");
+    }
+    const wanted = new Set([...d.R.map((f) => `R:${f}`), ...(d.A ? [`A:${d.A}`] : []), ...d.C.map((f) => `C:${f}`), ...d.I.map((f) => `I:${f}`)]);
+    const fnRaci = step.raci.filter((r) => r.jobFunctionId);
+    const has = new Set(fnRaci.map((r) => `${r.type}:${r.jobFunctionId}`));
+    const removeRaciIds = [
+      ...fnRaci.filter((r) => !wanted.has(`${r.type}:${r.jobFunctionId}`)).map((r) => r.id),
+      ...(d.A ? step.raci.filter((r) => r.userId && r.type === "A").map((r) => r.id) : []),
+    ];
+    const addRaciRows = [...wanted].filter((k) => !has.has(k)).map((k) => ({ stepId, type: k.slice(0, 1) as RaciType, jobFunctionId: k.slice(2) }));
+
+    await prisma.$transaction([
+      prisma.processStep.update({
+        where: { id: stepId },
+        data: { name: d.name, type: d.type, description: d.description ?? null, term: d.term ?? null, imsLink: d.imsLink ?? null },
+      }),
+      prisma.raciAssignment.deleteMany({ where: { id: { in: removeRaciIds } } }),
+      prisma.raciAssignment.createMany({ data: addRaciRows }),
+      ...(manage
+        ? [
+            prisma.processStepTransition.deleteMany({ where: { fromStepId: stepId } }),
+            prisma.processStepTransition.createMany({
+              data: transitions.map((t, i) => ({ fromStepId: stepId, toStepId: t.toStepId, label: t.label, sortOrder: i })),
+            }),
+          ]
+        : []),
+    ]);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "ProcessStep",
+      entityId: stepId,
+      summary: `Stap "${d.name}" gewijzigd`,
+      details: { type: d.type, transitions: manage ? transitions : "ongewijzigd", A: d.A ?? null, R: d.R, C: d.C, I: d.I },
+    });
+    revalidateProcess(processId);
+    redirect(`/processen/${processId}?bewerken=1#rij-${stepId}`);
   });
 }
