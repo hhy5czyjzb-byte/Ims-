@@ -590,3 +590,27 @@ export async function adoptUsedChoices(list: string): Promise<ActionResult> {
     revalidateChoices();
   });
 }
+
+/**
+ * Persoon verwijderen: alleen als hij nergens aan gekoppeld is (anders op niet actief zetten, zodat het bewijs klopt).
+ * Het logboek blijft bewaard (met het e-mailadres).
+ */
+export async function deleteUser(id: string): Promise<ActionResult> {
+  const r = await safeAction(async () => {
+    const user = await requirePermission("masterdata.edit");
+    if (id === user.id) throw new UserError("Je kunt jezelf niet verwijderen.");
+    const target = await prisma.user.findUnique({ where: { id }, select: { name: true, email: true } });
+    if (!target) throw new UserError("Gebruiker niet gevonden.");
+    const { userLinks } = await import("@/lib/user-links");
+    const links = await userLinks(id);
+    if (links.length)
+      throw new UserError(
+        `${target.name} is gekoppeld aan ${links.map((l) => `${l.count} ${l.label}`).join(", ")}. Zet de persoon op niet actief in plaats van verwijderen (of draag die eerst over).`,
+      );
+    await prisma.user.delete({ where: { id } });
+    await logAudit({ user, action: "DELETE", entityType: "User", entityId: id, summary: `Gebruiker "${target.name}" (${target.email}) verwijderd` });
+    revalidateMasterData();
+  });
+  if (r?.error) return r;
+  redirect("/beheer/gebruikers");
+}
