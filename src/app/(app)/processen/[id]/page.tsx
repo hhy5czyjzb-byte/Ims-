@@ -162,7 +162,10 @@ export default async function ProcessDetailPage({
       {process.steps.length > 0 && (
         <section className="card mb-6 overflow-x-auto p-0">
           <h3 className="px-4 pt-3 font-semibold">Werkwijze in één overzicht</h3>
-          <p className="px-4 pb-2 text-xs text-neutral-500 print:hidden">Klik op een stap voor de details en het eigenaarschap (RACI).</p>
+          <p className="px-4 pb-2 text-xs text-neutral-500 print:hidden">
+            Deze tabel komt uit de stappen.{" "}
+            {canEdit ? "Aanpassen: klik bij de stap op Wijzigen (omschrijving, termijn, wie en daarna)." : "Klik op een stap voor de details."}
+          </p>
           <table className="table text-sm" data-export-name="Werkwijze">
             <thead>
               <tr>
@@ -172,6 +175,7 @@ export default async function ProcessDetailPage({
                 <th style={{ "--pw": "22%" } as React.CSSProperties}>Termijn</th>
                 <th style={{ "--pw": "12%" } as React.CSSProperties}>Daarna</th>
                 <th style={{ "--pw": "10%" } as React.CSSProperties}>In het IMS</th>
+                {canEdit && <th className="print:hidden" />}
               </tr>
             </thead>
             <tbody>
@@ -221,6 +225,13 @@ export default async function ProcessDetailPage({
                       )}
                     </td>
                     <td className="text-xs">{s.imsLink ? <Link href={s.imsLink}>{s.imsLink}</Link> : <span className="text-neutral-400">—</span>}</td>
+                    {canEdit && (
+                      <td className="text-right print:hidden">
+                        <Link href={`/processen/${id}?bewerken=1&wijzig=${s.id}#stap-${s.id}`} className="btn-secondary whitespace-nowrap">
+                          Wijzigen
+                        </Link>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
