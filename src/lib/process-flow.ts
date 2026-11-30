@@ -199,13 +199,14 @@ export function layoutFlow(steps: FlowStep[], transitions: FlowTransition[]): Fl
       }
       if (a.column === 0) {
         // Hoofdlijn → zijtak: rechts uit, dan omlaag de zijtak in.
-        const yy = a.y + a.h / 2 + port(`out-r-${a.id}`) * 10;
+        const yy = a.y + a.h / 2 + 4 + port(`out-r-${a.id}`) * 10;
         const p: [number, number][] = [
           [a.x + a.w, yy],
           [cx(b), yy],
           [cx(b), b.y],
         ];
-        return { from: a.id, to: b.id, points: p, label, labelAt: label ? [a.x + a.w + 6, yy - 5] : null, back: false };
+        // Label onder de lijn: boven de lijn komen inkomende pijlen uit de zijtak binnen.
+        return { from: a.id, to: b.id, points: p, label, labelAt: label ? [a.x + a.w + 6, yy + 13] : null, back: false };
       }
       // Zijtak → hoofdlijn: onder uit, dan links de hoofdstap in (rechterkant, bovenste deel).
       const yy = b.y + 12 + port(`in-r-${b.id}`) * 8;
