@@ -392,42 +392,109 @@ async function seedContextNormLinks() {
 
 /**
  * Eerste proces in de module Processen: "Afwijkingen en corrigerende maatregelen" (de procedure, zoals het in het IMS werkt),
- * met stappen, termijnen en RACI. Eén keer (marker = id van het proces); daarna beheert QHSE het in de app, en een
+ * met stappen, termijnen, RACI en overgangen. Eén keer (marker = id van het proces); daarna beheert QHSE het in de app, en een
  * verwijderd proces komt niet terug. Geen persoonsgegevens: RACI op functie, proceseigenaar leeg.
  */
 async function seedDeviationProcess() {
-  const { DEVIATION_PROCESS_KEY, DEVIATION_PROCESS, DEVIATION_STEPS, DEVIATION_FUNCTIONS, DEVIATION_REQUIREMENTS } =
+  const { DEVIATION_PROCESS_KEY, DEVIATION_PROCESS, DEVIATION_REQUIREMENTS, DEVIATION_FLOW_KEY, DEVIATION_FLOW_VERSION } =
     await import("../src/lib/deviation-process");
-  if (await prisma.appSetting.findUnique({ where: { key: DEVIATION_PROCESS_KEY } })) return;
-  const fn = new Map<string, string>();
-  for (const name of DEVIATION_FUNCTIONS) fn.set(name, (await prisma.jobFunction.upsert({ where: { name }, update: {}, create: { name } })).id);
-  const requirements: { id: string }[] = [];
-  for (const [code, clause] of DEVIATION_REQUIREMENTS) {
-    const req = await prisma.normRequirement.findFirst({ where: { clause, norm: { code } }, select: { id: true } });
-    if (req) requirements.push(req);
+  const marker = await prisma.appSetting.findUnique({ where: { key: DEVIATION_PROCESS_KEY } });
+  let processId = marker?.value ?? null;
+  if (!marker) {
+    const requirements: { id: string }[] = [];
+    for (const [code, clause] of DEVIATION_REQUIREMENTS) {
+      const req = await prisma.normRequirement.findFirst({ where: { clause, norm: { code } }, select: { id: true } });
+      if (req) requirements.push(req);
+    }
+    const created = await prisma.process.create({ data: { ...DEVIATION_PROCESS, sortOrder: 1, requirements: { connect: requirements } } });
+    processId = created.id;
+    await prisma.appSetting.create({ data: { key: DEVIATION_PROCESS_KEY, value: created.id } });
+    console.log("Seed: proces afwijkingen en corrigerende maatregelen…");
   }
-  const created = await prisma.process.create({
-    data: { ...DEVIATION_PROCESS, sortOrder: 1, requirements: { connect: requirements } },
-  });
-  for (const [i, s] of DEVIATION_STEPS.entries()) {
-    await prisma.processStep.create({
-      data: {
-        processId: created.id,
-        sortOrder: (i + 1) * 10,
-        name: s.name,
-        description: s.description,
-        term: s.term,
-        imsLink: s.imsLink,
-        raci: { create: s.raci.map((r) => ({ type: r.type, jobFunctionId: fn.get(r.fn)!, note: r.note ?? null })) },
-      },
-    });
+  // Opzet met schema (beslispunten, overgangen, volledige RACI): één keer per versie toepassen.
+  const flow = await prisma.appSetting.findUnique({ where: { key: DEVIATION_FLOW_KEY } });
+  if (flow?.value === DEVIATION_FLOW_VERSION) return;
+  if (processId && (await prisma.process.findUnique({ where: { id: processId }, select: { id: true } }))) {
+    await applyDeviationFlow(processId);
+    console.log("Seed: processchema afwijkingen (beslispunten, overgangen en RACI)…");
   }
   await prisma.appSetting.upsert({
-    where: { key: DEVIATION_PROCESS_KEY },
-    create: { key: DEVIATION_PROCESS_KEY, value: created.id },
-    update: { value: created.id },
+    where: { key: DEVIATION_FLOW_KEY },
+    create: { key: DEVIATION_FLOW_KEY, value: DEVIATION_FLOW_VERSION },
+    update: { value: DEVIATION_FLOW_VERSION },
   });
-  console.log("Seed: proces afwijkingen en corrigerende maatregelen…");
+}
+
+/**
+ * Zet het proces om naar de stappen van DEVIATION_STEPS: bestaande stappen (op naam of eerdere naam) houden hun omschrijving
+ * en termijn en worden hernoemd; nieuwe stappen komen erbij; RACI op functie en overgangen worden volgens de opzet gezet
+ * (toelichtingen bij gelijkblijvende toewijzingen blijven). Eigen extra stappen blijven achteraan staan.
+ */
+async function applyDeviationFlow(processId: string) {
+  const { DEVIATION_STEPS, DEVIATION_FUNCTIONS } = await import("../src/lib/deviation-process");
+  const fn = new Map<string, string>();
+  for (const name of DEVIATION_FUNCTIONS) fn.set(name, (await prisma.jobFunction.upsert({ where: { name }, update: {}, create: { name } })).id);
+  const existing = await prisma.processStep.findMany({ where: { processId }, include: { raci: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  const used = new Set<string>();
+  const find = (...names: (string | undefined)[]) =>
+    existing.find((e) => !used.has(e.id) && names.some((n) => n && n.toLowerCase() === e.name.trim().toLowerCase()));
+  const fixText = (v: string | null) =>
+    v
+      ?.replace("dan terug naar stap 4.", "dan terug naar de oorzaakanalyse.")
+      .replace("volgens de termijn van stap 6.", "volgens de termijn van de stap Uitvoeren.") ?? null;
+  const idByKey = new Map<string, string>();
+  for (const [i, s] of DEVIATION_STEPS.entries()) {
+    const match = find(s.name, s.previousName);
+    const base = { name: s.name, type: s.type, sortOrder: (i + 1) * 10 };
+    let stepId: string;
+    if (match) {
+      used.add(match.id);
+      stepId = match.id;
+      await prisma.processStep.update({
+        where: { id: match.id },
+        data: s.replaceText
+          ? { ...base, description: s.description, term: s.term, imsLink: s.imsLink }
+          : { ...base, description: fixText(match.description), imsLink: match.imsLink ?? s.imsLink },
+      });
+      // RACI op functie volgens de opzet; toelichting blijft bij een gelijke toewijzing.
+      const want = new Map(s.raci.map((r) => [`${r.type}:${fn.get(r.fn)}`, r.note ?? null]));
+      const keep = match.raci.filter((r) => r.jobFunctionId && want.has(`${r.type}:${r.jobFunctionId}`));
+      await prisma.raciAssignment.deleteMany({ where: { stepId, jobFunctionId: { not: null }, id: { notIn: keep.map((r) => r.id) } } });
+      for (const r of keep) {
+        const note = want.get(`${r.type}:${r.jobFunctionId}`);
+        if (!r.note && note) await prisma.raciAssignment.update({ where: { id: r.id }, data: { note } });
+      }
+      const have = new Set(keep.map((r) => `${r.type}:${r.jobFunctionId}`));
+      await prisma.raciAssignment.createMany({
+        data: s.raci
+          .filter((r) => !have.has(`${r.type}:${fn.get(r.fn)}`))
+          .map((r) => ({ stepId, type: r.type, jobFunctionId: fn.get(r.fn)!, note: r.note ?? null })),
+      });
+      await prisma.processStepTransition.deleteMany({ where: { fromStepId: stepId } });
+    } else {
+      const created = await prisma.processStep.create({
+        data: {
+          ...base,
+          processId,
+          description: s.description,
+          term: s.term,
+          imsLink: s.imsLink,
+          raci: { create: s.raci.map((r) => ({ type: r.type, jobFunctionId: fn.get(r.fn)!, note: r.note ?? null })) },
+        },
+      });
+      stepId = created.id;
+    }
+    idByKey.set(s.key, stepId);
+  }
+  // Eigen extra stappen achteraan, in hun eigen volgorde.
+  let order = (DEVIATION_STEPS.length + 1) * 10;
+  for (const e of existing) if (!used.has(e.id)) await prisma.processStep.update({ where: { id: e.id }, data: { sortOrder: (order += 10) } });
+  for (const s of DEVIATION_STEPS) {
+    await prisma.processStepTransition.createMany({
+      data: s.next.map((t, j) => ({ fromStepId: idByKey.get(s.key)!, toStepId: idByKey.get(t.to)!, label: t.label ?? null, sortOrder: j })),
+      skipDuplicates: true,
+    });
+  }
 }
 
 /** Keuzelijsten (Stamgegevens): standaardwaarden alleen voor lijsten die nog helemaal leeg zijn. */

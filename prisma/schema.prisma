@@ -233,22 +233,26 @@ model Process {
 }
 
 model ProcessStep {
-  id          String   @id @default(cuid())
+  id          String          @id @default(cuid())
   processId   String
-  process     Process  @relation(fields: [processId], references: [id], onDelete: Cascade)
-  sortOrder   Int      @default(0)
+  process     Process         @relation(fields: [processId], references: [id], onDelete: Cascade)
+  sortOrder   Int             @default(0)
   name        String
   description String?
   /// Termijn van de stap (vrije tekst, bijv. "Major: binnen 2 weken · Minor: binnen 4 weken")
   term        String?
   /// Scherm in het IMS waar de stap wordt uitgevoerd (pad binnen de app, bijv. "/meldingen")
   imsLink     String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  /// Soort stap in het processchema: activiteit, beslissing (vertakt) of einde
+  type        ProcessStepType @default(ACTIVITY)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
-  raci         RaciAssignment[]
-  documents    Document[]        @relation("StepDocuments")
-  requirements NormRequirement[] @relation("StepRequirements")
+  raci           RaciAssignment[]
+  transitionsOut ProcessStepTransition[] @relation("TransitionFrom")
+  transitionsIn  ProcessStepTransition[] @relation("TransitionTo")
+  documents      Document[]              @relation("StepDocuments")
+  requirements   NormRequirement[]       @relation("StepRequirements")
 
   @@index([processId, sortOrder])
 }
@@ -261,6 +265,27 @@ enum RaciType {
 }
 
 /// RACI-toewijzing per processtap, aan een functie óf een persoon.
+enum ProcessStepType {
+  ACTIVITY
+  DECISION
+  END
+}
+
+/// Overgang in het processchema: van stap naar stap, optioneel met een label ("Ja", "Nee", "Meldplicht").
+model ProcessStepTransition {
+  id         String      @id @default(cuid())
+  fromStepId String
+  fromStep   ProcessStep @relation("TransitionFrom", fields: [fromStepId], references: [id], onDelete: Cascade)
+  toStepId   String
+  toStep     ProcessStep @relation("TransitionTo", fields: [toStepId], references: [id], onDelete: Cascade)
+  label      String?
+  sortOrder  Int         @default(0)
+  createdAt  DateTime    @default(now())
+
+  @@unique([fromStepId, toStepId])
+  @@index([toStepId])
+}
+
 model RaciAssignment {
   id            String       @id @default(cuid())
   stepId        String

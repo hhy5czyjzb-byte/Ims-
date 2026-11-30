@@ -12,6 +12,8 @@ import { ScoreBadge } from "@/components/risk-matrix";
 import { LegalLinkItems, legalLinkSelect } from "@/components/legal-links";
 import { AspectLinkItems, aspectLinkSelect } from "@/components/aspect-links";
 import { Badge, PageHeader } from "@/components/ui";
+import { ProcessFlow, RaciMatrix } from "@/components/process-flow";
+import { coreTerm, processProblems, STEP_KIND_LABEL, stepNumbers, type FlowStep } from "@/lib/process-flow";
 import { ProcessEditMode } from "./edit-mode";
 
 const RACI_ORDER: RaciType[] = ["R", "A", "C", "I"];
@@ -41,6 +43,7 @@ export default async function ProcessDetailPage({
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         include: {
           raci: { include: { jobFunction: true, user: true }, orderBy: { createdAt: "asc" } },
+          transitionsOut: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, toStepId: true, label: true } },
           documents: { orderBy: { title: "asc" } },
           requirements: { include: { norm: true } },
         },
@@ -53,6 +56,13 @@ export default async function ProcessDetailPage({
   const canEdit = can(user.role, "processes.edit");
   const editing = canEdit && bewerken === "1";
   const selected = process.steps.find((s) => s.id === stap) ?? null;
+  const transitions = process.steps.flatMap((s) => s.transitionsOut.map((t) => ({ id: t.id, fromStepId: s.id, toStepId: t.toStepId, label: t.label })));
+  const flowSteps: FlowStep[] = process.steps.map((s) => {
+    const a = s.raci.find((r) => r.type === "A");
+    return { id: s.id, name: s.name, type: s.type, accountable: a ? (a.jobFunction?.name ?? a.user?.name) : null, term: coreTerm(s.term), raci: s.raci };
+  });
+  const problems = processProblems(flowSteps, transitions);
+  const numbers = stepNumbers(process.steps);
 
   const [lookups, requirementGroups, allDocuments] = editing
     ? await Promise.all([
@@ -98,6 +108,8 @@ export default async function ProcessDetailPage({
         {header}
         <ProcessEditMode
           process={process}
+          problems={problems}
+          stepProblems={Object.fromEntries(flowSteps.map((s) => [s.id, processProblems([s], transitions).map((p) => p.replace(/^Stap \d+ \([^)]*\) /, ""))]))}
           linkStepId={selected?.id ?? null}
           lookups={lookups}
           documentGroups={documentGroups}
@@ -133,45 +145,18 @@ export default async function ProcessDetailPage({
         </div>
       )}
 
-      {/* Processtappen in volgorde */}
-      <h2 className="mb-3">Processtappen</h2>
+      {/* Processchema */}
+      <h2 className="mb-3">Processchema</h2>
+      {canEdit && problems.length > 0 && (
+        <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 print:hidden">
+          Het schema is nog niet compleet ({problems.length} {problems.length === 1 ? "punt" : "punten"}).{" "}
+          <Link href={`/processen/${id}?bewerken=1`}>Bekijken en aanvullen →</Link>
+        </div>
+      )}
       {process.steps.length === 0 ? (
         <p className="mb-4 text-sm text-neutral-500">Nog geen stappen.</p>
       ) : (
-        <ol className="mb-4 flex flex-wrap items-stretch gap-2">
-          {process.steps.map((s, i) => {
-            const active = s.id === selected?.id;
-            const a = s.raci.find((r) => r.type === "A");
-            return (
-              <li key={s.id} className="flex items-stretch gap-2">
-                <Link
-                  href={active ? `/processen/${id}` : `/processen/${id}?stap=${s.id}`}
-                  scroll={false}
-                  className={`block h-full w-48 rounded-md border p-3 text-inherit no-underline shadow-sm transition hover:no-underline ${
-                    active ? "border-brand-red bg-brand-red text-white" : "border-neutral-200 bg-white hover:border-brand-red"
-                  }`}
-                  aria-current={active ? "step" : undefined}
-                >
-                  <div className={`text-xs font-semibold ${active ? "text-white/80" : "text-brand-red"}`}>Stap {i + 1}</div>
-                  <div className="font-medium">{s.name}</div>
-                  <div className={`mt-1 text-xs ${active ? "text-white/80" : "text-neutral-500"}`}>
-                    {a ? `A: ${a.jobFunction?.name ?? a.user?.name}` : "Geen eindverantwoordelijke"}
-                  </div>
-                  {s.term && (
-                    <div className={`mt-1 line-clamp-2 text-xs ${active ? "text-white/80" : "text-neutral-600"}`} title={s.term}>
-                      ⏱ {s.term}
-                    </div>
-                  )}
-                </Link>
-                {i < process.steps.length - 1 && (
-                  <span aria-hidden className="text-xl text-neutral-400">
-                    →
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <ProcessFlow steps={flowSteps} transitions={transitions} />
       )}
 
       {process.steps.length > 0 && (
@@ -182,10 +167,11 @@ export default async function ProcessDetailPage({
             <thead>
               <tr>
                 <th style={{ "--pw": "4%" } as React.CSSProperties}>Stap</th>
-                <th style={{ "--pw": "36%" } as React.CSSProperties}>Wat</th>
-                <th style={{ "--pw": "20%" } as React.CSSProperties}>Wie (R / A)</th>
-                <th style={{ "--pw": "28%" } as React.CSSProperties}>Termijn</th>
-                <th style={{ "--pw": "12%" } as React.CSSProperties}>In het IMS</th>
+                <th style={{ "--pw": "32%" } as React.CSSProperties}>Wat</th>
+                <th style={{ "--pw": "20%" } as React.CSSProperties}>Wie (R / A / C / I)</th>
+                <th style={{ "--pw": "22%" } as React.CSSProperties}>Termijn</th>
+                <th style={{ "--pw": "12%" } as React.CSSProperties}>Daarna</th>
+                <th style={{ "--pw": "10%" } as React.CSSProperties}>In het IMS</th>
               </tr>
             </thead>
             <tbody>
@@ -196,28 +182,44 @@ export default async function ProcessDetailPage({
                     .map((r) => r.jobFunction?.name ?? r.user?.name)
                     .join(", ");
                 return (
-                  <tr key={s.id}>
+                  <tr key={s.id} id={`werkwijze-${s.id}`} className="scroll-mt-4 target:bg-amber-50">
                     <td className="font-semibold text-brand-red">{i + 1}</td>
                     <td>
-                      <Link href={`/processen/${id}?stap=${s.id}`} scroll={false} className="font-medium">
+                      <Link href={`/processen/${id}?stap=${s.id}#stap-detail`} scroll={false} className="font-medium">
                         {s.name}
                       </Link>
+                      {s.type !== "ACTIVITY" && (
+                        <Badge className={`ml-1 ${s.type === "DECISION" ? "bg-amber-100 text-amber-900" : "bg-neutral-200 text-neutral-700"}`}>
+                          {STEP_KIND_LABEL[s.type]}
+                        </Badge>
+                      )}
                       {s.description && <div className="mt-0.5 text-xs whitespace-pre-line text-neutral-600">{s.description}</div>}
                     </td>
                     <td className="text-xs">
-                      {who("R") && (
-                        <div>
-                          <b>R</b> {who("R")}
-                        </div>
+                      {RACI_ORDER.map((t) =>
+                        who(t) ? (
+                          <div key={t}>
+                            <b>{t}</b> {who(t)}
+                          </div>
+                        ) : null,
                       )}
-                      {who("A") && (
-                        <div>
-                          <b>A</b> {who("A")}
-                        </div>
-                      )}
-                      {!who("R") && !who("A") && <span className="text-neutral-400">—</span>}
+                      {!s.raci.length && <span className="text-neutral-400">—</span>}
                     </td>
                     <td className="text-xs whitespace-pre-line">{s.term ?? <span className="text-neutral-400">—</span>}</td>
+                    <td className="text-xs">
+                      {s.transitionsOut.length ? (
+                        s.transitionsOut.map((t) => (
+                          <div key={t.id}>
+                            {t.label && <b>{t.label} </b>}→{" "}
+                            <a href={`#werkwijze-${t.toStepId}`} title={process.steps.find((x) => x.id === t.toStepId)?.name}>
+                              stap {numbers.get(t.toStepId)}
+                            </a>
+                          </div>
+                        ))
+                      ) : (
+                        <span className="text-neutral-400">{s.type === "END" ? "einde" : "—"}</span>
+                      )}
+                    </td>
                     <td className="text-xs">{s.imsLink ? <Link href={s.imsLink}>{s.imsLink}</Link> : <span className="text-neutral-400">—</span>}</td>
                   </tr>
                 );
@@ -226,6 +228,8 @@ export default async function ProcessDetailPage({
           </table>
         </section>
       )}
+
+      <RaciMatrix steps={process.steps} />
 
       {canEdit && process.steps.length === 0 && (
         <p className="mb-6">
@@ -237,7 +241,7 @@ export default async function ProcessDetailPage({
 
       {/* Detail van de gekozen stap */}
       {selected && (
-        <section className="card mb-8 border-brand-red/40" aria-label={`Stap ${selected.name}`}>
+        <section id="stap-detail" className="card mb-8 scroll-mt-4 border-brand-red/40" aria-label={`Stap ${selected.name}`}>
           <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
             <div>
               <div className="text-xs font-semibold text-brand-red uppercase">Stap {process.steps.indexOf(selected) + 1}</div>

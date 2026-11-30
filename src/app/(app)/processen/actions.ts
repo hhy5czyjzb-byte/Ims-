@@ -4,7 +4,7 @@ import { safeAction, UserError, type ActionResult } from "@/lib/action-result";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { RaciType } from "@prisma/client";
+import { ProcessStepType, RaciType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
@@ -84,6 +84,7 @@ export async function setProcessLinks(id: string, formData: FormData): Promise<A
 
 const stepSchema = z.object({
   name: requiredText(200),
+  type: z.enum(ProcessStepType).default("ACTIVITY"),
   description: optionalText,
   term: optionalText,
   // Alleen een pad binnen de app (bijv. "/meldingen"), geen externe adressen.
@@ -94,8 +95,17 @@ export async function createStep(processId: string, formData: FormData): Promise
   return safeAction(async () => {
     const user = await requirePermission("processes.edit");
     const data = parseForm(stepSchema, formData);
-    const last = await prisma.processStep.findFirst({ where: { processId }, orderBy: { sortOrder: "desc" } });
+    const last = await prisma.processStep.findFirst({
+      where: { processId },
+      orderBy: [{ sortOrder: "desc" }, { createdAt: "desc" }],
+      include: { _count: { select: { transitionsOut: true } } },
+    });
     const step = await prisma.processStep.create({ data: { ...data, processId, sortOrder: (last?.sortOrder ?? 0) + 10 } });
+    // De vorige laatste stap (een activiteit) had nog geen vervolg: die meteen aan de nieuwe stap koppelen. Een beslissing
+    // niet: die krijgt overgangen met een label (Ja / Nee), die kiest QHSE zelf.
+    if (last && last.type === "ACTIVITY" && last._count.transitionsOut === 0) {
+      await prisma.processStepTransition.create({ data: { fromStepId: last.id, toStepId: step.id } });
+    }
     await logAudit({ user, action: "CREATE", entityType: "ProcessStep", entityId: step.id, summary: `Stap "${step.name}" toegevoegd` });
     revalidateProcess(processId);
     redirect(`/processen/${processId}?bewerken=1#stap-${step.id}`);
@@ -219,6 +229,106 @@ export async function removeRaci(processId: string, raciId: string): Promise<Act
       entityType: "RaciAssignment",
       entityId: raciId,
       summary: `RACI ${raci.type} verwijderd van stap "${raci.step.name}"`,
+    });
+    revalidateProcess(processId);
+  });
+}
+
+// ── RACI als matrix per stap ──────────────────────────────────
+
+const raciMatrixSchema = z.object({
+  R: z.array(z.string().min(1)).max(100),
+  A: z.string().trim().default(""),
+  C: z.array(z.string().min(1)).max(100),
+  I: z.array(z.string().min(1)).max(100),
+});
+
+/**
+ * RACI van een stap in één keer opslaan (functies als rollen): R één of meer, A precies één, C en I nul of meer.
+ * Toewijzingen aan personen blijven staan; een A bij een persoon vervalt als er hier een A is gekozen (precies één A).
+ */
+export async function saveStepRaci(processId: string, stepId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("processes.edit");
+    const data = parseForm(raciMatrixSchema, formData, ["R", "C", "I"]);
+    const step = await prisma.processStep.findFirst({ where: { id: stepId, processId }, include: { raci: true } });
+    if (!step) throw new UserError("Processtap niet gevonden.");
+    if (!data.A) throw new UserError("Kies precies één A (eindverantwoordelijke) voor deze stap.");
+    if (!data.R.length) throw new UserError("Kies minstens één R (wie voert de stap uit).");
+    const wanted = new Set([...data.R.map((f) => `R:${f}`), `A:${data.A}`, ...data.C.map((f) => `C:${f}`), ...data.I.map((f) => `I:${f}`)]);
+    const ids = [...new Set([...data.R, data.A, ...data.C, ...data.I])];
+    const known = await prisma.jobFunction.count({ where: { id: { in: ids } } });
+    if (known !== ids.length) throw new UserError("Onbekende rol gekozen. Vernieuw de pagina en probeer het opnieuw.");
+    const existing = step.raci.filter((r) => r.jobFunctionId);
+    const has = new Set(existing.map((r) => `${r.type}:${r.jobFunctionId}`));
+    const remove = [
+      ...existing.filter((r) => !wanted.has(`${r.type}:${r.jobFunctionId}`)).map((r) => r.id),
+      ...step.raci.filter((r) => r.userId && r.type === "A").map((r) => r.id),
+    ];
+    const add = [...wanted].filter((k) => !has.has(k)).map((k) => ({ type: k.slice(0, 1) as RaciType, jobFunctionId: k.slice(2), stepId }));
+    await prisma.$transaction([
+      prisma.raciAssignment.deleteMany({ where: { id: { in: remove } } }),
+      prisma.raciAssignment.createMany({ data: add }),
+      prisma.processStep.update({ where: { id: stepId }, data: { updatedAt: new Date() } }),
+    ]);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "ProcessStep",
+      entityId: stepId,
+      summary: `RACI van stap "${step.name}" opgeslagen`,
+      details: { R: data.R, A: data.A, C: data.C, I: data.I },
+    });
+    revalidateProcess(processId);
+  });
+}
+
+// ── Overgangen in het processchema ───────────────────────────
+
+const transitionSchema = z.object({
+  toStepId: requiredText(100),
+  label: optionalText.refine((v) => !v || v.length <= 60, "Label is te lang (max. 60 tekens)."),
+});
+
+export async function addTransition(processId: string, stepId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("processes.edit");
+    const data = parseForm(transitionSchema, formData);
+    const [from, to] = await Promise.all([
+      prisma.processStep.findFirst({ where: { id: stepId, processId }, include: { transitionsOut: true } }),
+      prisma.processStep.findFirst({ where: { id: data.toStepId, processId } }),
+    ]);
+    if (!from || !to) throw new UserError("Processtap niet gevonden.");
+    if (from.id === to.id) throw new UserError("Een stap kan niet naar zichzelf verwijzen.");
+    if (from.type === "END") throw new UserError("Dit is een einde-stap: die heeft geen vervolg. Maak er eerst een activiteit of beslissing van.");
+    if (from.type === "DECISION" && !data.label) throw new UserError("Een beslissing heeft bij elke overgang een label nodig, bijv. Ja of Nee.");
+    if (from.transitionsOut.some((t) => t.toStepId === to.id)) throw new UserError("Deze overgang bestaat al.");
+    const t = await prisma.processStepTransition.create({
+      data: { fromStepId: from.id, toStepId: to.id, label: data.label, sortOrder: from.transitionsOut.length },
+    });
+    await logAudit({
+      user,
+      action: "CREATE",
+      entityType: "ProcessStepTransition",
+      entityId: t.id,
+      summary: `Overgang "${from.name}" → "${to.name}"${data.label ? ` (${data.label})` : ""} toegevoegd`,
+    });
+    revalidateProcess(processId);
+  });
+}
+
+export async function removeTransition(processId: string, transitionId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("processes.edit");
+    const t = await prisma.processStepTransition.findUnique({ where: { id: transitionId }, include: { fromStep: true, toStep: true } });
+    if (!t || t.fromStep.processId !== processId) throw new UserError("Overgang niet gevonden.");
+    await prisma.processStepTransition.delete({ where: { id: transitionId } });
+    await logAudit({
+      user,
+      action: "DELETE",
+      entityType: "ProcessStepTransition",
+      entityId: transitionId,
+      summary: `Overgang "${t.fromStep.name}" → "${t.toStep.name}" verwijderd`,
     });
     revalidateProcess(processId);
   });

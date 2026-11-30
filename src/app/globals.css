@@ -382,6 +382,19 @@ main .grid > * {
     display: none !important;
   }
   /* Uitzondering: uitgeklapte blokken met inhoud voor op papier (bijv. de berekening per emissiestroom). */
+  /* Processchema: in zijn geheel op één pagina, verkleind tot de paginahoogte; niets afgekapt. */
+  .process-flow {
+    break-inside: avoid;
+    overflow: visible !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+  .process-flow svg {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    max-height: 16cm;
+  }
   details.print-keep[open] {
     display: block !important;
   }
