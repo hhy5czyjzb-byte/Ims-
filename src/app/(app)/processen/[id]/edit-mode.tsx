@@ -430,7 +430,7 @@ function StepEditor({
             {roleBoxes("R")}
           </div>
           <div className="mt-3">
-            <Disclosure compact summary="Meer: wie denkt mee (C) en wie moet het weten (I)">
+            <Disclosure compact summary="Wie denkt mee (C) en wie moet het weten (I)" open={s.raci.some((r) => r.type === "C" || r.type === "I")}>
               <div className="space-y-3">
                 <div>
                   <div className="mb-1 text-sm font-medium">Wie denkt mee? (C)</div>
