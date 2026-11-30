@@ -239,6 +239,10 @@ model ProcessStep {
   sortOrder   Int      @default(0)
   name        String
   description String?
+  /// Termijn van de stap (vrije tekst, bijv. "Major: binnen 2 weken · Minor: binnen 4 weken")
+  term        String?
+  /// Scherm in het IMS waar de stap wordt uitgevoerd (pad binnen de app, bijv. "/meldingen")
+  imsLink     String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

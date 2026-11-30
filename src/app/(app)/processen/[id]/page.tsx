@@ -116,6 +116,11 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
                   <div className={`mt-1 text-xs ${active ? "text-white/80" : "text-neutral-500"}`}>
                     {a ? `A: ${a.jobFunction?.name ?? a.user?.name}` : "Geen eindverantwoordelijke"}
                   </div>
+                  {s.term && (
+                    <div className={`mt-1 line-clamp-2 text-xs ${active ? "text-white/80" : "text-neutral-600"}`} title={s.term}>
+                      ⏱ {s.term}
+                    </div>
+                  )}
                 </Link>
                 {i < process.steps.length - 1 && (
                   <span aria-hidden className="text-xl text-neutral-400">
@@ -128,6 +133,59 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
         </ol>
       )}
 
+      {process.steps.length > 0 && (
+        <section className="card mb-6 overflow-x-auto p-0">
+          <h3 className="px-4 pt-3 font-semibold">Werkwijze in één overzicht</h3>
+          <p className="px-4 pb-2 text-xs text-neutral-500 print:hidden">Klik op een stap voor de details en het eigenaarschap (RACI).</p>
+          <table className="table text-sm" data-export-name="Werkwijze">
+            <thead>
+              <tr>
+                <th style={{ "--pw": "4%" } as React.CSSProperties}>Stap</th>
+                <th style={{ "--pw": "36%" } as React.CSSProperties}>Wat</th>
+                <th style={{ "--pw": "20%" } as React.CSSProperties}>Wie (R / A)</th>
+                <th style={{ "--pw": "28%" } as React.CSSProperties}>Termijn</th>
+                <th style={{ "--pw": "12%" } as React.CSSProperties}>In het IMS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {process.steps.map((s, i) => {
+                const who = (t: RaciType) =>
+                  s.raci
+                    .filter((r) => r.type === t)
+                    .map((r) => r.jobFunction?.name ?? r.user?.name)
+                    .join(", ");
+                return (
+                  <tr key={s.id}>
+                    <td className="font-semibold text-brand-red">{i + 1}</td>
+                    <td>
+                      <Link href={`/processen/${id}?stap=${s.id}`} scroll={false} className="font-medium">
+                        {s.name}
+                      </Link>
+                      {s.description && <div className="mt-0.5 text-xs whitespace-pre-line text-neutral-600">{s.description}</div>}
+                    </td>
+                    <td className="text-xs">
+                      {who("R") && (
+                        <div>
+                          <b>R</b> {who("R")}
+                        </div>
+                      )}
+                      {who("A") && (
+                        <div>
+                          <b>A</b> {who("A")}
+                        </div>
+                      )}
+                      {!who("R") && !who("A") && <span className="text-neutral-400">—</span>}
+                    </td>
+                    <td className="text-xs whitespace-pre-line">{s.term ?? <span className="text-neutral-400">—</span>}</td>
+                    <td className="text-xs">{s.imsLink ? <Link href={s.imsLink}>{s.imsLink}</Link> : <span className="text-neutral-400">—</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      )}
+
       {canEdit && (
         <div className="mb-6">
           <Disclosure summary="Processtap toevoegen" open={process.steps.length === 0}>
@@ -137,6 +195,12 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
               </Field>
               <Field label="Omschrijving" className="md:col-span-2">
                 <input name="description" className="input" />
+              </Field>
+              <Field label="Termijn" className="md:col-span-2">
+                <input name="term" className="input" placeholder="Bijv. binnen 2 werkdagen" />
+              </Field>
+              <Field label="Scherm in het IMS">
+                <input name="imsLink" className="input" placeholder="/meldingen" />
               </Field>
               <div>
                 <SubmitButton>Stap toevoegen</SubmitButton>
@@ -153,7 +217,17 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
             <div>
               <div className="text-xs font-semibold text-brand-red uppercase">Stap {process.steps.indexOf(selected) + 1}</div>
               <h2 className="text-xl">{selected.name}</h2>
-              {selected.description && <p className="mt-1 text-sm text-neutral-600">{selected.description}</p>}
+              {selected.description && <p className="mt-1 text-sm whitespace-pre-line text-neutral-600">{selected.description}</p>}
+              {selected.term && (
+                <p className="mt-2 text-sm">
+                  <span className="font-semibold">Termijn:</span> <span className="whitespace-pre-line">{selected.term}</span>
+                </p>
+              )}
+              {selected.imsLink && (
+                <p className="mt-1 text-sm">
+                  <Link href={selected.imsLink}>Openen in het IMS →</Link>
+                </p>
+              )}
             </div>
             {canEdit && (
               <div className="flex gap-2">
@@ -283,6 +357,18 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
                   </Field>
                   <Field label="Omschrijving">
                     <textarea name="description" rows={3} defaultValue={selected.description ?? ""} className="input" />
+                  </Field>
+                  <Field label="Termijn">
+                    <textarea
+                      name="term"
+                      rows={2}
+                      defaultValue={selected.term ?? ""}
+                      className="input"
+                      placeholder="Bijv. Major: binnen 2 weken · Minor: binnen 4 weken"
+                    />
+                  </Field>
+                  <Field label="Scherm in het IMS" hint="Pad binnen de app, bijv. /meldingen of /acties.">
+                    <input name="imsLink" defaultValue={selected.imsLink ?? ""} className="input" placeholder="/meldingen" />
                   </Field>
                   <SubmitButton>Opslaan</SubmitButton>
                 </Form>

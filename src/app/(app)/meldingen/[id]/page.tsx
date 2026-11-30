@@ -29,6 +29,7 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ReportForm } from "@/components/report-form";
 import { createReportAction, deleteReport, setReportStatus, updateReport } from "../actions";
+import { deviationProcessHref } from "@/lib/deviation-process-link";
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -65,6 +66,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         getRequirementOptions(),
       ])
     : [null, [], []];
+  const processHref = await deviationProcessHref();
   const history = await prisma.auditLog.findMany({
     where: { entityType: "Report", entityId: id, action: { not: "VIEW" } },
     orderBy: { createdAt: "desc" },
@@ -227,6 +229,11 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             </div>
           )}
           {!NEEDS_ANALYSIS.includes(r.type) && <p className="mt-3 text-xs text-neutral-500">Bij een verbetervoorstel is geen oorzaakanalyse nodig.</p>}
+          {processHref && (
+            <p className="mt-3 text-xs print:hidden">
+              <Link href={processHref}>Werkwijze en termijnen (proces afwijkingen) →</Link>
+            </p>
+          )}
         </section>
       </div>
 

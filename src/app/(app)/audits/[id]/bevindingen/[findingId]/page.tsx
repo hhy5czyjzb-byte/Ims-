@@ -22,6 +22,7 @@ import { Badge, Disclosure, Field, PageHeader, Select } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { createFindingAction, deleteFinding, setFindingStatus, updateFinding } from "../../../actions";
+import { deviationProcessHref } from "@/lib/deviation-process-link";
 
 export default async function FindingPage({ params }: { params: Promise<{ id: string; findingId: string }> }) {
   const { id, findingId } = await params;
@@ -42,7 +43,7 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
   const late = finding.status === "OPEN" && isOverdue(finding.dueDate);
   const closeProblems = findingCloseProblems(finding);
 
-  const lookups = await getLookups();
+  const [lookups, processHref] = await Promise.all([getLookups(), deviationProcessHref()]);
   const requirementOptions = canEdit
     ? (
         await prisma.normRequirement.findMany({
@@ -133,6 +134,14 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
         <p className="mb-3 text-sm text-neutral-600">
           <b>Correctie</b>: het directe probleem oplossen. <b>Corrigerende maatregel</b>: de oorzaak wegnemen zodat het niet terugkomt (oorzaakanalyse
           verplicht). Bij een major of minor is minstens één corrigerende maatregel nodig.
+          {processHref && (
+            <>
+              {" "}
+              <Link href={processHref} className="print:hidden">
+                Werkwijze en termijnen →
+              </Link>
+            </>
+          )}
         </p>
         {finding.actions.length === 0 ? (
           <p className="mb-3 text-sm text-neutral-500">Nog geen acties.</p>

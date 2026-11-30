@@ -82,7 +82,13 @@ export async function setProcessLinks(id: string, formData: FormData): Promise<A
 
 // ── Processtappen ─────────────────────────────────────────────
 
-const stepSchema = z.object({ name: requiredText(200), description: optionalText });
+const stepSchema = z.object({
+  name: requiredText(200),
+  description: optionalText,
+  term: optionalText,
+  // Alleen een pad binnen de app (bijv. "/meldingen"), geen externe adressen.
+  imsLink: optionalText.refine((v) => !v || /^\/(?!\/)[^\s\\]*$/.test(v), "Vul een scherm in het IMS in dat begint met /, bijv. /meldingen."),
+});
 
 export async function createStep(processId: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {

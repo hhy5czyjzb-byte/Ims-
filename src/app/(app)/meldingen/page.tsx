@@ -27,6 +27,7 @@ import { BarList, ChartCard, Columns, SegmentBar, lastMonths, monthKey } from "@
 import { ReportForm } from "@/components/report-form";
 import { createReport } from "./actions";
 import { Filters } from "@/components/mobile-filters";
+import { deviationProcessHref } from "@/lib/deviation-process-link";
 
 export const metadata = { title: "Meldingen" };
 
@@ -70,9 +71,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const periods = months.map((m) => ({ label: m.label, title: m.title }));
   const base = (extra: Record<string, string>) => `/meldingen?${new URLSearchParams({ groep: group.key, ...extra }).toString()}`;
 
-  const [openPerType, lookups] = await Promise.all([
+  const [openPerType, lookups, processHref] = await Promise.all([
     prisma.report.groupBy({ by: ["type"], where: { status: { in: ["NEW", "IN_PROGRESS"] } }, _count: true }),
     getLookups(),
+    deviationProcessHref(),
   ]);
   const openIn = (types: ReportType[]) => openPerType.filter((g) => types.includes(g.type)).reduce((n, g) => n + g._count, 0);
 
@@ -84,6 +86,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         description={group.description}
         actions={
           <>
+            {processHref && (
+              <Link href={processHref} className="btn-secondary">
+                Werkwijze en termijnen
+              </Link>
+            )}
             {canManage && (
               <Link href="/meldingen/import" className="btn-secondary">
                 Importeren uit Excel

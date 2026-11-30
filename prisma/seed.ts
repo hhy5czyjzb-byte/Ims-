@@ -312,6 +312,7 @@ async function main() {
   await seedChoiceLists();
   await seedSupplierCriteria();
   await seedContextNormLinks();
+  await seedDeviationProcess();
   if (await migrateReportPhotos()) console.log("Seed: foto's van het CO2-jaarverslag naar de teksten verplaatst.");
   console.log("Seed klaar.");
 }
@@ -387,6 +388,46 @@ async function seedContextNormLinks() {
     if (reqs.length) await prisma.contextNormLink.createMany({ data: reqs.map((r) => ({ requirementId: r.id })), skipDuplicates: true });
   }
   await prisma.appSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
+}
+
+/**
+ * Eerste proces in de module Processen: "Afwijkingen en corrigerende maatregelen" (de procedure, zoals het in het IMS werkt),
+ * met stappen, termijnen en RACI. Eén keer (marker = id van het proces); daarna beheert QHSE het in de app, en een
+ * verwijderd proces komt niet terug. Geen persoonsgegevens: RACI op functie, proceseigenaar leeg.
+ */
+async function seedDeviationProcess() {
+  const { DEVIATION_PROCESS_KEY, DEVIATION_PROCESS, DEVIATION_STEPS, DEVIATION_FUNCTIONS, DEVIATION_REQUIREMENTS } =
+    await import("../src/lib/deviation-process");
+  if (await prisma.appSetting.findUnique({ where: { key: DEVIATION_PROCESS_KEY } })) return;
+  const fn = new Map<string, string>();
+  for (const name of DEVIATION_FUNCTIONS) fn.set(name, (await prisma.jobFunction.upsert({ where: { name }, update: {}, create: { name } })).id);
+  const requirements: { id: string }[] = [];
+  for (const [code, clause] of DEVIATION_REQUIREMENTS) {
+    const req = await prisma.normRequirement.findFirst({ where: { clause, norm: { code } }, select: { id: true } });
+    if (req) requirements.push(req);
+  }
+  const created = await prisma.process.create({
+    data: { ...DEVIATION_PROCESS, sortOrder: 1, requirements: { connect: requirements } },
+  });
+  for (const [i, s] of DEVIATION_STEPS.entries()) {
+    await prisma.processStep.create({
+      data: {
+        processId: created.id,
+        sortOrder: (i + 1) * 10,
+        name: s.name,
+        description: s.description,
+        term: s.term,
+        imsLink: s.imsLink,
+        raci: { create: s.raci.map((r) => ({ type: r.type, jobFunctionId: fn.get(r.fn)!, note: r.note ?? null })) },
+      },
+    });
+  }
+  await prisma.appSetting.upsert({
+    where: { key: DEVIATION_PROCESS_KEY },
+    create: { key: DEVIATION_PROCESS_KEY, value: created.id },
+    update: { value: created.id },
+  });
+  console.log("Seed: proces afwijkingen en corrigerende maatregelen…");
 }
 
 /** Keuzelijsten (Stamgegevens): standaardwaarden alleen voor lijsten die nog helemaal leeg zijn. */
