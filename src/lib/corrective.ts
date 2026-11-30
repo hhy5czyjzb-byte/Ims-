@@ -15,18 +15,39 @@ export function rootCauseProblem(kind: ActionKind, rootCause: string | null | un
   return null;
 }
 
+type FindingForClose = {
+  classification: FindingClass;
+  rootCause: string | null;
+  actions: { status: string; kind: ActionKind; rootCause?: string | null }[];
+};
+
+/**
+ * De oorzaak(analyse) van een bevinding: wordt vastgelegd bij de corrigerende maatregel(en) — niet nog eens bij de
+ * bevinding. Een oorzaak die vroeger bij de bevinding zelf is ingevuld telt ook mee.
+ */
+export function findingRootCauses(f: FindingForClose): string[] {
+  const causes = [f.rootCause, ...f.actions.filter((a) => a.kind === "CORRECTIVE" && a.status !== "CANCELLED").map((a) => a.rootCause)]
+    .map((c) => c?.trim())
+    .filter((c): c is string => !!c);
+  return [...new Set(causes)];
+}
+
 /**
  * Redenen waarom een auditbevinding nog niet kan worden afgehandeld (leeg = mag).
- * Major/minor: oorzaakanalyse én minstens één corrigerende maatregel; alle acties gereed of vervallen.
+ * Major/minor: minstens één corrigerende maatregel met een oorzaak (de oorzaakanalyse staat bij de actie); alle acties
+ * gereed of vervallen.
  */
-export function findingCloseProblems(f: { classification: FindingClass; rootCause: string | null; actions: { status: string; kind: ActionKind }[] }): string[] {
+export function findingCloseProblems(f: FindingForClose): string[] {
   const problems: string[] = [];
   const open = f.actions.filter((a) => a.status === "OPEN" || a.status === "IN_PROGRESS").length;
   if (open) problems.push(`Er staan nog ${open} actie(s) open; rond die eerst af (of zet ze op 'Vervallen').`);
   if (f.classification !== "OBSERVATION") {
-    if (!f.rootCause?.trim()) problems.push("Leg eerst de oorzaakanalyse vast; die is verplicht bij een major of minor.");
     if (!f.actions.some((a) => a.kind === "CORRECTIVE" && a.status !== "CANCELLED"))
-      problems.push("Voeg een corrigerende maatregel toe die de oorzaak wegneemt (een correctie alleen is niet genoeg bij een major of minor).");
+      problems.push(
+        "Voeg een corrigerende maatregel toe die de oorzaak wegneemt, met de oorzaak erbij (een correctie alleen is niet genoeg bij een major of minor).",
+      );
+    else if (!findingRootCauses(f).length)
+      problems.push("Vul bij de corrigerende maatregel de oorzaak in (de oorzaakanalyse); die is verplicht bij een major of minor.");
   }
   return problems;
 }

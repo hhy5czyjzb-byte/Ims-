@@ -7,7 +7,7 @@ import { can } from "@/lib/rbac";
 import { compareRequirementFlat, getLookups } from "@/lib/lookups";
 import { formatDate, formatDateTime, isOverdue, toDateInput } from "@/lib/format";
 import { auditCode, findingCode } from "@/lib/audit-plan";
-import { findingCloseProblems } from "@/lib/corrective";
+import { findingCloseProblems, findingRootCauses } from "@/lib/corrective";
 import {
   ACTION_KIND_LABEL,
   ACTION_PRIORITY_LABEL,
@@ -42,6 +42,8 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
   const code = findingCode(finding.audit.number, finding.number);
   const late = finding.status === "OPEN" && isOverdue(finding.dueDate);
   const closeProblems = findingCloseProblems(finding);
+  const causes = findingRootCauses(finding);
+  const correctiveWithCause = finding.actions.filter((a) => a.kind === "CORRECTIVE" && a.status !== "CANCELLED" && a.rootCause?.trim());
 
   const [lookups, processHref] = await Promise.all([getLookups(), deviationProcessHref()]);
   const requirementOptions = canEdit
@@ -93,14 +95,28 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
         <section className="card text-sm lg:col-span-2">
           <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Bevinding</div>
           <p className="mt-1 whitespace-pre-line">{finding.description}</p>
-          <div className="mt-4 text-xs font-semibold tracking-wide text-neutral-500 uppercase">Oorzaakanalyse</div>
-          <p className="mt-1 whitespace-pre-line">
-            {finding.rootCause || (
-              <span className={finding.classification === "OBSERVATION" ? "text-neutral-400" : "text-brand-red"}>
-                Nog niet vastgelegd{finding.classification !== "OBSERVATION" && " — verplicht vóór afhandeling"}
-              </span>
-            )}
-          </p>
+          <div className="mt-4 text-xs font-semibold tracking-wide text-neutral-500 uppercase">Oorzaak (uit de corrigerende maatregelen)</div>
+          {causes.length ? (
+            <ul className="mt-1 space-y-1">
+              {correctiveWithCause.map((a) => (
+                <li key={a.id} className="whitespace-pre-line">
+                  {a.rootCause}{" "}
+                  <Link href={`/acties/${a.id}`} className="text-xs">
+                    (actie #{a.number})
+                  </Link>
+                </li>
+              ))}
+              {finding.rootCause?.trim() && !correctiveWithCause.some((a) => a.rootCause?.trim() === finding.rootCause?.trim()) && (
+                <li className="whitespace-pre-line">{finding.rootCause}</li>
+              )}
+            </ul>
+          ) : (
+            <p className={`mt-1 ${finding.classification === "OBSERVATION" ? "text-neutral-400" : "text-brand-red"}`}>
+              {finding.classification === "OBSERVATION"
+                ? "Niet nodig bij een observatie."
+                : "Nog geen oorzaak. Vul die in bij de corrigerende maatregel hieronder — verplicht vóór afhandeling."}
+            </p>
+          )}
         </section>
         <section className="card text-sm">
           <dl className="grid grid-cols-[7rem_1fr] gap-y-1.5">
@@ -132,8 +148,8 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
       <section className="card mt-4">
         <h2 className="mb-1">Correcties en corrigerende maatregelen</h2>
         <p className="mb-3 text-sm text-neutral-600">
-          <b>Correctie</b>: het directe probleem oplossen. <b>Corrigerende maatregel</b>: de oorzaak wegnemen zodat het niet terugkomt (oorzaakanalyse
-          verplicht). Bij een major of minor is minstens één corrigerende maatregel nodig.
+          <b>Correctie</b>: het directe probleem oplossen. <b>Corrigerende maatregel</b>: de oorzaak wegnemen zodat het niet terugkomt; de oorzaak
+          (oorzaakanalyse) vul je in bij die maatregel. Bij een major of minor is minstens één corrigerende maatregel met oorzaak nodig.
           {processHref && (
             <>
               {" "}
@@ -215,12 +231,12 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
             </Field>
             <SubmitButton variant="secondary">Actie toevoegen</SubmitButton>
             <Field
-              label="Oorzaak (root cause) — bij een corrigerende maatregel"
+              label="Oorzaak (oorzaakanalyse) — verplicht bij een corrigerende maatregel"
               className="md:col-span-6"
               hint={
                 finding.rootCause
-                  ? "Leeg laten = de oorzaakanalyse van de bevinding wordt overgenomen."
-                  : "Of vul eerst de oorzaakanalyse bij de bevinding in (hieronder)."
+                  ? "Leeg laten = de oorzaak die eerder bij de bevinding is ingevuld wordt overgenomen."
+                  : "Waarom is dit gebeurd? Bijv. met 5× waarom."
               }
             >
               <textarea name="rootCause" rows={2} className="input" placeholder={finding.rootCause ?? "Welke oorzaak neemt deze maatregel weg?"} />
@@ -231,7 +247,7 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
 
       {canEdit && (
         <div className="mt-6">
-          <Disclosure summary="Bevinding wijzigen" open={!finding.rootCause && finding.classification !== "OBSERVATION" && finding.status === "OPEN"}>
+          <Disclosure summary="Bevinding wijzigen">
             <Form key={finding.updatedAt.toISOString()} action={updateFinding.bind(null, id, findingId)} className="grid gap-3 md:grid-cols-4">
               <Field label="Classificatie">
                 <Select name="classification" options={options(FINDING_CLASS_LABEL)} defaultValue={finding.classification} />
@@ -245,15 +261,11 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
               <Field label="Bevinding" className="md:col-span-4">
                 <textarea name="description" required rows={3} defaultValue={finding.description} className="input" />
               </Field>
-              <Field label="Oorzaakanalyse" className="md:col-span-4">
-                <textarea
-                  name="rootCause"
-                  rows={3}
-                  defaultValue={finding.rootCause ?? ""}
-                  className="input"
-                  placeholder="Waarom is dit gebeurd? (bijv. 5×waarom)"
-                />
-              </Field>
+              {finding.rootCause && (
+                <Field label="Oorzaak (oud veld)" className="md:col-span-4" hint="Vul de oorzaak voortaan in bij de corrigerende maatregel. Leegmaken mag.">
+                  <textarea name="rootCause" rows={2} defaultValue={finding.rootCause} className="input" />
+                </Field>
+              )}
               <div className="md:col-span-4">
                 <SubmitButton>Opslaan</SubmitButton>
               </div>

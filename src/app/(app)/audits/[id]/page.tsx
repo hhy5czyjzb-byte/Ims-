@@ -268,9 +268,6 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
               <Field label="Bevinding" className="md:col-span-4">
                 <textarea name="description" required rows={3} className="input" placeholder="Wat is er vastgesteld, met objectief bewijs" />
               </Field>
-              <Field label="Oorzaakanalyse (kan later)" className="md:col-span-4">
-                <textarea name="rootCause" rows={2} className="input" />
-              </Field>
               <div className="md:col-span-4">
                 <SubmitButton>Bevinding opslaan</SubmitButton>
               </div>

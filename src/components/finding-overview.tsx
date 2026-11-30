@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { findingCode } from "@/lib/audit-plan";
-import { findingCloseProblems } from "@/lib/corrective";
+import { findingCloseProblems, findingRootCauses } from "@/lib/corrective";
 import { AUDIT_TYPE_SHORT, FINDING_CLASS_CLASS, FINDING_CLASS_LABEL } from "@/lib/labels";
 import { Badge, EmptyState, Field } from "@/components/ui";
 import { BarList, ChartCard, Columns, SegmentBar, lastMonths, monthKey } from "@/components/charts";
@@ -44,14 +44,14 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
         status: true,
         rootCause: true,
         audit: { select: { plannedDate: true, type: true } },
-        actions: { select: { status: true, kind: true } },
+        actions: { select: { status: true, kind: true, rootCause: true } },
       },
     }),
   ]);
   const open = all.filter((f) => f.status === "OPEN");
   const recent = all.filter((f) => f.audit.plannedDate >= yearAgo && f.audit.plannedDate <= now);
   const ncOpen = open.filter((f) => f.classification !== "OBSERVATION");
-  const noCause = ncOpen.filter((f) => !f.rootCause?.trim()).length;
+  const noCause = ncOpen.filter((f) => findingRootCauses(f).length === 0).length;
   const noCorrective = ncOpen.filter((f) => !f.actions.some((a) => a.kind === "CORRECTIVE" && a.status !== "CANCELLED")).length;
   const ready = open.filter((f) => findingCloseProblems(f).length === 0).length;
 
@@ -66,7 +66,7 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
           tone={open.some((f) => f.classification === "MAJOR") ? "text-brand-red" : ""}
         />
         <Tile href={base({})} n={open.filter((f) => f.classification === "MINOR").length} label="minor open" />
-        <Tile href={base({})} n={noCause} label="major/minor zonder oorzaakanalyse" tone={noCause ? "text-amber-700" : ""} />
+        <Tile href={base({})} n={noCause} label="major/minor zonder oorzaak (bij de maatregel)" tone={noCause ? "text-amber-700" : ""} />
         <Tile href={base({})} n={noCorrective} label="zonder corrigerende maatregel" tone={noCorrective ? "text-brand-red" : ""} />
         <Tile href={base({})} n={ready} label="klaar om af te handelen" tone={ready ? "text-green-700" : ""} />
       </section>
@@ -165,8 +165,10 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
                       <Badge className={FINDING_CLASS_CLASS[f.classification]}>{FINDING_CLASS_LABEL[f.classification]}</Badge>
                     </td>
                     <td className="max-w-56 text-xs">
-                      {f.rootCause ? (
-                        <span title={f.rootCause}>{f.rootCause.length > 80 ? `${f.rootCause.slice(0, 80)}…` : f.rootCause}</span>
+                      {findingRootCauses(f).length ? (
+                        <span title={findingRootCauses(f).join("\n")}>
+                          {findingRootCauses(f)[0].length > 80 ? `${findingRootCauses(f)[0].slice(0, 80)}…` : findingRootCauses(f)[0]}
+                        </span>
                       ) : f.classification === "OBSERVATION" ? (
                         <span className="text-neutral-400">n.v.t.</span>
                       ) : (
@@ -209,8 +211,8 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
         </div>
       )}
       <p className="mt-2 text-xs text-neutral-500">
-        CM = corrigerende maatregel (neemt de oorzaak weg). Bij een major of minor zijn een oorzaakanalyse en minstens één corrigerende maatregel nodig; de
-        bevinding handel je af bij de audit.
+        CM = corrigerende maatregel (neemt de oorzaak weg). Bij een major of minor is minstens één corrigerende maatregel nodig; de oorzaak (oorzaakanalyse) vul
+        je bij die maatregel in. De bevinding handel je af bij de audit.
       </p>
     </>
   );

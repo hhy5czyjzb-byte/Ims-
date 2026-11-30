@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findingCloseProblems, rootCauseProblem } from "@/lib/corrective";
+import { findingCloseProblems, findingRootCauses, rootCauseProblem } from "@/lib/corrective";
 import { smartCheck } from "@/lib/objectives";
 
 test("oorzaak verplicht bij corrigerende maatregel, niet bij andere acties", () => {
@@ -12,13 +12,21 @@ test("oorzaak verplicht bij corrigerende maatregel, niet bij andere acties", () 
   assert.equal(rootCauseProblem("IMPROVEMENT", null), null);
 });
 
-test("bevinding afhandelen: major/minor vraagt oorzaak én corrigerende maatregel", () => {
-  const base = { classification: "MINOR" as const, rootCause: "Oorzaak", actions: [{ status: "DONE", kind: "CORRECTIVE" as const }] };
+test("bevinding afhandelen: major/minor vraagt een corrigerende maatregel mét oorzaak (bij de actie)", () => {
+  const base = {
+    classification: "MINOR" as const,
+    rootCause: null,
+    actions: [{ status: "DONE", kind: "CORRECTIVE" as const, rootCause: "Werkinstructie ontbrak" }],
+  };
   assert.deepEqual(findingCloseProblems(base), []);
-  assert.equal(findingCloseProblems({ ...base, rootCause: null }).length, 1);
-  assert.equal(findingCloseProblems({ ...base, actions: [{ status: "DONE", kind: "CORRECTION" }] }).length, 1);
-  assert.equal(findingCloseProblems({ ...base, actions: [{ status: "OPEN", kind: "CORRECTIVE" }] }).length, 1);
-  assert.equal(findingCloseProblems({ ...base, actions: [{ status: "CANCELLED", kind: "CORRECTIVE" }] }).length, 1);
+  assert.deepEqual(findingRootCauses(base), ["Werkinstructie ontbrak"]);
+  // oorzaak niet bij de actie en niet bij de bevinding
+  assert.match(findingCloseProblems({ ...base, actions: [{ status: "DONE", kind: "CORRECTIVE", rootCause: null }] })[0], /oorzaak/);
+  // een oorzaak die vroeger bij de bevinding is ingevuld telt ook
+  assert.deepEqual(findingCloseProblems({ ...base, rootCause: "Oud", actions: [{ status: "DONE", kind: "CORRECTIVE", rootCause: null }] }), []);
+  assert.equal(findingCloseProblems({ ...base, actions: [{ status: "DONE", kind: "CORRECTION", rootCause: null }] }).length, 1);
+  assert.equal(findingCloseProblems({ ...base, actions: [{ status: "OPEN", kind: "CORRECTIVE", rootCause: "x" }] }).length, 1);
+  assert.equal(findingCloseProblems({ ...base, actions: [{ status: "CANCELLED", kind: "CORRECTIVE", rootCause: "x" }] }).length, 1);
   // observatie: geen oorzaak of corrigerende maatregel nodig
   assert.deepEqual(findingCloseProblems({ classification: "OBSERVATION", rootCause: null, actions: [] }), []);
 });

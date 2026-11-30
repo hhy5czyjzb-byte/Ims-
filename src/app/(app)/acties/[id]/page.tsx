@@ -18,7 +18,7 @@ import { reportDisplayCode } from "@/lib/reports";
 import { Badge, Disclosure, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
-import { deleteAction, setActionStatus, updateAction } from "../actions";
+import { deleteAction, setActionRootCause, setActionStatus, updateAction } from "../actions";
 import { Form } from "@/components/form";
 
 const NEXT_STATUS: Partial<Record<ActionStatus, { status: ActionStatus; label: string }[]>> = {
@@ -99,9 +99,24 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
           {(action.rootCause || action.kind === "CORRECTIVE") && (
             <>
               <h2 className="mt-5 mb-2">Oorzaak (root cause)</h2>
-              <p className="whitespace-pre-line">
-                {action.rootCause || <span className="font-medium text-brand-red">Nog niet vastgelegd — verplicht bij een corrigerende maatregel.</span>}
-              </p>
+              {action.rootCause ? (
+                <p className="whitespace-pre-line">{action.rootCause}</p>
+              ) : editable ? (
+                <Form action={setActionRootCause.bind(null, action.id)} className="space-y-2 print:hidden">
+                  <p className="text-sm font-medium text-brand-red">Nog niet vastgelegd — verplicht bij een corrigerende maatregel.</p>
+                  <textarea
+                    name="rootCause"
+                    required
+                    rows={3}
+                    maxLength={10000}
+                    className="input"
+                    placeholder="Waarom is het gebeurd? Welke oorzaak neemt deze maatregel weg? (bijv. 5× waarom)"
+                  />
+                  <SubmitButton>Oorzaak opslaan</SubmitButton>
+                </Form>
+              ) : (
+                <p className="font-medium text-brand-red">Nog niet vastgelegd — verplicht bij een corrigerende maatregel.</p>
+              )}
             </>
           )}
           {action.result && (

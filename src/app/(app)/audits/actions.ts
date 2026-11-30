@@ -262,7 +262,7 @@ export async function createFinding(auditId: string, formData: FormData): Promis
 async function loadFinding(auditId: string, findingId: string) {
   const finding = await prisma.auditFinding.findFirst({
     where: { id: findingId, auditId },
-    include: { audit: { include: { norms: { select: { id: true } } } }, actions: { select: { status: true, kind: true } } },
+    include: { audit: { include: { norms: { select: { id: true } } } }, actions: { select: { status: true, kind: true, rootCause: true } } },
   });
   if (!finding) throw new UserError("Bevinding niet gevonden.");
   return finding;

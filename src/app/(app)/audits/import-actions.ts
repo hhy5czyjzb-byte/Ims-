@@ -114,7 +114,7 @@ export async function importAuditWorkbook(input: unknown): Promise<{ error?: str
           const requirementId = reqIds.get(i.clause)!;
           const action = i.action;
           // Observatie of verbetermogelijkheid met een uitgevoerde maatregel is afgehandeld; een major/minor blijft open
-          // tot de oorzaakanalyse is vastgelegd (zoals bij elke auditbevinding).
+          // tot bij de corrigerende maatregel de oorzaak is ingevuld (zoals bij elke auditbevinding).
           const closed = i.finding.classification === "OBSERVATION" && !!action?.done;
           const finding = await tx.auditFinding.create({
             data: {

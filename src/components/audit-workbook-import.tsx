@@ -126,8 +126,8 @@ export function AuditWorkbookImport() {
             </ul>
           )}
           <p className="text-xs text-neutral-500">
-            De audit wordt een gewone audit in de app. Major/minor-bevindingen blijven open tot de oorzaakanalyse is vastgelegd; observaties met een afgeronde
-            maatregel worden afgehandeld. De scores uit Deel 2 worden niet overgenomen.
+            De audit wordt een gewone audit in de app. Major/minor-bevindingen blijven open tot de oorzaak is ingevuld bij de corrigerende maatregel (actie);
+            observaties met een afgeronde maatregel worden afgehandeld. De scores uit Deel 2 worden niet overgenomen.
           </p>
           <button type="button" className="btn" disabled={busy} onClick={run}>
             Audit inlezen

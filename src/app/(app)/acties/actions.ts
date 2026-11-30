@@ -88,6 +88,28 @@ export async function updateAction(id: string, formData: FormData): Promise<Acti
   });
 }
 
+/** Alleen de oorzaak (oorzaakanalyse) van een actie vastleggen, zonder het hele wijzigformulier (bijv. bij een corrigerende maatregel uit een audit). */
+export async function setActionRootCause(id: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const { user, action } = await loadEditable(id);
+    const { rootCause } = parseForm(z.object({ rootCause: requiredText(10_000) }), formData);
+    await prisma.action.update({ where: { id }, data: { rootCause } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Action",
+      entityId: id,
+      summary: `Oorzaak vastgelegd bij actie #${action.number}`,
+      details: { rootCause },
+    });
+    revalidatePath("/acties");
+    revalidatePath(`/acties/${id}`);
+    revalidatePath("/audits", "layout");
+    revalidatePath("/meldingen", "layout");
+    revalidatePath("/");
+  });
+}
+
 export async function setActionStatus(id: string, status: ActionStatus): Promise<ActionResult> {
   return safeAction(async () => {
     const { user, action } = await loadEditable(id);
