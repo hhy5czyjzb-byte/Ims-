@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { findingCloseProblems, findingRootCauses, rootCauseProblem } from "@/lib/corrective";
 import { smartCheck } from "@/lib/objectives";
 
-test("oorzaak verplicht bij corrigerende maatregel, niet bij andere acties", () => {
+test("oorzaak verplicht om een corrigerende maatregel op Gereed te zetten, niet bij aanmaken of andere acties", () => {
+  assert.equal(rootCauseProblem("CORRECTIVE", null, "OPEN"), null);
+  assert.equal(rootCauseProblem("CORRECTIVE", null, "IN_PROGRESS"), null);
+  assert.ok(rootCauseProblem("CORRECTIVE", null, "DONE"));
   assert.ok(rootCauseProblem("CORRECTIVE", null));
   assert.ok(rootCauseProblem("CORRECTIVE", "  "));
   assert.equal(rootCauseProblem("CORRECTIVE", "Werkinstructie ontbrak"), null);

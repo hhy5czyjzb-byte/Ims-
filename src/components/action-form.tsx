@@ -45,7 +45,7 @@ export function ActionForm({
       <Field
         label="Oorzaak (root cause)"
         className="md:col-span-4"
-        hint="Verplicht bij een corrigerende maatregel: welke oorzaak neemt deze maatregel weg? Bij een correctie, taak of verbetering niet nodig."
+        hint="Bij een corrigerende maatregel: welke oorzaak neemt deze maatregel weg? Mag later; nodig om hem op Gereed te zetten. Bij een correctie, taak of verbetering niet nodig."
       >
         <textarea name="rootCause" rows={2} defaultValue={action?.rootCause ?? ""} className="input" />
       </Field>

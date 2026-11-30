@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ActionPriority, AuditStatus, AuditType, ChecklistResult, FindingClass, FindingStatus, Prisma } from "@prisma/client";
-import { findingCloseProblems, rootCauseProblem } from "@/lib/corrective";
+import { findingCloseProblems } from "@/lib/corrective";
 import { safeAction, UserError, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
@@ -333,6 +333,7 @@ const findingActionSchema = z.object({
   title: requiredText(300),
   kind: z.enum(["CORRECTION", "CORRECTIVE", "IMPROVEMENT"]).default("CORRECTIVE"),
   rootCause: optionalText,
+  description: optionalText,
   ownerId: optionalId,
   deadline: optionalDate,
   priority: z.enum(ActionPriority).default("MEDIUM"),
@@ -344,10 +345,9 @@ export async function createFindingAction(auditId: string, findingId: string, fo
     const user = await requirePermission("actions.create");
     const finding = await loadFinding(auditId, findingId);
     const parsed = parseForm(findingActionSchema, formData);
-    // Oorzaak: ingevuld bij de actie, anders die van de bevinding.
+    // De oorzaak vul je later in bij de actie (bij het aanmaken is die vaak nog niet bekend); een oorzaak die vroeger bij de
+    // bevinding is ingevuld wordt overgenomen.
     const data = { ...parsed, rootCause: parsed.rootCause ?? (parsed.kind === "CORRECTIVE" ? finding.rootCause : null) };
-    const problem = rootCauseProblem(data.kind, data.rootCause);
-    if (problem) throw new UserError(`${problem} Vul de oorzaakanalyse bij de bevinding of bij deze actie in.`);
     const action = await prisma.action.create({
       data: {
         ...data,

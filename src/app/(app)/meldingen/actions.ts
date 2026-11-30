@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { ActionKind, ActionPriority, Prisma, ReportOrigin, ReportSeverity, ReportType } from "@prisma/client";
-import { rootCauseProblem } from "@/lib/corrective";
 import { safeAction, UserError, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
 import { requirePermission, requireUser } from "@/lib/auth";
@@ -256,8 +255,6 @@ export async function createReportAction(id: string, formData: FormData): Promis
     const { report } = await loadEditable(id);
     const parsed = parseForm(actionSchema, formData);
     const data = { ...parsed, rootCause: parsed.rootCause ?? (parsed.kind === "CORRECTIVE" ? report.rootCause : null) };
-    const problem = rootCauseProblem(data.kind, data.rootCause);
-    if (problem) throw new UserError(`${problem} Vul de oorzaakanalyse bij de melding of bij deze actie in.`);
     const action = await prisma.action.create({
       data: {
         ...data,

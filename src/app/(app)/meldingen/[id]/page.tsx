@@ -292,7 +292,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 />
               </Field>
               <Field
-                label="Oorzaak (root cause) — verplicht bij een corrigerende maatregel"
+                label="Oorzaak (root cause) — mag ook later; nodig om een corrigerende maatregel op Gereed te zetten"
                 className="md:col-span-4"
                 hint={r.rootCause ? "Leeg laten = de oorzaakanalyse van de melding wordt overgenomen." : undefined}
               >

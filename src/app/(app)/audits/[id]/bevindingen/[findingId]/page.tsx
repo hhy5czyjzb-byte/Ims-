@@ -149,7 +149,8 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
         <h2 className="mb-1">Correcties en corrigerende maatregelen</h2>
         <p className="mb-3 text-sm text-neutral-600">
           <b>Correctie</b>: het directe probleem oplossen. <b>Corrigerende maatregel</b>: de oorzaak wegnemen zodat het niet terugkomt; de oorzaak
-          (oorzaakanalyse) vul je in bij die maatregel. Bij een major of minor is minstens één corrigerende maatregel met oorzaak nodig.
+          (oorzaakanalyse) vul je later in bij die maatregel, als die bekend is. Bij een major of minor is minstens één corrigerende maatregel met oorzaak
+          nodig.
           {processHref && (
             <>
               {" "}
@@ -230,16 +231,14 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
               <Select name="priority" options={options(ACTION_PRIORITY_LABEL)} defaultValue={finding.classification === "MAJOR" ? "HIGH" : "MEDIUM"} />
             </Field>
             <SubmitButton variant="secondary">Actie toevoegen</SubmitButton>
-            <Field
-              label="Oorzaak (oorzaakanalyse) — verplicht bij een corrigerende maatregel"
-              className="md:col-span-6"
-              hint={
-                finding.rootCause
-                  ? "Leeg laten = de oorzaak die eerder bij de bevinding is ingevuld wordt overgenomen."
-                  : "Waarom is dit gebeurd? Bijv. met 5× waarom."
-              }
-            >
-              <textarea name="rootCause" rows={2} className="input" placeholder={finding.rootCause ?? "Welke oorzaak neemt deze maatregel weg?"} />
+            <Field label="Omschrijving (optioneel)" className="md:col-span-6">
+              <textarea
+                name="description"
+                rows={2}
+                maxLength={5000}
+                className="input"
+                placeholder="Wat houdt de maatregel in? De oorzaak vul je later bij de actie in."
+              />
             </Field>
           </Form>
         )}

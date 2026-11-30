@@ -103,7 +103,7 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
                 <p className="whitespace-pre-line">{action.rootCause}</p>
               ) : editable ? (
                 <Form action={setActionRootCause.bind(null, action.id)} className="space-y-2 print:hidden">
-                  <p className="text-sm font-medium text-brand-red">Nog niet vastgelegd — verplicht bij een corrigerende maatregel.</p>
+                  <p className="text-sm font-medium text-brand-red">Nog niet vastgelegd — nodig om deze corrigerende maatregel op Gereed te zetten.</p>
                   <textarea
                     name="rootCause"
                     required
@@ -115,7 +115,7 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
                   <SubmitButton>Oorzaak opslaan</SubmitButton>
                 </Form>
               ) : (
-                <p className="font-medium text-brand-red">Nog niet vastgelegd — verplicht bij een corrigerende maatregel.</p>
+                <p className="font-medium text-brand-red">Nog niet vastgelegd — nodig om deze corrigerende maatregel op Gereed te zetten.</p>
               )}
             </>
           )}

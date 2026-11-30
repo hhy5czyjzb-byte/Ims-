@@ -4,14 +4,15 @@ import type { ActionKind, FindingClass } from "@prisma/client";
  * Correctie vs. corrigerende maatregel (ISO 9001/14001 §10.2):
  * - correctie = het directe probleem oplossen (symptoom);
  * - corrigerende maatregel = de oorzaak wegnemen zodat het niet terugkomt → oorzaakanalyse (root cause) verplicht.
- * Voor taken en verbeteringen is een oorzaak niet nodig.
+ * Voor taken en verbeteringen is een oorzaak niet nodig. De oorzaak mag later worden ingevuld (bij het aanmaken is die vaak
+ * nog niet bekend); hij is verplicht om een corrigerende maatregel op Gereed te zetten.
  */
 export const requiresRootCause = (kind: ActionKind) => kind === "CORRECTIVE";
 
-/** Controle bij opslaan van een actie; geeft een foutmelding of null. */
-export function rootCauseProblem(kind: ActionKind, rootCause: string | null | undefined): string | null {
-  if (requiresRootCause(kind) && !rootCause?.trim())
-    return "Leg bij een corrigerende maatregel de oorzaak (root cause) vast: welke oorzaak neemt deze maatregel weg?";
+/** Controle bij opslaan van een actie: een corrigerende maatregel op Gereed zetten kan pas met een oorzaak. Foutmelding of null. */
+export function rootCauseProblem(kind: ActionKind, rootCause: string | null | undefined, status: string = "DONE"): string | null {
+  if (status === "DONE" && requiresRootCause(kind) && !rootCause?.trim())
+    return "Vul eerst de oorzaak (root cause) in voordat je deze corrigerende maatregel op Gereed zet: welke oorzaak neemt de maatregel weg?";
   return null;
 }
 
