@@ -109,7 +109,7 @@ export function RiskForm({
         <input name="reviewDate" type="date" defaultValue={toDateInput(risk?.reviewDate)} className="input" />
       </Field>
       <Field label="Opmerking" className="md:col-span-2">
-        <input name="notes" maxLength={2000} defaultValue={risk?.notes ?? ""} className="input" />
+        <textarea rows={1} name="notes" maxLength={2000} defaultValue={risk?.notes ?? ""} className="input" />
       </Field>
       <Field label="BU's (leeg = groep / bedrijfsbreed)" className="md:col-span-2" group>
         <CheckboxPicker

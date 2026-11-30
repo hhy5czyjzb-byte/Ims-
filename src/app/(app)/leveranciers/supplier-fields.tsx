@@ -44,7 +44,7 @@ export function SupplierFields({ s, disciplines }: { s?: Supplier; disciplines: 
         <input name="phone" maxLength={50} defaultValue={s?.phone ?? ""} className="input" />
       </Field>
       <Field label="Opmerkingen" className="md:col-span-2">
-        <input name="notes" maxLength={2000} defaultValue={s?.notes ?? ""} className="input" />
+        <textarea rows={1} name="notes" maxLength={2000} defaultValue={s?.notes ?? ""} className="input" />
       </Field>
     </div>
   );

@@ -127,7 +127,8 @@ export function AspectAssessmentFields({
           <span className="mb-1 block text-xs text-neutral-600">
             Onderbouwing prio {signal && <span className="font-semibold text-amber-700">— {PRIORITY_SIGNAL_LABEL[signal].toLowerCase()}</span>}
           </span>
-          <input
+          <textarea
+            rows={1}
             name="priorityRationale"
             maxLength={5000}
             defaultValue={defaults?.priorityRationale ?? ""}

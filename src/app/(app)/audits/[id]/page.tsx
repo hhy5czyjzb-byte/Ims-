@@ -452,7 +452,7 @@ function ChecklistTable({
                             defaultValue={item.notes ?? ""}
                             maxLength={5000}
                             rows={Math.min(14, Math.max(2, Math.ceil((item.notes?.length ?? 0) / 45) + (item.notes?.split("\n").length ?? 1) - 1))}
-                            className="input autogrow min-w-[18rem] py-1.5 text-sm"
+                            className="input min-w-[18rem] py-1.5 text-sm"
                             aria-label={`Toelichting ${item.requirement.clause}`}
                           />
                         ) : (

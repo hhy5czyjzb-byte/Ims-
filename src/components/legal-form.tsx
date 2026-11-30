@@ -81,10 +81,10 @@ export function LegalForm({
         <textarea name="description" rows={3} defaultValue={req?.description ?? ""} className="input" />
       </Field>
       <Field label="Bewijslast" className="md:col-span-2">
-        <input name="evidence" maxLength={5000} defaultValue={req?.evidence ?? ""} className="input" placeholder="bijv. metingen, registraties" />
+        <textarea rows={1} name="evidence" maxLength={5000} defaultValue={req?.evidence ?? ""} className="input" placeholder="bijv. metingen, registraties" />
       </Field>
       <Field label="Volgende stap" className="md:col-span-2">
-        <input name="nextStep" maxLength={5000} defaultValue={req?.nextStep ?? ""} className="input" />
+        <textarea rows={1} name="nextStep" maxLength={5000} defaultValue={req?.nextStep ?? ""} className="input" />
       </Field>
       <Field label="Eigenaar en frequentie (functie)" className="md:col-span-2">
         <input name="ownerText" maxLength={200} defaultValue={req?.ownerText ?? ""} className="input" placeholder="bijv. BU-directeur Afval, jaarlijks" />

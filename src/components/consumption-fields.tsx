@@ -145,7 +145,7 @@ export function ConsumptionFields({
       </label>
       <label className="block">
         <span className="label">Omschrijving / factuur</span>
-        <input name="description" maxLength={1000} defaultValue={defaults?.description ?? ""} className="input" />
+        <textarea rows={1} name="description" maxLength={1000} defaultValue={defaults?.description ?? ""} className="input" />
       </label>
     </>
   );

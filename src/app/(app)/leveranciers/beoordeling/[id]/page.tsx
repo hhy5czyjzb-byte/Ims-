@@ -429,7 +429,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                     </select>
                   </Field>
                   <Field label="Reden (verplicht als je afwijkt van het voorstel)" className="sm:col-span-2">
-                    <input name="verdictReason" maxLength={1000} className="input" />
+                    <textarea rows={1} name="verdictReason" maxLength={1000} className="input" />
                   </Field>
                   <div className="sm:col-span-3">
                     <SubmitButton confirm="Vrijgeven? Daarna is de beoordeling alleen-lezen.">Vrijgeven</SubmitButton>
@@ -438,7 +438,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                 {e.status === "SUBMITTED" && (
                   <Form action={returnEvaluation.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2 border-t border-neutral-100 pt-3">
                     <Field label="Terug naar de beoordelaar (reden)">
-                      <input name="reason" required maxLength={1000} className="input w-80" />
+                      <textarea rows={1} name="reason" required maxLength={1000} className="input w-80" />
                     </Field>
                     <SubmitButton variant="secondary">Terug naar concept</SubmitButton>
                   </Form>

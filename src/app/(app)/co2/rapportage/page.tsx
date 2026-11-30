@@ -182,7 +182,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                   <input name="approvedByText" required defaultValue="Directie" maxLength={200} className="input w-64" />
                 </Field>
                 <Field label="Opmerking (optioneel)">
-                  <input name="note" maxLength={2000} className="input w-72" />
+                  <textarea rows={1} name="note" maxLength={2000} className="input w-72" />
                 </Field>
                 <SubmitButton>Vaststellen</SubmitButton>
               </Form>

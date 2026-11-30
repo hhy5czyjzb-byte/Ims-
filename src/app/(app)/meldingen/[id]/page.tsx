@@ -222,7 +222,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
               <Disclosure compact summary="Afwijzen (niet terecht of dubbel)">
                 <Form action={setReportStatus.bind(null, id)} className="space-y-2">
                   <input type="hidden" name="status" value="REJECTED" />
-                  <input name="closingNote" required maxLength={2000} className="input" placeholder="Waarom wordt de melding afgewezen?" />
+                  <textarea rows={1} name="closingNote" required maxLength={2000} className="input" placeholder="Waarom wordt de melding afgewezen?" />
                   <SubmitButton variant="secondary">Afwijzen</SubmitButton>
                 </Form>
               </Disclosure>
@@ -299,7 +299,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 <textarea name="rootCause" rows={2} className="input" placeholder={r.rootCause ?? "Welke oorzaak neemt deze maatregel weg?"} />
               </Field>
               <Field label="Toelichting" className="md:col-span-3">
-                <input name="description" maxLength={5000} className="input" />
+                <textarea rows={1} name="description" maxLength={5000} className="input" />
               </Field>
               <div className="md:col-span-4">
                 <SubmitButton variant="secondary">Actie opslaan</SubmitButton>

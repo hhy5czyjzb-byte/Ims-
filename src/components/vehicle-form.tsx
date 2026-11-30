@@ -71,7 +71,7 @@ export function VehicleForm({
         <Select name="locationId" options={lookups.locations} defaultValue={v?.locationId} placeholder="—" />
       </Field>
       <Field label="Opmerkingen">
-        <input name="notes" maxLength={1000} defaultValue={v?.notes ?? ""} className="input" />
+        <textarea rows={1} name="notes" maxLength={1000} defaultValue={v?.notes ?? ""} className="input" />
       </Field>
       {v && (
         <label className="flex items-center gap-2 text-sm md:col-span-4">

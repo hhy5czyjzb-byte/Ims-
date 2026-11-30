@@ -119,7 +119,14 @@ export function ReportForm({
         </p>
       </fieldset>
       <Field label="Directe maatregel / correctie" className="md:col-span-3">
-        <input name="immediateAction" maxLength={5000} defaultValue={report?.immediateAction ?? ""} className="input" placeholder="Wat is er meteen gedaan?" />
+        <textarea
+          rows={1}
+          name="immediateAction"
+          maxLength={5000}
+          defaultValue={report?.immediateAction ?? ""}
+          className="input"
+          placeholder="Wat is er meteen gedaan?"
+        />
       </Field>
       <Field label="Melder (als het niet jijzelf bent)">
         <input name="reporterText" maxLength={200} defaultValue={report?.reporterText ?? ""} className="input" />
@@ -184,7 +191,7 @@ export function ReportForm({
             <input name="effectivenessCheckedAt" type="date" defaultValue={toDateInput(report?.effectivenessCheckedAt)} className="input" />
           </Field>
           <Field label="Toelichting effectiviteit" className="md:col-span-2">
-            <input name="effectivenessNote" maxLength={2000} defaultValue={report?.effectivenessNote ?? ""} className="input" />
+            <textarea rows={1} name="effectivenessNote" maxLength={2000} defaultValue={report?.effectivenessNote ?? ""} className="input" />
           </Field>
           {requirementGroups && (
             <Field label="Normeisen (bijv. ISO 9001 / 14001 §10.2)" className="md:col-span-4" group>

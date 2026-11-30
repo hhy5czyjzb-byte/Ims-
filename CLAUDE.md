@@ -101,6 +101,7 @@ public/brand                logo's (tijdelijk uit huisstijlblad; vervangen door 
 
 ## Conventies
 
+- **Tekstvelden**: velden waar lange tekst in kan (vanaf ± 1000 tekens: toelichting, bevinding, omschrijving, opmerking, maatregel) zijn altijd een `<textarea className="input">` (`rows={1}` als het er als één regel uit moet zien), nooit een `<input>`. Alle `textarea.input` groeien mee met de tekst (`field-sizing: content` in `globals.css`; `rows` = minimale hoogte, max. 32rem).
 - Code-identifiers Engels, alle UI-tekst Nederlands. Nieuwe enums krijgen labels in `src/lib/labels.ts`.
 - Datums: opslaan als UTC, tonen met `formatDate` (Europe/Amsterdam).
 - Geen geheimen in code of commits; alleen in `.env` (zie `.env.example`).

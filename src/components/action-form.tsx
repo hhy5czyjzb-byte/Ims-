@@ -73,7 +73,8 @@ export function ActionForm({
             <input name="verifiedAt" type="date" defaultValue={toDateInput(action.verifiedAt)} className="input" />
           </Field>
           <Field label="Uitkomst controle effectiviteit" className="md:col-span-3">
-            <input
+            <textarea
+              rows={1}
               name="verificationNote"
               maxLength={2000}
               defaultValue={action.verificationNote ?? ""}

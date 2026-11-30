@@ -53,7 +53,7 @@ export default async function RoundsPage() {
                 </select>
               </Field>
               <Field label="Opmerking">
-                <input name="notes" maxLength={1000} className="input" />
+                <textarea rows={1} name="notes" maxLength={1000} className="input" />
               </Field>
               <div className="sm:col-span-4">
                 <SubmitButton>Ronde openen ({criticalCount} kritische leveranciers)</SubmitButton>
@@ -111,7 +111,7 @@ export default async function RoundsPage() {
                               <input name="dueDate" type="date" defaultValue={toDateInput(r.dueDate)} className="input" />
                             </Field>
                             <Field label="Opmerking">
-                              <input name="notes" defaultValue={r.notes ?? ""} maxLength={1000} className="input" />
+                              <textarea rows={1} name="notes" defaultValue={r.notes ?? ""} maxLength={1000} className="input" />
                             </Field>
                             <SubmitButton variant="secondary">Opslaan</SubmitButton>
                           </Form>
