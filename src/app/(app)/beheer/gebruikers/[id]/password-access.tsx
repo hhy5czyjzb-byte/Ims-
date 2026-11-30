@@ -89,9 +89,12 @@ export function PasswordAccess(props: {
               </p>
             ) : (
               <>
-                {result.mailError && <p className="text-brand-red-dark">{result.mailError}</p>}
+                <p role="alert" className="rounded border border-amber-300 bg-amber-50 px-2 py-1 font-semibold text-amber-900">
+                  Let op: er is géén e-mail verstuurd. {result.mailError ?? "Er is nog geen mailserver ingesteld; stuur de link zelf door."}
+                </p>
                 <p>
-                  Stuur deze link naar {props.email} (geldig tot {fmt(result.expiresAt!)}, werkt één keer):
+                  Klik op <strong>Mail openen in Outlook</strong> (de tekst staat er al in) en verstuur hem, of kopieer de link. Stuur hem naar {props.email};
+                  geldig tot {fmt(result.expiresAt!)}, werkt één keer.
                 </p>
                 <input readOnly value={result.url} className="input font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
                 <div className="flex flex-wrap gap-2">
