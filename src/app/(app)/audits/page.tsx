@@ -70,6 +70,11 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
             <Link href="/audits/cyclus" className="btn-secondary">
               Auditplanning certificatiecyclus
             </Link>
+            {can(user.role, "audits.edit") && (
+              <Link href="/audits/import" className="btn-secondary">
+                Importeren uit Excel
+              </Link>
+            )}
           </>
         }
       />
