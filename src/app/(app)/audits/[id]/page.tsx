@@ -404,8 +404,8 @@ function ChecklistTable({
               <thead>
                 <tr>
                   <th className="w-20">Par.</th>
-                  <th>Eis</th>
-                  <th className="w-48">Resultaat</th>
+                  <th className="w-[34%]">Eis</th>
+                  <th className="w-40">Resultaat</th>
                   <th>Toelichting / bewijs</th>
                 </tr>
               </thead>
@@ -413,7 +413,7 @@ function ChecklistTable({
                 {g.items.map((item) => {
                   const fs = findingsByReq.get(item.requirementId) ?? [];
                   return (
-                    <tr key={item.id}>
+                    <tr key={item.id} className="align-top">
                       <td className="tabular-nums">{item.requirement.clause}</td>
                       <td>
                         <Link href={`/normen/${item.requirement.normId}/eisen/${item.requirementId}`} className="text-neutral-900">
@@ -432,7 +432,7 @@ function ChecklistTable({
                           <select
                             name={`result_${item.id}`}
                             defaultValue={item.result}
-                            className="input py-1.5"
+                            className="input w-full py-1.5"
                             aria-label={`Resultaat ${item.requirement.clause}`}
                           >
                             {options(CHECKLIST_RESULT_LABEL).map((o) => (
@@ -447,11 +447,12 @@ function ChecklistTable({
                       </td>
                       <td>
                         {editable ? (
-                          <input
+                          <textarea
                             name={`notes_${item.id}`}
                             defaultValue={item.notes ?? ""}
                             maxLength={5000}
-                            className="input py-1.5"
+                            rows={Math.min(14, Math.max(2, Math.ceil((item.notes?.length ?? 0) / 45) + (item.notes?.split("\n").length ?? 1) - 1))}
+                            className="input autogrow min-w-[18rem] py-1.5 text-sm"
                             aria-label={`Toelichting ${item.requirement.clause}`}
                           />
                         ) : (

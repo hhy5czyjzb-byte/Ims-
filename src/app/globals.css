@@ -243,6 +243,13 @@ main .grid > * {
   display: block;
 }
 
+/* Tekstvak dat meegroeit met de inhoud (Chrome/Edge; elders geldt het aantal regels uit `rows`). */
+textarea.autogrow {
+  field-sizing: content;
+  min-height: 3.5rem;
+  max-height: 28rem;
+}
+
 @media print {
   /* Pagina's met brede tabellen (8 kolommen of meer) liggend afdrukken. */
   @page breed {
