@@ -147,6 +147,12 @@ export function Sidebar({ user, viewAs }: { user: { name: string; roleLabel: str
               Uitloggen
             </button>
           )}
+          <div
+            className="mt-2 text-[11px] leading-tight text-neutral-400"
+            title={process.env.NEXT_PUBLIC_BUILD_COMMIT ? `Build ${process.env.NEXT_PUBLIC_BUILD_COMMIT}` : undefined}
+          >
+            IMS versie {process.env.NEXT_PUBLIC_APP_VERSION} · update {process.env.NEXT_PUBLIC_BUILD_DATE}
+          </div>
         </div>
       </aside>
     </>
