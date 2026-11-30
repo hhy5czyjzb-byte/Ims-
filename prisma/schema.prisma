@@ -207,29 +207,55 @@ model NormRequirement {
 // ─────────────────────────────────────────────────────────────
 
 model Process {
-  id           String      @id @default(cuid())
-  code         String?     @unique
+  id           String        @id @default(cuid())
+  code         String?       @unique
   name         String
   description  String?
   purpose      String?
   input        String?
   output       String?
   disciplineId String?
-  discipline   Discipline? @relation(fields: [disciplineId], references: [id], onDelete: SetNull)
+  discipline   Discipline?   @relation(fields: [disciplineId], references: [id], onDelete: SetNull)
   ownerId      String?
-  owner        User?       @relation("ProcessOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-  sortOrder    Int         @default(0)
-  active       Boolean     @default(true)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  owner        User?         @relation("ProcessOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  sortOrder    Int           @default(0)
+  active       Boolean       @default(true)
+  /// Laatst vrijgegeven versie ("1.0", "1.1", "2.0"); leeg = nog nooit vrijgegeven
+  version      String?
+  /// Concept = gewijzigd sinds de laatste vrijgave (of nog nooit vrijgegeven)
+  status       ProcessStatus @default(CONCEPT)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   steps                ProcessStep[]
+  versions             ProcessVersion[]
   documents            Document[]            @relation("ProcessDocuments")
   requirements         NormRequirement[]     @relation("ProcessRequirements")
   risks                Risk[]                @relation("RiskProcesses")
   legalRequirements    LegalRequirement[]    @relation("LegalProcesses")
   environmentalAspects EnvironmentalAspect[] @relation("AspectProcesses")
   reports              Report[]
+}
+
+enum ProcessStatus {
+  CONCEPT
+  RELEASED
+}
+
+/// Vrijgegeven versie van een proces: momentopname van gegevens, stappen, RACI en schema (bewijs, wordt niet gewijzigd).
+model ProcessVersion {
+  id             String   @id @default(cuid())
+  processId      String
+  process        Process  @relation(fields: [processId], references: [id], onDelete: Cascade)
+  version        String
+  note           String
+  releasedAt     DateTime @default(now())
+  releasedById   String?
+  releasedByName String
+  snapshot       Json
+
+  @@unique([processId, version])
+  @@index([processId, releasedAt])
 }
 
 model ProcessStep {

@@ -7,6 +7,7 @@ import type { Role } from "@prisma/client";
 export const PERMISSIONS = {
   "norms.edit": ["QHSE"],
   "processes.edit": ["QHSE"],
+  "processes.release": ["QHSE"],
   "documents.edit": ["QHSE"],
   "masterdata.edit": ["QHSE"],
   "actions.create": ["QHSE", "MIDDENKADER", "DIRECTIE"],

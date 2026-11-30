@@ -7,6 +7,8 @@ import { z } from "zod";
 import { ProcessStepType, RaciType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { processProblems, type FlowStep } from "@/lib/process-flow";
+import { buildProcessSnapshot, nextProcessVersion } from "@/lib/process-version";
 import { logAudit } from "@/lib/audit";
 import { optionalId, optionalText, parseForm, requiredText } from "@/lib/forms";
 
@@ -27,6 +29,12 @@ function revalidateProcess(id?: string) {
   if (id) revalidatePath(`/processen/${id}`);
 }
 
+/** Na elke wijziging: een vrijgegeven proces wordt weer concept (tot QHSE opnieuw vrijgeeft). */
+async function processChanged(id: string) {
+  await prisma.process.updateMany({ where: { id, status: "RELEASED" }, data: { status: "CONCEPT" } });
+  revalidateProcess(id);
+}
+
 export async function createProcess(formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("processes.edit");
@@ -44,7 +52,7 @@ export async function updateProcess(id: string, formData: FormData): Promise<Act
     const data = parseForm(processSchema, formData);
     await prisma.process.update({ where: { id }, data });
     await logAudit({ user, action: "UPDATE", entityType: "Process", entityId: id, summary: `Proces "${data.name}" gewijzigd`, details: { ...data } });
-    revalidateProcess(id);
+    await processChanged(id);
   });
 }
 
@@ -75,7 +83,7 @@ export async function setProcessLinks(id: string, formData: FormData): Promise<A
       },
     });
     await logAudit({ user, action: "UPDATE", entityType: "Process", entityId: id, summary: "Koppelingen gewijzigd", details: { documentIds, requirementIds } });
-    revalidateProcess(id);
+    await processChanged(id);
     revalidatePath("/normen", "layout");
   });
 }
@@ -107,7 +115,7 @@ export async function createStep(processId: string, formData: FormData): Promise
       await prisma.processStepTransition.create({ data: { fromStepId: last.id, toStepId: step.id } });
     }
     await logAudit({ user, action: "CREATE", entityType: "ProcessStep", entityId: step.id, summary: `Stap "${step.name}" toegevoegd` });
-    revalidateProcess(processId);
+    await processChanged(processId);
     redirect(`/processen/${processId}?bewerken=1&wijzig=${step.id}#stap-${step.id}`);
   });
 }
@@ -118,7 +126,7 @@ export async function updateStep(processId: string, stepId: string, formData: Fo
     const data = parseForm(stepSchema, formData);
     await prisma.processStep.update({ where: { id: stepId, processId }, data });
     await logAudit({ user, action: "UPDATE", entityType: "ProcessStep", entityId: stepId, summary: `Stap "${data.name}" gewijzigd` });
-    revalidateProcess(processId);
+    await processChanged(processId);
   });
 }
 
@@ -139,7 +147,7 @@ export async function moveStep(processId: string, stepId: string, direction: "up
       entityId: stepId,
       summary: `Stap verplaatst (${direction === "up" ? "omhoog" : "omlaag"})`,
     });
-    revalidateProcess(processId);
+    await processChanged(processId);
   });
 }
 
@@ -148,7 +156,7 @@ export async function deleteStep(processId: string, stepId: string): Promise<Act
     const user = await requirePermission("processes.edit");
     const s = await prisma.processStep.delete({ where: { id: stepId, processId } });
     await logAudit({ user, action: "DELETE", entityType: "ProcessStep", entityId: stepId, summary: `Stap "${s.name}" verwijderd` });
-    revalidateProcess(processId);
+    await processChanged(processId);
     redirect(`/processen/${processId}?bewerken=1`);
   });
 }
@@ -172,7 +180,7 @@ export async function setStepLinks(processId: string, stepId: string, formData: 
       summary: "Koppelingen gewijzigd",
       details: { documentIds, requirementIds },
     });
-    revalidateProcess(processId);
+    await processChanged(processId);
     revalidatePath("/normen", "layout");
   });
 }
@@ -213,7 +221,7 @@ export async function addRaci(processId: string, stepId: string, formData: FormD
       entityId: raci.id,
       summary: `RACI ${data.type} toegevoegd aan stap "${step.name}"`,
     });
-    revalidateProcess(processId);
+    await processChanged(processId);
   });
 }
 
@@ -230,7 +238,7 @@ export async function removeRaci(processId: string, raciId: string): Promise<Act
       entityId: raciId,
       summary: `RACI ${raci.type} verwijderd van stap "${raci.step.name}"`,
     });
-    revalidateProcess(processId);
+    await processChanged(processId);
   });
 }
 
@@ -279,7 +287,7 @@ export async function saveStepRaci(processId: string, stepId: string, formData: 
       summary: `RACI van stap "${step.name}" opgeslagen`,
       details: { R: data.R, A: data.A, C: data.C, I: data.I },
     });
-    revalidateProcess(processId);
+    await processChanged(processId);
   });
 }
 
@@ -313,7 +321,7 @@ export async function addTransition(processId: string, stepId: string, formData:
       entityId: t.id,
       summary: `Overgang "${from.name}" → "${to.name}"${data.label ? ` (${data.label})` : ""} toegevoegd`,
     });
-    revalidateProcess(processId);
+    await processChanged(processId);
   });
 }
 
@@ -330,7 +338,7 @@ export async function removeTransition(processId: string, transitionId: string):
       entityId: transitionId,
       summary: `Overgang "${t.fromStep.name}" → "${t.toStep.name}" verwijderd`,
     });
-    revalidateProcess(processId);
+    await processChanged(processId);
   });
 }
 
@@ -429,7 +437,68 @@ export async function saveStepSimple(processId: string, stepId: string, formData
       summary: `Stap "${d.name}" gewijzigd`,
       details: { type: d.type, transitions: manage ? transitions : "ongewijzigd", A: d.A ?? null, R: d.R, C: d.C, I: d.I },
     });
-    revalidateProcess(processId);
+    await processChanged(processId);
     redirect(`/processen/${processId}?bewerken=1#rij-${stepId}`);
+  });
+}
+
+// ── Versie en vrijgave ───────────────────────────────────────
+
+const releaseSchema = z.object({ kind: z.enum(["minor", "major"]).default("minor"), note: optionalText });
+
+/**
+ * Proces vrijgeven (alleen QHSE): het schema moet compleet zijn; eerste vrijgave = 1.0, daarna kleine (1.1) of grote (2.0)
+ * wijziging met een korte omschrijving. Bewaart een momentopname (ProcessVersion) als bewijs.
+ */
+export async function releaseProcess(processId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("processes.release");
+    const d = parseForm(releaseSchema, formData);
+    const process = await prisma.process.findUnique({
+      where: { id: processId },
+      include: {
+        owner: { select: { name: true } },
+        discipline: { select: { name: true } },
+        steps: {
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          include: {
+            raci: { include: { jobFunction: { select: { name: true } }, user: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
+            transitionsOut: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { toStepId: true, label: true } },
+            documents: { select: { id: true, title: true }, orderBy: { title: "asc" } },
+            requirements: { select: { id: true, normId: true, clause: true, title: true, norm: { select: { code: true } } } },
+          },
+        },
+      },
+    });
+    if (!process) throw new UserError("Proces niet gevonden.");
+    if (process.status === "RELEASED" && process.version) throw new UserError(`Er is niets gewijzigd sinds versie ${process.version}.`);
+    if (!process.steps.length) throw new UserError("Voeg eerst stappen toe.");
+    const flow: FlowStep[] = process.steps.map((s) => ({ id: s.id, name: s.name, type: s.type, raci: s.raci }));
+    const transitions = process.steps.flatMap((s) => s.transitionsOut.map((t) => ({ fromStepId: s.id, toStepId: t.toStepId, label: t.label })));
+    const problems = processProblems(flow, transitions);
+    if (problems.length) {
+      throw new UserError(
+        `Vrijgeven kan nog niet; het proces is niet compleet: ${problems.slice(0, 3).join(" ")}${problems.length > 3 ? ` (en nog ${problems.length - 3})` : ""}`,
+      );
+    }
+    const version = nextProcessVersion(process.version, d.kind);
+    const note = d.note ?? (process.version ? null : "Eerste vrijgave");
+    if (!note) throw new UserError("Schrijf kort op wat er is gewijzigd ten opzichte van de vorige versie.");
+    const snapshot = buildProcessSnapshot(process);
+    await prisma.$transaction([
+      prisma.processVersion.create({
+        data: { processId, version, note, releasedById: user.id, releasedByName: user.name ?? user.email ?? "onbekend", snapshot },
+      }),
+      prisma.process.update({ where: { id: processId }, data: { version, status: "RELEASED" } }),
+    ]);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Process",
+      entityId: processId,
+      summary: `Proces "${process.name}" vrijgegeven als versie ${version}`,
+      details: { version, note },
+    });
+    revalidateProcess(processId);
   });
 }

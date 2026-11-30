@@ -15,6 +15,9 @@ import { Badge, PageHeader } from "@/components/ui";
 import { ProcessFlow, RaciMatrix } from "@/components/process-flow";
 import { coreTerm, processProblems, STEP_KIND_LABEL, stepNumbers, type FlowStep } from "@/lib/process-flow";
 import { ProcessEditMode } from "./edit-mode";
+import { ReleaseCard } from "./release-card";
+import { parseSnapshot, snapshotSteps } from "@/lib/process-version";
+import { formatDate } from "@/lib/format";
 
 const RACI_ORDER: RaciType[] = ["R", "A", "C", "I"];
 
@@ -23,13 +26,13 @@ export default async function ProcessDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ stap?: string; bewerken?: string; wijzig?: string }>;
+  searchParams: Promise<{ stap?: string; bewerken?: string; wijzig?: string; versie?: string }>;
 }) {
   const { id } = await params;
-  const { stap, bewerken, wijzig } = await searchParams;
+  const { stap, bewerken, wijzig, versie } = await searchParams;
   const user = await requireUser();
 
-  const process = await prisma.process.findUnique({
+  const live = await prisma.process.findUnique({
     where: { id },
     include: {
       discipline: true,
@@ -50,11 +53,43 @@ export default async function ProcessDetailPage({
       },
     },
   });
-  if (!process) notFound();
-  await logAudit({ user, action: "VIEW", entityType: "Process", entityId: id });
+  if (!live) notFound();
 
   const canEdit = can(user.role, "processes.edit");
   const editing = canEdit && bewerken === "1";
+
+  // Versies: wie niet bewerkt ziet de laatst vrijgegeven versie; ?versie= toont een bepaalde versie; QHSE ziet het concept.
+  const versions = await prisma.processVersion.findMany({
+    where: { processId: id },
+    orderBy: { releasedAt: "desc" },
+    select: { id: true, version: true, note: true, releasedAt: true, releasedByName: true },
+  });
+  const latest = versions[0] ?? null;
+  const shownMeta = editing ? null : (versions.find((v) => v.id === versie) ?? (!canEdit ? latest : null));
+  const shownSnap = shownMeta
+    ? parseSnapshot((await prisma.processVersion.findUnique({ where: { id: shownMeta.id }, select: { snapshot: true } }))?.snapshot)
+    : null;
+  const process = shownSnap
+    ? {
+        ...live,
+        name: shownSnap.name,
+        code: shownSnap.code,
+        purpose: shownSnap.purpose,
+        description: shownSnap.description,
+        input: shownSnap.input,
+        output: shownSnap.output,
+        owner: (shownSnap.owner ? { ...live.owner, name: shownSnap.owner } : null) as typeof live.owner,
+        discipline: (shownSnap.discipline ? { ...live.discipline, name: shownSnap.discipline } : null) as typeof live.discipline,
+        steps: snapshotSteps(shownSnap) as unknown as typeof live.steps,
+      }
+    : live;
+  await logAudit({
+    user,
+    action: "VIEW",
+    entityType: "Process",
+    entityId: id,
+    summary: shownMeta ? `Proces bekeken (versie ${shownMeta.version})` : undefined,
+  });
   const selected = process.steps.find((s) => s.id === stap) ?? null;
   const transitions = process.steps.flatMap((s) => s.transitionsOut.map((t) => ({ id: t.id, fromStepId: s.id, toStepId: t.toStepId, label: t.label })));
   const flowSteps: FlowStep[] = process.steps.map((s) => {
@@ -85,6 +120,18 @@ export default async function ProcessDetailPage({
           {process.code && <span className="mr-2 font-mono text-xs">{process.code}</span>}
           {process.discipline?.name ?? "Bedrijfsbreed"}
           {process.owner && <> · Proceseigenaar: {process.owner.name}</>}
+          {" · "}
+          {shownMeta ? (
+            <b>
+              Versie {shownMeta.version}, vrijgegeven op {formatDate(shownMeta.releasedAt)} door {shownMeta.releasedByName}
+            </b>
+          ) : live.status === "RELEASED" && latest ? (
+            <b>
+              Versie {latest.version}, vrijgegeven op {formatDate(latest.releasedAt)} door {latest.releasedByName}
+            </b>
+          ) : (
+            <b className="text-amber-800">{live.version ? `Concept (wijzigingen sinds versie ${live.version})` : "Concept, nog niet vrijgegeven"}</b>
+          )}
         </>
       }
       actions={
@@ -93,7 +140,7 @@ export default async function ProcessDetailPage({
           <Link href={`/processen/${id}`} className="btn">
             Klaar met bewerken
           </Link>
-        ) : (
+        ) : shownMeta ? null : (
           <Link href={`/processen/${id}?bewerken=1`} className="btn">
             Bewerken
           </Link>
@@ -107,7 +154,7 @@ export default async function ProcessDetailPage({
       <>
         {header}
         <ProcessEditMode
-          process={process}
+          process={live}
           problems={problems}
           stepProblems={Object.fromEntries(flowSteps.map((s) => [s.id, processProblems([s], transitions).map((p) => p.replace(/^Stap \d+ \([^)]*\) /, ""))]))}
           editStepId={process.steps.some((s) => s.id === wijzig) ? (wijzig ?? null) : null}
@@ -124,7 +171,36 @@ export default async function ProcessDetailPage({
       {header}
       {!canEdit && (
         <p className="mb-4 rounded-md bg-neutral-100 px-3 py-2 text-xs text-neutral-600 print:hidden">
-          Alleen QHSE kan processen aanmaken en wijzigen. Je bent nu ingelogd als <b>{ROLE_LABEL[user.role]}</b>.
+          Alleen QHSE kan processen aanmaken, wijzigen en vrijgeven. Je bent nu ingelogd als <b>{ROLE_LABEL[user.role]}</b>.
+        </p>
+      )}
+      {shownMeta && shownMeta.id !== latest?.id && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Je bekijkt een eerdere versie ({shownMeta.version}). De geldende versie is {latest?.version}.{" "}
+          <Link href={`/processen/${id}`}>Naar de geldende versie →</Link>
+        </p>
+      )}
+      {canEdit && shownMeta && (
+        <p className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 print:hidden">
+          Je bekijkt vrijgegeven versie {shownMeta.version} (alleen-lezen). <Link href={`/processen/${id}`}>Terug naar het concept →</Link>
+        </p>
+      )}
+      {canEdit && !shownMeta && live.status === "CONCEPT" && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 print:hidden">
+          {latest ? (
+            <>
+              Concept: de wijzigingen sinds versie {latest.version} zijn nog niet vrijgegeven; anderen zien versie {latest.version}.{" "}
+              <Link href={`/processen/${id}?versie=${latest.id}`}>Versie {latest.version} bekijken</Link> ·{" "}
+            </>
+          ) : (
+            <>Concept: dit proces is nog niet vrijgegeven. </>
+          )}
+          <a href="#vrijgave">Vrijgeven →</a>
+        </p>
+      )}
+      {!canEdit && !latest && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Concept: dit proces is nog niet vrijgegeven door QHSE.
         </p>
       )}
 
@@ -147,7 +223,7 @@ export default async function ProcessDetailPage({
 
       {/* Processchema */}
       <h2 className="mb-3">Processchema</h2>
-      {canEdit && problems.length > 0 && (
+      {canEdit && !shownMeta && problems.length > 0 && (
         <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 print:hidden">
           Het schema is nog niet compleet ({problems.length} {problems.length === 1 ? "punt" : "punten"}).{" "}
           <Link href={`/processen/${id}?bewerken=1`}>Bekijken en aanvullen →</Link>
@@ -164,7 +240,7 @@ export default async function ProcessDetailPage({
           <h3 className="px-4 pt-3 font-semibold">Werkwijze in één overzicht</h3>
           <p className="px-4 pb-2 text-xs text-neutral-500 print:hidden">
             Deze tabel komt uit de stappen.{" "}
-            {canEdit ? "Aanpassen: klik bij de stap op Wijzigen (omschrijving, termijn, wie en daarna)." : "Klik op een stap voor de details."}
+            {canEdit && !shownMeta ? "Aanpassen: klik bij de stap op Wijzigen (omschrijving, termijn, wie en daarna)." : "Klik op een stap voor de details."}
           </p>
           <table className="table text-sm" data-export-name="Werkwijze">
             <thead>
@@ -175,7 +251,7 @@ export default async function ProcessDetailPage({
                 <th style={{ "--pw": "22%" } as React.CSSProperties}>Termijn</th>
                 <th style={{ "--pw": "12%" } as React.CSSProperties}>Daarna</th>
                 <th style={{ "--pw": "10%" } as React.CSSProperties}>In het IMS</th>
-                {canEdit && <th className="print:hidden" />}
+                {canEdit && !shownMeta && <th className="print:hidden" />}
               </tr>
             </thead>
             <tbody>
@@ -225,7 +301,7 @@ export default async function ProcessDetailPage({
                       )}
                     </td>
                     <td className="text-xs">{s.imsLink ? <Link href={s.imsLink}>{s.imsLink}</Link> : <span className="text-neutral-400">—</span>}</td>
-                    {canEdit && (
+                    {canEdit && !shownMeta && (
                       <td className="text-right print:hidden">
                         <Link href={`/processen/${id}?bewerken=1&wijzig=${s.id}#stap-${s.id}`} className="btn-secondary whitespace-nowrap">
                           Wijzigen
@@ -241,6 +317,17 @@ export default async function ProcessDetailPage({
       )}
 
       <RaciMatrix steps={process.steps} />
+
+      <ReleaseCard
+        processId={id}
+        canRelease={can(user.role, "processes.release") && !shownMeta}
+        status={live.status}
+        version={live.version}
+        problems={shownMeta ? [] : problems}
+        hasSteps={live.steps.length > 0}
+        versions={versions}
+        shownId={shownMeta?.id ?? (live.status === "RELEASED" ? latest?.id : undefined)}
+      />
 
       {canEdit && process.steps.length === 0 && (
         <p className="mb-6">
