@@ -6,22 +6,25 @@ import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { can } from "@/lib/rbac";
 import { getLookups, getRequirementOptions } from "@/lib/lookups";
-import { RACI_CLASS, RACI_LABEL } from "@/lib/labels";
+import { RACI_CLASS, RACI_LABEL, ROLE_LABEL } from "@/lib/labels";
 import { residual, riskDisplayCode } from "@/lib/risk";
 import { ScoreBadge } from "@/components/risk-matrix";
 import { LegalLinkItems, legalLinkSelect } from "@/components/legal-links";
 import { AspectLinkItems, aspectLinkSelect } from "@/components/aspect-links";
-import { Badge, Disclosure, Field, PageHeader, Select } from "@/components/ui";
-import { SubmitButton } from "@/components/submit-button";
-import { CheckboxPicker } from "@/components/checkbox-picker";
-import { addRaci, createStep, deleteProcess, deleteStep, moveStep, removeRaci, setProcessLinks, setStepLinks, updateProcess, updateStep } from "../actions";
-import { Form } from "@/components/form";
+import { Badge, PageHeader } from "@/components/ui";
+import { ProcessEditMode } from "./edit-mode";
 
 const RACI_ORDER: RaciType[] = ["R", "A", "C", "I"];
 
-export default async function ProcessDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ stap?: string }> }) {
+export default async function ProcessDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ stap?: string; bewerken?: string }>;
+}) {
   const { id } = await params;
-  const { stap } = await searchParams;
+  const { stap, bewerken } = await searchParams;
   const user = await requireUser();
 
   const process = await prisma.process.findUnique({
@@ -48,9 +51,10 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
   await logAudit({ user, action: "VIEW", entityType: "Process", entityId: id });
 
   const canEdit = can(user.role, "processes.edit");
+  const editing = canEdit && bewerken === "1";
   const selected = process.steps.find((s) => s.id === stap) ?? null;
 
-  const [lookups, requirementGroups, allDocuments] = canEdit
+  const [lookups, requirementGroups, allDocuments] = editing
     ? await Promise.all([
         getLookups(),
         getRequirementOptions(),
@@ -61,19 +65,56 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
     { label: "Documenten", options: allDocuments.map((d) => ({ value: d.id, label: d.documentNumber ? `${d.documentNumber} — ${d.title}` : d.title })) },
   ];
 
+  const header = (
+    <PageHeader
+      breadcrumb={[{ href: "/processen", label: "Processen" }]}
+      title={editing ? `${process.name} — bewerken` : process.name}
+      print={!editing}
+      description={
+        <>
+          {process.code && <span className="mr-2 font-mono text-xs">{process.code}</span>}
+          {process.discipline?.name ?? "Bedrijfsbreed"}
+          {process.owner && <> · Proceseigenaar: {process.owner.name}</>}
+        </>
+      }
+      actions={
+        canEdit &&
+        (editing ? (
+          <Link href={`/processen/${id}`} className="btn">
+            Klaar met bewerken
+          </Link>
+        ) : (
+          <Link href={`/processen/${id}?bewerken=1`} className="btn">
+            Bewerken
+          </Link>
+        ))
+      }
+    />
+  );
+
+  if (editing && lookups) {
+    return (
+      <>
+        {header}
+        <ProcessEditMode
+          process={process}
+          linkStepId={selected?.id ?? null}
+          lookups={lookups}
+          documentGroups={documentGroups}
+          requirementGroups={requirementGroups.map((g) => ({ label: g.norm, options: g.options }))}
+        />
+      </>
+    );
+  }
+
   return (
     <>
-      <PageHeader
-        breadcrumb={[{ href: "/processen", label: "Processen" }]}
-        title={process.name}
-        description={
-          <>
-            {process.code && <span className="mr-2 font-mono text-xs">{process.code}</span>}
-            {process.discipline?.name ?? "Bedrijfsbreed"}
-            {process.owner && <> · Proceseigenaar: {process.owner.name}</>}
-          </>
-        }
-      />
+      {header}
+      {!canEdit && (
+        <p className="mb-4 rounded-md bg-neutral-100 px-3 py-2 text-xs text-neutral-600 print:hidden">
+          Alleen QHSE kan processen aanmaken en wijzigen. Je bent nu ingelogd als <b>{ROLE_LABEL[user.role]}</b>.
+        </p>
+      )}
 
       {(process.purpose || process.input || process.output || process.description) && (
         <div className="card mb-6 grid gap-4 text-sm md:grid-cols-3">
@@ -186,28 +227,12 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
         </section>
       )}
 
-      {canEdit && (
-        <div className="mb-6">
-          <Disclosure summary="Processtap toevoegen" open={process.steps.length === 0}>
-            <Form action={createStep.bind(null, id)} className="grid gap-3 md:grid-cols-3">
-              <Field label="Naam stap">
-                <input name="name" required maxLength={200} className="input" />
-              </Field>
-              <Field label="Omschrijving" className="md:col-span-2">
-                <input name="description" className="input" />
-              </Field>
-              <Field label="Termijn" className="md:col-span-2">
-                <input name="term" className="input" placeholder="Bijv. binnen 2 werkdagen" />
-              </Field>
-              <Field label="Scherm in het IMS">
-                <input name="imsLink" className="input" placeholder="/meldingen" />
-              </Field>
-              <div>
-                <SubmitButton>Stap toevoegen</SubmitButton>
-              </div>
-            </Form>
-          </Disclosure>
-        </div>
+      {canEdit && process.steps.length === 0 && (
+        <p className="mb-6">
+          <Link href={`/processen/${id}?bewerken=1`} className="btn">
+            Stappen toevoegen
+          </Link>
+        </p>
       )}
 
       {/* Detail van de gekozen stap */}
@@ -230,14 +255,9 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
               )}
             </div>
             {canEdit && (
-              <div className="flex gap-2">
-                <Form action={moveStep.bind(null, id, selected.id, "up")}>
-                  <SubmitButton variant="secondary">← Eerder</SubmitButton>
-                </Form>
-                <Form action={moveStep.bind(null, id, selected.id, "down")}>
-                  <SubmitButton variant="secondary">Later →</SubmitButton>
-                </Form>
-              </div>
+              <Link href={`/processen/${id}?bewerken=1#stap-${selected.id}`} className="btn-secondary">
+                Deze stap bewerken
+              </Link>
             )}
           </div>
 
@@ -268,13 +288,6 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
                                     <span className="ml-1 text-xs text-neutral-500">({r.jobFunction ? "functie" : "persoon"})</span>
                                     {r.note && <span className="ml-1 text-xs text-neutral-500">— {r.note}</span>}
                                   </span>
-                                  {canEdit && (
-                                    <Form action={removeRaci.bind(null, id, r.id)}>
-                                      <SubmitButton variant="link" className="text-xs">
-                                        verwijderen
-                                      </SubmitButton>
-                                    </Form>
-                                  )}
                                 </li>
                               ))}
                             </ul>
@@ -285,31 +298,6 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
                   })}
                 </tbody>
               </table>
-              {canEdit && lookups && (
-                <Form resetOnSuccess action={addRaci.bind(null, id, selected.id)} className="mt-3 grid gap-2 sm:grid-cols-[5rem_1fr_auto]">
-                  <Select name="type" options={RACI_ORDER.map((t) => ({ value: t, label: t }))} />
-                  <select name="assignee" required className="input" defaultValue="">
-                    <option value="" disabled>
-                      Functie of persoon…
-                    </option>
-                    <optgroup label="Functies">
-                      {lookups.jobFunctions.map((f) => (
-                        <option key={f.value} value={`f:${f.value}`}>
-                          {f.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Personen">
-                      {lookups.users.map((u) => (
-                        <option key={u.value} value={`u:${u.value}`}>
-                          {u.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                  <SubmitButton variant="secondary">Toevoegen</SubmitButton>
-                </Form>
-              )}
             </div>
 
             <div className="space-y-4">
@@ -332,54 +320,6 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
               </LinkedList>
             </div>
           </div>
-
-          {canEdit && (
-            <div className="mt-6 grid gap-4 lg:grid-cols-2">
-              <Disclosure summary="Koppelingen van deze stap wijzigen">
-                <Form action={setStepLinks.bind(null, id, selected.id)} className="space-y-3">
-                  <Field label="Documenten" group>
-                    <CheckboxPicker name="documentIds" groups={documentGroups} selected={selected.documents.map((d) => d.id)} height="10rem" />
-                  </Field>
-                  <Field label="Normeisen" group>
-                    <CheckboxPicker
-                      name="requirementIds"
-                      groups={requirementGroups.map((g) => ({ label: g.norm, options: g.options }))}
-                      selected={selected.requirements.map((r) => r.id)}
-                    />
-                  </Field>
-                  <SubmitButton>Koppelingen opslaan</SubmitButton>
-                </Form>
-              </Disclosure>
-              <Disclosure summary="Stap wijzigen of verwijderen">
-                <Form key={`${selected.id}-${selected.updatedAt.toISOString()}`} action={updateStep.bind(null, id, selected.id)} className="space-y-3">
-                  <Field label="Naam">
-                    <input name="name" required defaultValue={selected.name} className="input" />
-                  </Field>
-                  <Field label="Omschrijving">
-                    <textarea name="description" rows={3} defaultValue={selected.description ?? ""} className="input" />
-                  </Field>
-                  <Field label="Termijn">
-                    <textarea
-                      name="term"
-                      rows={2}
-                      defaultValue={selected.term ?? ""}
-                      className="input"
-                      placeholder="Bijv. Major: binnen 2 weken · Minor: binnen 4 weken"
-                    />
-                  </Field>
-                  <Field label="Scherm in het IMS" hint="Pad binnen de app, bijv. /meldingen of /acties.">
-                    <input name="imsLink" defaultValue={selected.imsLink ?? ""} className="input" placeholder="/meldingen" />
-                  </Field>
-                  <SubmitButton>Opslaan</SubmitButton>
-                </Form>
-                <Form action={deleteStep.bind(null, id, selected.id)} className="mt-4 border-t border-neutral-200 pt-3">
-                  <SubmitButton variant="link" confirm={`Stap "${selected.name}" verwijderen, inclusief RACI?`}>
-                    Stap verwijderen
-                  </SubmitButton>
-                </Form>
-              </Disclosure>
-            </div>
-          )}
         </section>
       )}
 
@@ -461,65 +401,6 @@ export default async function ProcessDetailPage({ params, searchParams }: { para
           </ul>
         )}
       </section>
-
-      {canEdit && lookups && (
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          <Disclosure summary="Koppelingen van het proces wijzigen">
-            <Form action={setProcessLinks.bind(null, id)} className="space-y-3">
-              <Field label="Documenten" group>
-                <CheckboxPicker name="documentIds" groups={documentGroups} selected={process.documents.map((d) => d.id)} height="10rem" />
-              </Field>
-              <Field label="Normeisen" group>
-                <CheckboxPicker
-                  name="requirementIds"
-                  groups={requirementGroups.map((g) => ({ label: g.norm, options: g.options }))}
-                  selected={process.requirements.map((r) => r.id)}
-                />
-              </Field>
-              <SubmitButton>Koppelingen opslaan</SubmitButton>
-            </Form>
-          </Disclosure>
-          <Disclosure summary="Proces wijzigen">
-            <Form key={process.updatedAt.toISOString()} action={updateProcess.bind(null, id)} className="grid gap-3 sm:grid-cols-2">
-              <Field label="Naam" className="sm:col-span-2">
-                <input name="name" required defaultValue={process.name} className="input" />
-              </Field>
-              <Field label="Code">
-                <input name="code" defaultValue={process.code ?? ""} className="input" />
-              </Field>
-              <Field label="Volgorde">
-                <input name="sortOrder" type="number" defaultValue={process.sortOrder} className="input" />
-              </Field>
-              <Field label="Discipline">
-                <Select name="disciplineId" options={lookups.disciplines} defaultValue={process.disciplineId} placeholder="Bedrijfsbreed" />
-              </Field>
-              <Field label="Proceseigenaar">
-                <Select name="ownerId" options={lookups.users} defaultValue={process.ownerId} placeholder="— Kies —" />
-              </Field>
-              <Field label="Doel" className="sm:col-span-2">
-                <textarea name="purpose" rows={2} defaultValue={process.purpose ?? ""} className="input" />
-              </Field>
-              <Field label="Omschrijving" className="sm:col-span-2">
-                <textarea name="description" rows={2} defaultValue={process.description ?? ""} className="input" />
-              </Field>
-              <Field label="Input">
-                <textarea name="input" rows={2} defaultValue={process.input ?? ""} className="input" />
-              </Field>
-              <Field label="Output">
-                <textarea name="output" rows={2} defaultValue={process.output ?? ""} className="input" />
-              </Field>
-              <div className="sm:col-span-2">
-                <SubmitButton>Opslaan</SubmitButton>
-              </div>
-            </Form>
-            <Form action={deleteProcess.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
-              <SubmitButton variant="link" confirm={`Proces "${process.name}" met alle stappen verwijderen?`}>
-                Proces verwijderen
-              </SubmitButton>
-            </Form>
-          </Disclosure>
-        </div>
-      )}
     </>
   );
 }

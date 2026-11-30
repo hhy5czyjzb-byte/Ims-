@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
+import { ROLE_LABEL } from "@/lib/labels";
 import { getLookups } from "@/lib/lookups";
 import { Disclosure, EmptyState, Field, PageHeader, Select } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -30,11 +31,19 @@ export default async function ProcessesPage() {
 
   return (
     <>
-      <PageHeader title="Processen" description="Proceskaart per discipline. Klik op een proces voor de processtappen, documenten en eigenaarschap (RACI)." />
+      <PageHeader
+        title="Processen"
+        description="Proceskaart per bedrijfsonderdeel. Klik op een proces voor de processtappen, termijnen, documenten en eigenaarschap (RACI); met Bewerken pas je alles aan."
+      />
 
+      {!canEdit && (
+        <p className="mb-4 rounded-md bg-neutral-100 px-3 py-2 text-xs text-neutral-600 print:hidden">
+          Alleen QHSE kan processen aanmaken en wijzigen. Je bent nu ingelogd als <b>{ROLE_LABEL[user.role]}</b>.
+        </p>
+      )}
       {canEdit && (
         <div className="mb-6">
-          <Disclosure summary="Proces toevoegen">
+          <Disclosure summary="Nieuw proces aanmaken" open={processes.length === 0}>
             <Form action={createProcess} className="grid gap-4 md:grid-cols-3">
               <Field label="Naam" className="md:col-span-2">
                 <input name="name" required maxLength={200} className="input" placeholder="Bijv. Productie prefab elementen" />
@@ -53,7 +62,7 @@ export default async function ProcessesPage() {
               </Field>
               <input type="hidden" name="sortOrder" value="0" />
               <div className="md:col-span-3">
-                <SubmitButton>Proces aanmaken</SubmitButton>
+                <SubmitButton>Proces aanmaken en stappen toevoegen</SubmitButton>
               </div>
             </Form>
           </Disclosure>

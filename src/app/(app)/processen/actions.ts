@@ -34,7 +34,7 @@ export async function createProcess(formData: FormData): Promise<ActionResult> {
     const process = await prisma.process.create({ data });
     await logAudit({ user, action: "CREATE", entityType: "Process", entityId: process.id, summary: `Proces "${process.name}" aangemaakt` });
     revalidateProcess();
-    redirect(`/processen/${process.id}`);
+    redirect(`/processen/${process.id}?bewerken=1`);
   });
 }
 
@@ -98,7 +98,7 @@ export async function createStep(processId: string, formData: FormData): Promise
     const step = await prisma.processStep.create({ data: { ...data, processId, sortOrder: (last?.sortOrder ?? 0) + 10 } });
     await logAudit({ user, action: "CREATE", entityType: "ProcessStep", entityId: step.id, summary: `Stap "${step.name}" toegevoegd` });
     revalidateProcess(processId);
-    redirect(`/processen/${processId}?stap=${step.id}`);
+    redirect(`/processen/${processId}?bewerken=1#stap-${step.id}`);
   });
 }
 
@@ -139,7 +139,7 @@ export async function deleteStep(processId: string, stepId: string): Promise<Act
     const s = await prisma.processStep.delete({ where: { id: stepId, processId } });
     await logAudit({ user, action: "DELETE", entityType: "ProcessStep", entityId: stepId, summary: `Stap "${s.name}" verwijderd` });
     revalidateProcess(processId);
-    redirect(`/processen/${processId}`);
+    redirect(`/processen/${processId}?bewerken=1`);
   });
 }
 
