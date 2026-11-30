@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 
 /**
  * Dekking per norm: een eis telt als 'afgedekt' wanneer er minstens één
- * bewijsstuk aan gekoppeld is (document, proces, processtap, risico, wettelijke eis, milieuaspect of doelstelling).
+ * bewijsstuk aan gekoppeld is (document, proces, processtap, risico, wettelijke eis, milieuaspect, doelstelling of het onderdeel Context en stakeholders).
  * Basis voor de latere normmatrix en 'audit-ready'-score.
  */
 export function isCovered(c: {
@@ -13,8 +13,19 @@ export function isCovered(c: {
   legalRequirements?: number;
   environmentalAspects?: number;
   objectives?: number;
+  contextLinks?: number;
 }) {
-  return c.documents + c.processes + c.processSteps + c.risks + (c.legalRequirements ?? 0) + (c.environmentalAspects ?? 0) + (c.objectives ?? 0) > 0;
+  return (
+    c.documents +
+      c.processes +
+      c.processSteps +
+      c.risks +
+      (c.legalRequirements ?? 0) +
+      (c.environmentalAspects ?? 0) +
+      (c.objectives ?? 0) +
+      (c.contextLinks ?? 0) >
+    0
+  );
 }
 
 export async function getNormCoverage() {
@@ -33,6 +44,7 @@ export async function getNormCoverage() {
               legalRequirements: true,
               environmentalAspects: true,
               objectives: true,
+              contextLinks: true,
               children: true,
             },
           },

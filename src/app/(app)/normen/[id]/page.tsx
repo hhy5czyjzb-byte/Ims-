@@ -29,6 +29,7 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
               legalRequirements: true,
               environmentalAspects: true,
               objectives: true,
+              contextLinks: true,
               actions: true,
               children: true,
             },

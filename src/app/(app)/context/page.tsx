@@ -12,7 +12,17 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ContextNav } from "@/components/context-nav";
 import { RichTextEditor } from "@/components/rich-text-editor";
-import { addSectionAfter, approveContextAnalysis, createDraftFromAnalysis, deleteSection, updateSection, uploadSectionImage } from "./actions";
+import {
+  addSectionAfter,
+  approveContextAnalysis,
+  createDraftFromAnalysis,
+  deleteSection,
+  saveContextRequirements,
+  updateSection,
+  uploadSectionImage,
+} from "./actions";
+import { getRequirementOptions } from "@/lib/lookups";
+import { CheckboxPicker } from "@/components/checkbox-picker";
 
 export const metadata = { title: "Context en stakeholders" };
 
@@ -59,6 +69,21 @@ export default async function ContextPage({ searchParams }: { searchParams: Prom
     }),
   ]);
   const editable = canEdit && analysis.status === "CONCEPT";
+  // Normeisen die dit onderdeel afdekt (los van de versie); voorstel als er nog niets is gekoppeld: 4.1 en 4.2 van alle normen.
+  const [normLinks, requirementGroups] = await Promise.all([
+    prisma.contextNormLink.findMany({
+      include: { requirement: { select: { id: true, clause: true, title: true, normId: true, norm: { select: { code: true } } } } },
+    }),
+    canEdit ? getRequirementOptions() : Promise.resolve([]),
+  ]);
+  normLinks.sort(
+    (a, b) =>
+      a.requirement.norm.code.localeCompare(b.requirement.norm.code, "nl") || a.requirement.clause.localeCompare(b.requirement.clause, "nl", { numeric: true }),
+  );
+  const suggested =
+    !normLinks.length && canEdit
+      ? (await prisma.normRequirement.findMany({ where: { clause: { in: ["4.1", "4.2"] }, norm: { active: true } }, select: { id: true } })).map((r) => r.id)
+      : [];
   const factorBySection = new Map(factors.filter((f) => f.sectionNumber).map((f) => [f.sectionNumber!, f]));
   const isCurrent = current?.id === analysis.id;
   const late = analysis.status === "APPROVED" && isOverdue(analysis.nextReviewDate);
@@ -203,6 +228,46 @@ export default async function ContextPage({ searchParams }: { searchParams: Prom
               <p className="mt-2 text-xs text-neutral-500">
                 De vorige vastgestelde versie krijgt de status &lsquo;vervangen&rsquo;. Volgende herbeoordeling: over 12 maanden.
               </p>
+            </Disclosure>
+          </div>
+        )}
+      </section>
+
+      <section className="card mb-6 text-sm">
+        <h2 className="mb-1">Normeisen</h2>
+        <p className="mb-2 text-neutral-600">
+          Deze analyse is het bewijs voor de volgende normeisen; in Normenbeheer tellen ze als afgedekt, met een verwijzing naar deze pagina. De koppeling
+          blijft staan bij een nieuwe versie.
+        </p>
+        {normLinks.length ? (
+          <ul className="flex flex-wrap gap-2">
+            {normLinks.map((l) => (
+              <li key={l.id}>
+                <Link
+                  href={`/normen/${l.requirement.normId}/eisen/${l.requirement.id}`}
+                  className="inline-block rounded border border-neutral-200 px-2 py-0.5 text-xs no-underline hover:border-brand-red"
+                >
+                  {l.requirement.norm.code} {l.requirement.clause} {l.requirement.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-neutral-500">Nog niet gekoppeld.</p>
+        )}
+        {canEdit && (
+          <div className="mt-3 print:hidden">
+            <Disclosure compact summary={normLinks.length ? "Normeisen wijzigen" : "Normeisen koppelen"}>
+              <Form action={saveContextRequirements} className="mt-2 space-y-2">
+                {suggested.length > 0 && <p className="text-xs text-sky-900">Voorgesteld: paragraaf 4.1 en 4.2 van alle normen. Pas aan en sla op.</p>}
+                <CheckboxPicker
+                  name="requirementIds"
+                  groups={requirementGroups.map((g) => ({ label: g.norm, options: g.options }))}
+                  selected={normLinks.length ? normLinks.map((l) => l.requirement.id) : suggested}
+                  height="14rem"
+                />
+                <SubmitButton variant="secondary">Opslaan</SubmitButton>
+              </Form>
             </Disclosure>
           </div>
         )}

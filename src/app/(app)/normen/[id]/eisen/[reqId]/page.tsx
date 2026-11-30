@@ -42,12 +42,20 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
       environmentalAspects: { select: aspectLinkSelect, orderBy: { number: "asc" } },
       checklistItems: { include: { audit: { select: { id: true, number: true, title: true, status: true, plannedDate: true, completedDate: true } } } },
       findings: { include: { audit: { select: { id: true, number: true } } }, orderBy: { createdAt: "desc" } },
+      contextLinks: { select: { id: true } },
     },
   });
   if (!req || req.normId !== id) notFound();
   await logAudit({ user, action: "VIEW", entityType: "NormRequirement", entityId: reqId });
 
   const canEdit = can(user.role, "norms.edit");
+  const context = req.contextLinks.length
+    ? await prisma.contextAnalysis.findFirst({
+        where: { status: "APPROVED" },
+        orderBy: { approvedAt: "desc" },
+        select: { id: true, title: true, approvedAt: true },
+      })
+    : null;
   const parentOptions = flattenTree(req.norm.requirements)
     .filter((r) => r.id !== req.id)
     .map((r) => ({ value: r.id, label: `${"  ".repeat(r.depth)}${r.clause} ${r.title}` }));
@@ -64,6 +72,19 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
+        {req.contextLinks.length > 0 && (
+          <Section title="Context en stakeholders" empty="">
+            <li>
+              <Link href="/context">Context- en stakeholderanalyse</Link>
+              <span className="ml-1 text-xs text-neutral-500">
+                {context ? `(vastgestelde versie van ${formatDate(context.approvedAt)})` : "(nog geen vastgestelde versie)"}
+              </span>
+            </li>
+            <li className="text-xs text-neutral-500">
+              Met contextfactoren, stakeholders en verplichtingen. Koppelen of loskoppelen doe je op de pagina Context en stakeholders.
+            </li>
+          </Section>
+        )}
         <Section title="Documenten" empty="Nog geen documenten gekoppeld. Koppel vanuit Documentbeheer.">
           {req.documents.map((d) => (
             <li key={d.id}>

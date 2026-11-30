@@ -196,6 +196,7 @@ model NormRequirement {
   checklistItems       AuditChecklistItem[]
   reports              Report[]              @relation("ReportRequirements")
   objectives           Objective[]           @relation("ObjectiveRequirements")
+  contextLinks         ContextNormLink[]
 
   @@unique([normId, clause])
   @@index([normId, sortOrder])
@@ -1734,4 +1735,12 @@ model ChoiceOption {
 
   @@unique([list, label])
   @@index([list, sortOrder])
+}
+
+/// Normeisen die het onderdeel "Context en stakeholders" afdekt (bijv. ISO 9001/14001 4.1 en 4.2). Hoort bij het onderdeel, niet bij één versie van de analyse.
+model ContextNormLink {
+  id            String          @id @default(cuid())
+  requirementId String          @unique
+  requirement   NormRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  createdAt     DateTime        @default(now())
 }

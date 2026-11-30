@@ -610,3 +610,23 @@ export async function uploadSectionImage(analysisId: string, formData: FormData)
     return { error: "Uploaden mislukt." };
   }
 }
+
+/**
+ * Normeisen die het onderdeel Context en stakeholders afdekt (bijv. ISO 9001/14001 4.1 en 4.2). De koppeling hoort bij het
+ * onderdeel, niet bij één versie: bij een nieuwe of vastgestelde versie blijft hij staan. Telt als bewijs in Normenbeheer.
+ */
+export async function saveContextRequirements(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("context.edit");
+    const { requirementIds } = parseForm(z.object({ requirementIds: z.array(z.string().min(1)).max(500) }), formData, ["requirementIds"]);
+    const existing = await prisma.normRequirement.findMany({ where: { id: { in: requirementIds } }, select: { id: true } });
+    const ids = existing.map((r) => r.id);
+    await prisma.$transaction([
+      prisma.contextNormLink.deleteMany({ where: { requirementId: { notIn: ids } } }),
+      prisma.contextNormLink.createMany({ data: ids.map((requirementId) => ({ requirementId })), skipDuplicates: true }),
+    ]);
+    await logAudit({ user, action: "UPDATE", entityType: "ContextNormLink", summary: `Context en stakeholders gekoppeld aan ${ids.length} normeis(en)` });
+    revalidatePath("/context");
+    revalidatePath("/normen", "layout");
+  });
+}

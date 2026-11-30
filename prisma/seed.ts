@@ -311,6 +311,7 @@ async function main() {
   await seedReportTexts();
   await seedChoiceLists();
   await seedSupplierCriteria();
+  await seedContextNormLinks();
   if (await migrateReportPhotos()) console.log("Seed: foto's van het CO2-jaarverslag naar de teksten verplaatst.");
   console.log("Seed klaar.");
 }
@@ -372,6 +373,20 @@ async function seedSupplierCriteria() {
     });
   }
   await prisma.appSetting.upsert({ where: { key }, create: { key, value: CRITERIA_SET_VERSION }, update: { value: CRITERIA_SET_VERSION } });
+}
+
+/**
+ * Context en stakeholders als bewijs in Normenbeheer: één keer (marker) paragraaf 4.1 en 4.2 van alle actieve normen koppelen,
+ * als er nog niets is gekoppeld. QHSE past het daarna aan op de contextpagina; een lege keuze wordt niet opnieuw gevuld.
+ */
+async function seedContextNormLinks() {
+  const key = "context.normlinks.seeded";
+  if (await prisma.appSetting.findUnique({ where: { key } })) return;
+  if (!(await prisma.contextNormLink.count())) {
+    const reqs = await prisma.normRequirement.findMany({ where: { clause: { in: ["4.1", "4.2"] }, norm: { active: true } }, select: { id: true } });
+    if (reqs.length) await prisma.contextNormLink.createMany({ data: reqs.map((r) => ({ requirementId: r.id })), skipDuplicates: true });
+  }
+  await prisma.appSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
 }
 
 /** Keuzelijsten (Stamgegevens): standaardwaarden alleen voor lijsten die nog helemaal leeg zijn. */
