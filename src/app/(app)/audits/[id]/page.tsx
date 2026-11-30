@@ -23,6 +23,8 @@ import {
 } from "@/lib/labels";
 import { Badge, Disclosure, EmptyState, Field, PageHeader, ProgressBar, Select } from "@/components/ui";
 import { Form } from "@/components/form";
+import { Filters } from "@/components/mobile-filters";
+import { activeFindingFilters, filterFindings, type FindingSearch } from "@/lib/finding-filters";
 import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
 import { AuditForm } from "@/components/audit-form";
@@ -38,8 +40,9 @@ const NEXT_STATUS: Record<AuditStatus, { status: AuditStatus; label: string }[]>
   CANCELLED: [{ status: "PLANNED", label: "Opnieuw plannen" }],
 };
 
-export default async function AuditDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AuditDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<FindingSearch> }) {
   const { id } = await params;
+  const fsp = await searchParams;
   const user = await requireUser();
   const audit = await prisma.audit.findUnique({
     where: { id },
@@ -71,6 +74,10 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
   // Formulieren opnieuw opbouwen zodra de gegevens elders zijn gewijzigd (anders tonen ze verouderde waarden).
   const checklistVersion = audit.checklist.map((c) => `${c.id}:${c.updatedAt.getTime()}`).join("|");
   const assessed = audit.checklist.filter((c) => c.result !== "NOT_ASSESSED").length;
+  const shownFindings = filterFindings(audit.findings, fsp);
+  const findingReqs = [...new Map(audit.findings.flatMap((f) => (f.requirement ? [[f.requirement.id, f.requirement] as const] : []))).values()].sort(
+    (a, b) => a.norm.code.localeCompare(b.norm.code, "nl") || compareRequirementFlat(a, b),
+  );
   const findingsByReq = new Map<string, typeof audit.findings>();
   for (const f of audit.findings) if (f.requirementId) findingsByReq.set(f.requirementId, [...(findingsByReq.get(f.requirementId) ?? []), f]);
 
@@ -203,10 +210,59 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
       </div>
 
       {/* Bevindingen */}
-      <section className="card mt-4">
+      <section id="bevindingen" className="card mt-4 scroll-mt-4">
         <h2 className="mb-3">Bevindingen</h2>
+        {audit.findings.length > 1 && (
+          <Filters>
+            <form action={`/audits/${id}#bevindingen`} className="mb-3 flex flex-wrap items-end gap-2" role="search">
+              <Field label="Status">
+                <select name="status" defaultValue={fsp.status ?? "alle"} className="input">
+                  <option value="alle">Alle</option>
+                  <option value="lopend">Open</option>
+                  <option value="CLOSED">Afgehandeld</option>
+                </select>
+              </Field>
+              <Field label="Classificatie">
+                <select name="klasse" defaultValue={fsp.klasse ?? ""} className="input">
+                  <option value="">Alle</option>
+                  {(["MAJOR", "MINOR", "OBSERVATION"] as const).map((c) => (
+                    <option key={c} value={c}>
+                      {FINDING_CLASS_LABEL[c]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Normeis">
+                <select name="eis" defaultValue={fsp.eis ?? ""} className="input max-w-80">
+                  <option value="">Alle eisen</option>
+                  {findingReqs.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.norm.code} {r.clause} {r.title.length > 60 ? `${r.title.slice(0, 60)}…` : r.title}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Zoeken">
+                <input name="q" defaultValue={fsp.q ?? ""} className="input" placeholder="Tekst of paragraaf" />
+              </Field>
+              <button className="btn-secondary">Filteren</button>
+              {activeFindingFilters(fsp, "alle") > 0 && (
+                <Link href={`/audits/${id}#bevindingen`} className="self-center text-sm">
+                  Wissen
+                </Link>
+              )}
+            </form>
+          </Filters>
+        )}
+        {audit.findings.length > 1 && activeFindingFilters(fsp, "alle") > 0 && (
+          <p className="mb-2 text-xs text-neutral-500">
+            {shownFindings.length} van {audit.findings.length} bevindingen
+          </p>
+        )}
         {audit.findings.length === 0 ? (
           <p className="mb-3 text-sm text-neutral-500">Nog geen bevindingen.</p>
+        ) : shownFindings.length === 0 ? (
+          <p className="mb-3 text-sm text-neutral-500">Geen bevindingen met deze filters.</p>
         ) : (
           <table className="table mb-4">
             <thead>
@@ -221,7 +277,7 @@ export default async function AuditDetailPage({ params }: { params: Promise<{ id
               </tr>
             </thead>
             <tbody>
-              {audit.findings.map((f) => {
+              {shownFindings.map((f) => {
                 const openActions = f.actions.filter((a) => a.status === "OPEN" || a.status === "IN_PROGRESS").length;
                 const late = f.status === "OPEN" && isOverdue(f.dueDate);
                 return (

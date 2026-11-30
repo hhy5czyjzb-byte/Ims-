@@ -7,6 +7,8 @@ import { AUDIT_TYPE_SHORT, FINDING_CLASS_CLASS, FINDING_CLASS_LABEL } from "@/li
 import { Badge, EmptyState, Field } from "@/components/ui";
 import { BarList, ChartCard, Columns, SegmentBar, lastMonths, monthKey } from "@/components/charts";
 import { Filters } from "@/components/mobile-filters";
+import { activeFindingFilters, findingWhere, type FindingSearch } from "@/lib/finding-filters";
+import { compareRequirementFlat } from "@/lib/lookups";
 
 const COLORS = { open: "#f2c12e", done: "#3fa34d", bad: "#e30613", none: "#a3a3a3" };
 
@@ -23,17 +25,19 @@ function Tile({ href, n, label, tone }: { href: string; n: number; label: string
  * Auditbevindingen en hun opvolging (in de actielijst): per bevinding de correcties, corrigerende maatregelen en de oorzaak.
  * De bevinding zelf wordt bij de audit behandeld.
  */
-export async function FindingOverview({ status = "lopend" }: { status?: string }) {
+export async function FindingOverview({ search }: { search: FindingSearch }) {
+  const status = search.status ?? "lopend";
   const now = new Date();
   const yearAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
   const months = lastMonths(12);
   const base = (extra: Record<string, string>) => `/acties?${new URLSearchParams({ tab: "audit", ...extra }).toString()}`;
-  const [findings, all] = await Promise.all([
+  const [findings, all, reqs] = await Promise.all([
     prisma.auditFinding.findMany({
-      where: status === "CLOSED" ? { status: "CLOSED" } : status === "alle" ? {} : { status: "OPEN" },
+      where: findingWhere(search),
       orderBy: [{ status: "asc" }, { createdAt: "desc" }],
       include: {
         audit: { select: { id: true, number: true, title: true, plannedDate: true, type: true } },
+        requirement: { select: { id: true, clause: true, title: true, norm: { select: { code: true } } } },
         actions: { select: { id: true, number: true, title: true, status: true, kind: true, rootCause: true } },
       },
       take: 1000,
@@ -47,7 +51,17 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
         actions: { select: { status: true, kind: true, rootCause: true } },
       },
     }),
+    // Normeisen waarop bevindingen zijn gedaan (keuzelijsten Norm en Normeis).
+    prisma.normRequirement.findMany({
+      where: { findings: { some: {} } },
+      select: { id: true, clause: true, title: true, normId: true, norm: { select: { id: true, code: true } } },
+    }),
   ]);
+  const norms = [...new Map(reqs.map((r) => [r.norm.id, r.norm])).values()].sort((a, b) => a.code.localeCompare(b.code, "nl"));
+  const reqOptions = reqs
+    .filter((r) => !search.norm || r.normId === search.norm)
+    .sort((a, b) => a.norm.code.localeCompare(b.norm.code, "nl") || compareRequirementFlat(a, b));
+  const active = activeFindingFilters(search, "lopend");
   const open = all.filter((f) => f.status === "OPEN");
   const recent = all.filter((f) => f.audit.plannedDate >= yearAgo && f.audit.plannedDate <= now);
   const ncOpen = open.filter((f) => f.classification !== "OBSERVATION");
@@ -60,12 +74,12 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
       <section className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <Tile href={base({})} n={open.length} label="open bevindingen" />
         <Tile
-          href={base({})}
+          href={base({ klasse: "MAJOR" })}
           n={open.filter((f) => f.classification === "MAJOR").length}
           label="major open"
           tone={open.some((f) => f.classification === "MAJOR") ? "text-brand-red" : ""}
         />
-        <Tile href={base({})} n={open.filter((f) => f.classification === "MINOR").length} label="minor open" />
+        <Tile href={base({ klasse: "MINOR" })} n={open.filter((f) => f.classification === "MINOR").length} label="minor open" />
         <Tile href={base({})} n={noCause} label="major/minor zonder oorzaak (bij de maatregel)" tone={noCause ? "text-amber-700" : ""} />
         <Tile href={base({})} n={noCorrective} label="zonder corrigerende maatregel" tone={noCorrective ? "text-brand-red" : ""} />
         <Tile href={base({})} n={ready} label="klaar om af te handelen" tone={ready ? "text-green-700" : ""} />
@@ -123,9 +137,49 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
               <option value="alle">Alle</option>
             </select>
           </Field>
+          <Field label="Classificatie">
+            <select name="klasse" defaultValue={search.klasse ?? ""} className="input">
+              <option value="">Alle</option>
+              {(["MAJOR", "MINOR", "OBSERVATION"] as const).map((c) => (
+                <option key={c} value={c}>
+                  {FINDING_CLASS_LABEL[c]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Norm">
+            <select name="norm" defaultValue={search.norm ?? ""} className="input">
+              <option value="">Alle normen</option>
+              {norms.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.code}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Normeis">
+            <select name="eis" defaultValue={search.eis ?? ""} className="input max-w-80">
+              <option value="">Alle eisen</option>
+              {reqOptions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {search.norm ? "" : `${r.norm.code} `}
+                  {r.clause} {r.title.length > 60 ? `${r.title.slice(0, 60)}…` : r.title}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Zoeken">
+            <input name="q" defaultValue={search.q ?? ""} className="input" placeholder="Tekst of paragraaf" />
+          </Field>
           <button className="btn-secondary">Filteren</button>
+          {active > 0 && (
+            <Link href={base({})} className="self-center text-sm">
+              Wissen
+            </Link>
+          )}
         </form>
       </Filters>
+      <p className="mb-2 text-xs text-neutral-500">{findings.length === 1 ? "1 bevinding" : `${findings.length} bevindingen`}</p>
 
       {findings.length === 0 ? (
         <EmptyState>Geen auditbevindingen met deze filters.</EmptyState>
@@ -136,6 +190,7 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
               <tr>
                 <th>Nr.</th>
                 <th>Bevinding</th>
+                <th>Normeis</th>
                 <th>Classificatie</th>
                 <th>Oorzaak</th>
                 <th>Correctie / corrigerende maatregel</th>
@@ -160,6 +215,15 @@ export async function FindingOverview({ status = "lopend" }: { status?: string }
                       <div className="text-xs text-neutral-500">
                         {AUDIT_TYPE_SHORT[f.audit.type]} · {f.audit.title} · {formatDate(f.audit.plannedDate)}
                       </div>
+                    </td>
+                    <td className="text-xs">
+                      {f.requirement ? (
+                        <Link href={base({ status: "alle", eis: f.requirement.id })} title={f.requirement.title}>
+                          {f.requirement.norm.code} {f.requirement.clause}
+                        </Link>
+                      ) : (
+                        <span className="text-neutral-400">—</span>
+                      )}
                     </td>
                     <td>
                       <Badge className={FINDING_CLASS_CLASS[f.classification]}>{FINDING_CLASS_LABEL[f.classification]}</Badge>

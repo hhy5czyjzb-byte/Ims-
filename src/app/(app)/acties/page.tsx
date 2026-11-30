@@ -48,7 +48,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
           description="Auditbevindingen en hun opvolging: correcties (direct oplossen) en corrigerende maatregelen (oorzaak wegnemen, met oorzaakanalyse). De bevinding zelf handel je af bij de audit."
         />
         {tabs}
-        <FindingOverview status={sp.status} />
+        <FindingOverview search={{ status: sp.status, klasse: sp.klasse, norm: sp.norm, eis: sp.eis, q: sp.q }} />
       </>
     );
   }

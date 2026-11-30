@@ -12,6 +12,9 @@ export type ActionSearch = {
   locatie?: string;
   oorzaak?: string; // "geen" = zonder oorzaak (root cause)
   tab?: string;
+  klasse?: string; // tab auditbevindingen: classificatie
+  norm?: string; // tab auditbevindingen: norm
+  eis?: string; // tab auditbevindingen: normeis
 };
 
 const startOfToday = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
