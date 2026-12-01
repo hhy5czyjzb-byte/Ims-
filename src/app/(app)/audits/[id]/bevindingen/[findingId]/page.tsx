@@ -39,6 +39,7 @@ export default async function FindingPage({
     include: {
       audit: { include: { norms: { orderBy: { sortOrder: "asc" } } } },
       requirement: { include: { norm: true } },
+      question: { select: { id: true, clause: true, question: true, notes: true, advice: true } },
       actions: { orderBy: { number: "desc" }, include: { owner: { select: { name: true } } } },
     },
   });
@@ -105,6 +106,16 @@ export default async function FindingPage({
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
+          {finding.question && (
+            <div className="mb-4 rounded-md bg-neutral-50 px-3 py-2">
+              <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Vraag uit de vragenlijst</div>
+              <Link href={`/audits/${id}#vraag-${finding.question.id}`} className="text-neutral-900">
+                {finding.question.clause && <b>{finding.question.clause} </b>}
+                {finding.question.question}
+              </Link>
+              {finding.question.advice && <p className="mt-1 text-xs text-neutral-600">Advies: {finding.question.advice}</p>}
+            </div>
+          )}
           <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Bevinding</div>
           <p className="mt-1 whitespace-pre-line">{finding.description}</p>
           <div className="mt-4 text-xs font-semibold tracking-wide text-neutral-500 uppercase">Oorzaak (uit de corrigerende maatregelen)</div>

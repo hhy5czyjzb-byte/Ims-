@@ -14,12 +14,14 @@ export function AuditForm({
   formAction,
   lookups,
   normOptions,
+  templateOptions = [],
   submitLabel,
 }: {
   audit?: Audit & { norms: Pick<Norm, "id">[] };
   formAction: (formData: FormData) => Promise<ActionResult>;
   lookups: { disciplines: Opt[]; locations: Opt[] };
   normOptions: Opt[];
+  templateOptions?: Opt[];
   submitLabel: string;
 }) {
   return (
@@ -67,13 +69,18 @@ export function AuditForm({
           </Field>
         </div>
       ) : (
-        <label className="flex items-start gap-2 self-start text-sm md:col-span-2">
-          <input type="checkbox" name="fillChecklist" defaultChecked className="mt-1" />
-          <span>
-            Checklist direct vullen met alle eisen van de gekozen normen
-            <span className="block text-xs text-neutral-500">Je kunt de checklist daarna inperken tot de eisen die je echt toetst.</span>
-          </span>
-        </label>
+        <div className="space-y-3 md:col-span-2">
+          <Field label="Eigen checklist (vragenlijst)" hint="De vragen worden overgenomen in de audit; je kunt ze daarna per audit aanpassen.">
+            <Select name="templateId" options={templateOptions} placeholder="— Geen —" />
+          </Field>
+          <label className="flex items-start gap-2 self-start text-sm">
+            <input type="checkbox" name="fillChecklist" className="mt-1" />
+            <span>
+              Ook alle normeisen van de gekozen normen afvinken (checklist per normeis)
+              <span className="block text-xs text-neutral-500">Je kunt die checklist daarna inperken tot de eisen die je echt toetst.</span>
+            </span>
+          </label>
+        </div>
       )}
       <div className="md:col-span-4">
         <SubmitButton>{submitLabel}</SubmitButton>

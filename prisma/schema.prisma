@@ -164,10 +164,11 @@ model Norm {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
-  requirements      NormRequirement[]
-  audits            Audit[]            @relation("AuditNorms")
-  legalRequirements LegalRequirement[] @relation("LegalNorms")
-  objectives        Objective[]        @relation("ObjectiveNorms")
+  requirements       NormRequirement[]
+  audits             Audit[]             @relation("AuditNorms")
+  checklistTemplates ChecklistTemplate[]
+  legalRequirements  LegalRequirement[]  @relation("LegalNorms")
+  objectives         Objective[]         @relation("ObjectiveNorms")
 }
 
 /// Eis of hoofdstuk van een norm. Hiërarchisch via parentId.
@@ -498,6 +499,7 @@ model Audit {
   norms     Norm[]               @relation("AuditNorms")
   findings  AuditFinding[]
   checklist AuditChecklistItem[]
+  questions AuditQuestion[]
 
   @@index([plannedDate])
 }
@@ -531,12 +533,75 @@ model AuditFinding {
   status         FindingStatus    @default(OPEN)
   dueDate        DateTime? // termijn voor afhandeling (bijv. eis certificatie-instelling)
   closedAt       DateTime?
+  questionId     String? // vraag uit de vragenlijst van de audit waar de bevinding bij hoort
+  question       AuditQuestion?   @relation(fields: [questionId], references: [id], onDelete: SetNull)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
   actions Action[]
 
   @@unique([auditId, number])
+}
+
+/// Antwoord op een vraag uit een eigen checklist (vragenlijst).
+enum QuestionAnswer {
+  NOT_ASSESSED
+  YES // voldoet
+  PARTLY // voldoet deels
+  NO // voldoet niet
+  NOT_APPLICABLE
+}
+
+/// Eigen checklist (vragenlijst) die QHSE zelf samenstelt, bijv. "BRL SVMS-007 interne audit". Bij een audit worden de
+/// vragen overgenomen (AuditQuestion), zodat een afgeronde audit niet verandert als de checklist later wordt aangepast.
+model ChecklistTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  normId      String? // norm waar de checklist bij hoort (optioneel; wordt bij gebruik aan de audit toegevoegd)
+  norm        Norm?    @relation(fields: [normId], references: [id], onDelete: SetNull)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions ChecklistTemplateQuestion[]
+}
+
+model ChecklistTemplateQuestion {
+  id         String            @id @default(cuid())
+  templateId String
+  template   ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  section    String? // kopje, bijv. "Hoofdstuk 2 – Eisen aan de sloopaannemer"
+  clause     String? // artikel/paragraaf, bijv. "2.1.3"
+  question   String
+  guidance   String? // wat bekijken / bewijs
+  sortOrder  Int               @default(0)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@index([templateId, sortOrder])
+}
+
+/// Vraag in de vragenlijst van één audit (overgenomen uit een checklist of los toegevoegd), met het antwoord.
+model AuditQuestion {
+  id        String         @id @default(cuid())
+  auditId   String
+  audit     Audit          @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  section   String?
+  clause    String?
+  question  String
+  guidance  String?
+  answer    QuestionAnswer @default(NOT_ASSESSED)
+  notes     String? // auditbewijs / bevinding
+  advice    String? // advies / maatregel
+  sortOrder Int            @default(0)
+  source    String? // naam van de checklist waar de vraag uit komt
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  findings AuditFinding[]
+
+  @@index([auditId, sortOrder])
 }
 
 // ─────────────────────────────────────────────────────────────

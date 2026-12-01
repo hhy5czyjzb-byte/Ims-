@@ -13,6 +13,7 @@ import type {
   AuditStatus,
   AuditType,
   ChecklistResult,
+  QuestionAnswer,
   ComplianceStatus,
   ContextAnalysisStatus,
   ContextFactorKind,
@@ -243,6 +244,22 @@ export const CHECKLIST_RESULT_LABEL: Record<ChecklistResult, string> = {
   CONFORM: "Conform",
   FINDING: "Bevinding",
   NOT_APPLICABLE: "Niet van toepassing",
+};
+
+export const QUESTION_ANSWER_LABEL: Record<QuestionAnswer, string> = {
+  NOT_ASSESSED: "Nog niet beoordeeld",
+  YES: "Voldoet",
+  PARTLY: "Voldoet deels",
+  NO: "Voldoet niet",
+  NOT_APPLICABLE: "N.v.t.",
+};
+
+export const QUESTION_ANSWER_CLASS: Record<QuestionAnswer, string> = {
+  NOT_ASSESSED: "bg-neutral-100 text-neutral-600",
+  YES: "bg-green-100 text-green-800",
+  PARTLY: "bg-amber-100 text-amber-900",
+  NO: "bg-red-100 text-red-800",
+  NOT_APPLICABLE: "bg-neutral-200 text-neutral-500",
 };
 
 export const CHECKLIST_RESULT_CLASS: Record<ChecklistResult, string> = {

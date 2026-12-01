@@ -24,6 +24,8 @@ import {
 import { Badge, Disclosure, EmptyState, Field, PageHeader, ProgressBar, Select } from "@/components/ui";
 import { Form } from "@/components/form";
 import { Filters } from "@/components/mobile-filters";
+import { QuestionList } from "./question-list";
+import { findingClassFor, questionStats } from "@/lib/checklists";
 import { activeFindingFilters, filterFindings, type FindingSearch } from "@/lib/finding-filters";
 import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
@@ -54,7 +56,7 @@ export default async function AuditDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<FindingSearch & { wijzig?: string; eistekst?: string }>;
+  searchParams: Promise<FindingSearch & { wijzig?: string; eistekst?: string; vraag?: string; bevinding?: string }>;
 }) {
   const { id } = await params;
   const fsp = await searchParams;
@@ -68,7 +70,15 @@ export default async function AuditDetailPage({
       checklist: { include: { requirement: { include: { norm: { select: { id: true, code: true, sortOrder: true } } } } } },
       findings: {
         orderBy: { number: "asc" },
-        include: { requirement: { include: { norm: { select: { code: true } } } }, actions: { select: { status: true } } },
+        include: {
+          requirement: { include: { norm: { select: { code: true } } } },
+          question: { select: { id: true, clause: true, question: true } },
+          actions: { select: { status: true } },
+        },
+      },
+      questions: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        include: { findings: { select: { id: true, number: true, classification: true }, orderBy: { number: "asc" } } },
       },
     },
   });
@@ -77,6 +87,17 @@ export default async function AuditDetailPage({
 
   const canEdit = can(user.role, "audits.edit");
   const canEditText = canEdit && can(user.role, "norms.edit");
+  const findingQuestion = canEdit && fsp.bevinding ? audit.questions.find((q) => q.id === fsp.bevinding) : undefined;
+  const qStats = questionStats(audit.questions.map((q) => q.answer));
+  const templates = canEdit
+    ? (
+        await prisma.checklistTemplate.findMany({
+          where: { active: true },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, _count: { select: { questions: true } } },
+        })
+      ).map((t) => ({ id: t.id, name: t.name, count: t._count.questions }))
+    : [];
   const textItem = canEditText && fsp.eistekst ? audit.checklist.find((c) => c.requirementId === fsp.eistekst) : undefined;
   const code = auditCode(audit.number);
   const normIds = audit.norms.map((n) => n.id);
@@ -215,6 +236,15 @@ export default async function AuditDetailPage({
         </section>
         <section className="card text-sm">
           <h2 className="mb-3">Voortgang</h2>
+          {audit.questions.length > 0 && (
+            <>
+              <div className="mb-1 text-xs text-neutral-500">Vragenlijst beoordeeld</div>
+              <ProgressBar value={(qStats.assessed / qStats.total) * 100} />
+              <div className="mt-1 mb-3 text-xs text-neutral-500">
+                {qStats.assessed} van {qStats.total} vragen · {qStats.partly} deels · {qStats.no} niet
+              </div>
+            </>
+          )}
           <div className="mb-1 text-xs text-neutral-500">Checklist getoetst</div>
           {audit.checklist.length ? <ProgressBar value={(assessed / audit.checklist.length) * 100} /> : <p className="text-neutral-500">Nog geen checklist.</p>}
           <div className="mt-1 text-xs text-neutral-500">
@@ -334,7 +364,9 @@ export default async function AuditDetailPage({
                     <td>
                       <Link href={`/audits/${id}/bevindingen/${f.id}`}>{f.description.length > 140 ? `${f.description.slice(0, 140)}…` : f.description}</Link>
                     </td>
-                    <td className="text-xs whitespace-nowrap">{f.requirement ? `${f.requirement.norm.code} ${f.requirement.clause}` : "—"}</td>
+                    <td className="text-xs whitespace-nowrap">
+                      {f.requirement ? `${f.requirement.norm.code} ${f.requirement.clause}` : f.question ? `Vraag ${f.question.clause ?? ""}`.trim() : "—"}
+                    </td>
                     <td className={`whitespace-nowrap ${late ? "font-semibold text-brand-red" : ""}`}>{formatDate(f.dueDate)}</td>
                     <td className="text-xs whitespace-nowrap">
                       {f.actions.length === 0 ? (
@@ -355,10 +387,20 @@ export default async function AuditDetailPage({
           </table>
         )}
         {canEdit && (
-          <Disclosure summary="Bevinding vastleggen">
-            <Form resetOnSuccess action={createFinding.bind(null, id)} className="grid gap-3 md:grid-cols-4">
+          <Disclosure summary="Bevinding vastleggen" open={!!findingQuestion}>
+            <Form key={findingQuestion?.id ?? "nieuw"} resetOnSuccess action={createFinding.bind(null, id)} className="grid gap-3 md:grid-cols-4">
+              {findingQuestion && (
+                <div className="rounded-md bg-neutral-50 px-3 py-2 text-sm md:col-span-4">
+                  <input type="hidden" name="questionId" value={findingQuestion.id} />
+                  Bij vraag {findingQuestion.clause ? <b>{findingQuestion.clause}</b> : null} {findingQuestion.question}
+                </div>
+              )}
               <Field label="Classificatie">
-                <Select name="classification" options={options(FINDING_CLASS_LABEL)} defaultValue="MINOR" />
+                <Select
+                  name="classification"
+                  options={options(FINDING_CLASS_LABEL)}
+                  defaultValue={(findingQuestion && findingClassFor(findingQuestion.answer)) || "MINOR"}
+                />
               </Field>
               <Field label="Normeis" className="md:col-span-2">
                 <Select name="requirementId" options={requirementOptions} placeholder="— Geen specifieke eis —" />
@@ -367,7 +409,18 @@ export default async function AuditDetailPage({
                 <input name="dueDate" type="date" className="input" />
               </Field>
               <Field label="Bevinding" className="md:col-span-4">
-                <textarea name="description" required rows={3} className="input" placeholder="Wat is er vastgesteld, met objectief bewijs" />
+                <textarea
+                  name="description"
+                  required
+                  rows={3}
+                  defaultValue={
+                    findingQuestion
+                      ? `${findingQuestion.answer === "PARTLY" ? "Verbeterkans: " : ""}${findingQuestion.notes ?? ""}${findingQuestion.advice ? `\nAdvies: ${findingQuestion.advice}` : ""}`
+                      : undefined
+                  }
+                  className="input"
+                  placeholder="Wat is er vastgesteld, met objectief bewijs"
+                />
               </Field>
               <div className="md:col-span-4">
                 <SubmitButton>Bevinding opslaan</SubmitButton>
@@ -376,6 +429,16 @@ export default async function AuditDetailPage({
           </Disclosure>
         )}
       </section>
+
+      <QuestionList
+        auditId={id}
+        auditNumber={audit.number}
+        auditTitle={audit.title}
+        questions={audit.questions}
+        templates={templates}
+        canEdit={canEdit}
+        editId={fsp.vraag}
+      />
 
       {/* Checklist */}
       <section id="checklist" className="card mt-4 scroll-mt-4">

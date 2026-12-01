@@ -12,6 +12,7 @@ import { logAudit } from "@/lib/audit";
 import { auditCode, findingCode } from "@/lib/audit-plan";
 import { optionalDate, optionalId, optionalText, optionalUrl, parseForm, requiredText } from "@/lib/forms";
 import { AUDIT_STATUS_LABEL, FINDING_CLASS_SHORT } from "@/lib/labels";
+import { copyTemplateIntoAudit } from "@/lib/checklist-data";
 
 const requiredDate = z
   .string()
@@ -36,7 +37,7 @@ const auditSchema = z.object({
   locationId: optionalId,
   disciplineId: optionalId,
   reportUrl: optionalUrl,
-  normIds: z.array(z.string().min(1)).min(1, "Kies minstens één norm").max(50),
+  normIds: z.array(z.string().min(1)).max(50), // minstens één norm, of een eigen checklist (vragenlijst)
 });
 
 function revalidateAudits(id?: string) {
@@ -73,6 +74,8 @@ export async function createAudit(formData: FormData): Promise<ActionResult> {
     const user = await requirePermission("audits.edit");
     const { normIds, ...data } = parseForm(auditSchema, formData, ["normIds"]);
     const fillChecklist = formData.get("fillChecklist") === "on";
+    const templateId = String(formData.get("templateId") ?? "").trim();
+    if (normIds.length === 0 && !templateId) throw new UserError("Kies minstens één norm of een eigen checklist.");
     const reqIds = fillChecklist ? await leafRequirementIds(normIds) : [];
     const audit = await prisma.audit.create({
       data: {
@@ -81,6 +84,7 @@ export async function createAudit(formData: FormData): Promise<ActionResult> {
         checklist: { create: reqIds.map((requirementId) => ({ requirementId })) },
       },
     });
+    if (templateId) await copyTemplateIntoAudit(audit.id, templateId);
     await logAudit({ user, action: "CREATE", entityType: "Audit", entityId: audit.id, summary: `${auditCode(audit.number)} "${audit.title}" gepland` });
     revalidateAudits();
     redirect(`/audits/${audit.id}`);
@@ -98,6 +102,8 @@ export async function updateAudit(id: string, formData: FormData): Promise<Actio
     const user = await requirePermission("audits.edit");
     const audit = await loadAudit(id);
     const { normIds, ...data } = parseForm(updateSchema, formData, ["normIds"]);
+    if (normIds.length === 0 && (await prisma.auditQuestion.count({ where: { auditId: id } })) === 0)
+      throw new UserError("Kies minstens één norm, of voeg eerst vragen (een eigen checklist) toe.");
     if (data.status === "COMPLETED" && !data.completedDate) data.completedDate = new Date(new Date().toISOString().slice(0, 10));
     await prisma.audit.update({ where: { id }, data: { ...data, norms: { set: normIds.map((n) => ({ id: n })) } } });
     // Checklistregels van normen die uit de scope zijn gehaald, vervallen.
@@ -213,6 +219,7 @@ const findingSchema = z.object({
   description: requiredText(5000),
   rootCause: optionalText,
   dueDate: optionalDate,
+  questionId: optionalId,
 });
 
 export async function createFinding(auditId: string, formData: FormData): Promise<ActionResult> {
@@ -220,6 +227,8 @@ export async function createFinding(auditId: string, formData: FormData): Promis
     const user = await requirePermission("audits.edit");
     const audit = await loadAudit(auditId);
     const data = parseForm(findingSchema, formData);
+    if (data.questionId && !(await prisma.auditQuestion.findFirst({ where: { id: data.questionId, auditId }, select: { id: true } })))
+      throw new UserError("Deze vraag hoort niet bij deze audit.");
     if (data.requirementId)
       await assertRequirementsInScope(
         audit.norms.map((n) => n.id),
@@ -272,7 +281,8 @@ export async function updateFinding(auditId: string, findingId: string, formData
   return safeAction(async () => {
     const user = await requirePermission("audits.edit");
     const finding = await loadFinding(auditId, findingId);
-    const data = parseForm(findingSchema, formData);
+    // De vraag van een bevinding ligt vast bij het aanmaken.
+    const data = parseForm(findingSchema.omit({ questionId: true }), formData);
     if (data.requirementId)
       await assertRequirementsInScope(
         finding.audit.norms.map((n) => n.id),

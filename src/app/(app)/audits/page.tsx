@@ -34,7 +34,7 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
     ...(sp.discipline ? { disciplineId: sp.discipline } : {}),
   };
 
-  const [audits, lookups, norms, openFindings] = await Promise.all([
+  const [audits, lookups, norms, openFindings, templates] = await Promise.all([
     prisma.audit.findMany({
       where,
       orderBy: [{ plannedDate: "asc" }, { number: "asc" }],
@@ -49,6 +49,11 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
     getLookups(),
     prisma.norm.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { code: "asc" }], select: { id: true, code: true } }),
     prisma.auditFinding.groupBy({ by: ["classification"], where: { status: "OPEN" }, _count: true }),
+    prisma.checklistTemplate.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, _count: { select: { questions: true } } },
+    }),
   ]);
 
   const openOf = (c: "MAJOR" | "MINOR" | "OBSERVATION") => openFindings.find((f) => f.classification === c)?._count ?? 0;
@@ -69,6 +74,9 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
             </Link>
             <Link href="/audits/cyclus" className="btn-secondary">
               Auditplanning certificatiecyclus
+            </Link>
+            <Link href="/audits/checklists" className="btn-secondary">
+              Checklists
             </Link>
             {can(user.role, "audits.edit") && (
               <Link href="/audits/import" className="btn-secondary">
@@ -91,7 +99,13 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
       {can(user.role, "audits.edit") && (
         <div className="mb-6">
           <Disclosure summary="Audit plannen">
-            <AuditForm formAction={createAudit} lookups={lookups} normOptions={normOptions} submitLabel="Audit plannen" />
+            <AuditForm
+              formAction={createAudit}
+              lookups={lookups}
+              normOptions={normOptions}
+              templateOptions={templates.map((t) => ({ value: t.id, label: `${t.name} (${t._count.questions} vragen)` }))}
+              submitLabel="Audit plannen"
+            />
           </Disclosure>
         </div>
       )}
