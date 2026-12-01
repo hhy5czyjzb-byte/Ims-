@@ -75,6 +75,7 @@ export default async function AuditDetailPage({ params, searchParams }: { params
   const checklistVersion = audit.checklist.map((c) => `${c.id}:${c.updatedAt.getTime()}`).join("|");
   const assessed = audit.checklist.filter((c) => c.result !== "NOT_ASSESSED").length;
   const shownFindings = filterFindings(audit.findings, fsp);
+  const openFindings = audit.findings.filter((f) => f.status === "OPEN").length;
   const findingReqs = [...new Map(audit.findings.flatMap((f) => (f.requirement ? [[f.requirement.id, f.requirement] as const] : []))).values()].sort(
     (a, b) => a.norm.code.localeCompare(b.norm.code, "nl") || compareRequirementFlat(a, b),
   );
@@ -197,15 +198,36 @@ export default async function AuditDetailPage({ params, searchParams }: { params
             {assessed} van {audit.checklist.length} eisen
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-            {(["MAJOR", "MINOR", "OBSERVATION"] as const).map((c) => (
-              <div key={c} className="rounded-md bg-neutral-50 p-2">
-                <div className={`text-2xl font-bold ${c === "MAJOR" && audit.findings.some((f) => f.classification === c) ? "text-brand-red" : ""}`}>
-                  {audit.findings.filter((f) => f.classification === c).length}
+            {(["MAJOR", "MINOR", "OBSERVATION"] as const).map((c) => {
+              const all = audit.findings.filter((f) => f.classification === c);
+              const open = all.filter((f) => f.status === "OPEN").length;
+              return (
+                <div key={c} className="rounded-md bg-neutral-50 p-2">
+                  <div className={`text-2xl font-bold ${c === "MAJOR" && all.length ? "text-brand-red" : ""}`}>{all.length}</div>
+                  <div className="text-xs text-neutral-500">{FINDING_CLASS_SHORT[c]}</div>
+                  {all.length > 0 && (
+                    <Link
+                      href={`/audits/${id}?status=lopend&klasse=${c}#bevindingen`}
+                      className={`mt-1 block text-xs font-medium no-underline ${open ? (c === "OBSERVATION" ? "text-blue-800" : "text-amber-700") : "text-green-700"}`}
+                    >
+                      {open ? `${open} open` : "✓ alles afgehandeld"}
+                    </Link>
+                  )}
                 </div>
-                <div className="text-xs text-neutral-500">{FINDING_CLASS_SHORT[c]}</div>
-              </div>
-            ))}
+              );
+            })}
           </div>
+          {audit.findings.length > 0 && (
+            <div className="mt-3 text-xs text-neutral-600">
+              {openFindings ? (
+                <Link href={`/audits/${id}?status=lopend#bevindingen`} className="font-medium">
+                  {openFindings} van {audit.findings.length} bevindingen staan nog open
+                </Link>
+              ) : (
+                <span className="text-green-700">Alle {audit.findings.length} bevindingen zijn afgehandeld.</span>
+              )}
+            </div>
+          )}
         </section>
       </div>
 
