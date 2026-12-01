@@ -24,8 +24,15 @@ import { SubmitButton } from "@/components/submit-button";
 import { createFindingAction, deleteFinding, setFindingStatus, updateFinding } from "../../../actions";
 import { deviationProcessHref } from "@/lib/deviation-process-link";
 
-export default async function FindingPage({ params }: { params: Promise<{ id: string; findingId: string }> }) {
+export default async function FindingPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string; findingId: string }>;
+  searchParams: Promise<{ wijzig?: string }>;
+}) {
   const { id, findingId } = await params;
+  const wijzig = (await searchParams).wijzig === "1";
   const user = await requireUser();
   const finding = await prisma.auditFinding.findFirst({
     where: { id: findingId, auditId: id },
@@ -82,11 +89,16 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
         }
         actions={
           canEdit && (
-            <Form action={setFindingStatus.bind(null, id, findingId, finding.status === "OPEN" ? "CLOSED" : "OPEN")}>
-              <SubmitButton variant={finding.status === "OPEN" ? "primary" : "secondary"}>
-                {finding.status === "OPEN" ? "Afhandelen" : "Heropenen"}
-              </SubmitButton>
-            </Form>
+            <>
+              <Link href={`/audits/${id}/bevindingen/${findingId}?wijzig=1#wijzigen`} className="btn-secondary no-underline">
+                Tekst wijzigen
+              </Link>
+              <Form action={setFindingStatus.bind(null, id, findingId, finding.status === "OPEN" ? "CLOSED" : "OPEN")}>
+                <SubmitButton variant={finding.status === "OPEN" ? "primary" : "secondary"}>
+                  {finding.status === "OPEN" ? "Afhandelen" : "Heropenen"}
+                </SubmitButton>
+              </Form>
+            </>
           )
         }
       />
@@ -245,8 +257,8 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
       </section>
 
       {canEdit && (
-        <div className="mt-6">
-          <Disclosure summary="Bevinding wijzigen">
+        <div id="wijzigen" className="mt-6 scroll-mt-4">
+          <Disclosure summary="Bevinding wijzigen (tekst, classificatie, normeis, termijn)" open={wijzig}>
             <Form key={finding.updatedAt.toISOString()} action={updateFinding.bind(null, id, findingId)} className="grid gap-3 md:grid-cols-4">
               <Field label="Classificatie">
                 <Select name="classification" options={options(FINDING_CLASS_LABEL)} defaultValue={finding.classification} />

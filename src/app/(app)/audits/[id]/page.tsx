@@ -28,7 +28,16 @@ import { activeFindingFilters, filterFindings, type FindingSearch } from "@/lib/
 import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
 import { AuditForm } from "@/components/audit-form";
-import { addAllRequirements, createFinding, deleteAudit, saveChecklistResults, setAuditStatus, setChecklistItems, updateAudit } from "../actions";
+import {
+  addAllRequirements,
+  createFinding,
+  deleteAudit,
+  saveChecklistResults,
+  setAuditStatus,
+  setChecklistItems,
+  updateAudit,
+  updateChecklistRequirement,
+} from "../actions";
 
 const NEXT_STATUS: Record<AuditStatus, { status: AuditStatus; label: string }[]> = {
   PLANNED: [
@@ -40,7 +49,13 @@ const NEXT_STATUS: Record<AuditStatus, { status: AuditStatus; label: string }[]>
   CANCELLED: [{ status: "PLANNED", label: "Opnieuw plannen" }],
 };
 
-export default async function AuditDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<FindingSearch> }) {
+export default async function AuditDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<FindingSearch & { wijzig?: string; eistekst?: string }>;
+}) {
   const { id } = await params;
   const fsp = await searchParams;
   const user = await requireUser();
@@ -61,6 +76,8 @@ export default async function AuditDetailPage({ params, searchParams }: { params
   await logAudit({ user, action: "VIEW", entityType: "Audit", entityId: id });
 
   const canEdit = can(user.role, "audits.edit");
+  const canEditText = canEdit && can(user.role, "norms.edit");
+  const textItem = canEditText && fsp.eistekst ? audit.checklist.find((c) => c.requirementId === fsp.eistekst) : undefined;
   const code = auditCode(audit.number);
   const normIds = audit.norms.map((n) => n.id);
 
@@ -138,12 +155,18 @@ export default async function AuditDetailPage({ params, searchParams }: { params
           </span>
         }
         actions={
-          canEdit &&
-          NEXT_STATUS[audit.status].map((n) => (
-            <Form key={n.status} action={setAuditStatus.bind(null, id, n.status)}>
-              <SubmitButton variant={n.status === "COMPLETED" ? "primary" : "secondary"}>{n.label}</SubmitButton>
-            </Form>
-          ))
+          canEdit && (
+            <>
+              <Link href={`/audits/${id}?wijzig=audit#wijzigen`} className="btn-secondary no-underline">
+                Gegevens en teksten wijzigen
+              </Link>
+              {NEXT_STATUS[audit.status].map((n) => (
+                <Form key={n.status} action={setAuditStatus.bind(null, id, n.status)}>
+                  <SubmitButton variant={n.status === "COMPLETED" ? "primary" : "secondary"}>{n.label}</SubmitButton>
+                </Form>
+              ))}
+            </>
+          )
         }
       />
 
@@ -355,7 +378,7 @@ export default async function AuditDetailPage({ params, searchParams }: { params
       </section>
 
       {/* Checklist */}
-      <section className="card mt-4">
+      <section id="checklist" className="card mt-4 scroll-mt-4">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2>Checklist per norm</h2>
           <span className="text-xs text-neutral-500">
@@ -368,12 +391,43 @@ export default async function AuditDetailPage({ params, searchParams }: { params
             {canEdit && " Stel hieronder de checklist samen of voeg alle eisen van de normen toe."}
           </EmptyState>
         ) : canEdit ? (
-          <Form key={checklistVersion} action={saveChecklistResults.bind(null, id)}>
-            <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} editable />
-            <div className="mt-3">
-              <SubmitButton>Checklist opslaan</SubmitButton>
-            </div>
-          </Form>
+          <>
+            {textItem && (
+              <div className="mb-4 rounded-md border border-brand-red/40 bg-red-50/40 p-3">
+                <h3 className="mb-2 text-sm font-semibold">
+                  Tekst van eis {textItem.requirement.norm.code} {textItem.requirement.clause} wijzigen
+                </h3>
+                <Form
+                  key={textItem.requirement.updatedAt.toISOString()}
+                  action={updateChecklistRequirement.bind(null, id, textItem.requirementId)}
+                  className="space-y-3"
+                >
+                  <Field label="Eis (korte titel)">
+                    <textarea name="title" required maxLength={300} rows={1} defaultValue={textItem.requirement.title} className="input" />
+                  </Field>
+                  <Field label="Omschrijving / auditvraag">
+                    <textarea name="description" rows={4} defaultValue={textItem.requirement.description ?? ""} className="input" />
+                  </Field>
+                  <p className="text-xs text-neutral-500">
+                    Dit is de tekst van de norm: hij verandert in elke audit waarin deze eis staat. Het resultaat en de toelichting van deze audit wijzig je in
+                    de checklist hieronder.
+                  </p>
+                  <div className="flex items-center gap-3">
+                    <SubmitButton>Tekst opslaan</SubmitButton>
+                    <Link href={`/audits/${id}#checklist`} className="text-sm">
+                      Annuleren
+                    </Link>
+                  </div>
+                </Form>
+              </div>
+            )}
+            <Form key={checklistVersion} action={saveChecklistResults.bind(null, id)}>
+              <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} editable canEditText={canEditText} />
+              <div className="mt-3">
+                <SubmitButton>Checklist opslaan</SubmitButton>
+              </div>
+            </Form>
+          </>
         ) : (
           <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} />
         )}
@@ -400,8 +454,8 @@ export default async function AuditDetailPage({ params, searchParams }: { params
       </section>
 
       {canEdit && lookups && (
-        <div className="mt-6">
-          <Disclosure summary="Audit wijzigen">
+        <div id="wijzigen" className="mt-6 scroll-mt-4">
+          <Disclosure summary="Audit wijzigen (titel, datum, auditor, scope, conclusie, normen)" open={fsp.wijzig === "audit"}>
             <AuditForm
               key={audit.updatedAt.toISOString()}
               audit={audit}
@@ -447,7 +501,7 @@ type ChecklistGroup = {
     result: keyof typeof CHECKLIST_RESULT_LABEL;
     notes: string | null;
     requirementId: string;
-    requirement: { normId: string; clause: string; title: string };
+    requirement: { normId: string; clause: string; title: string; description: string | null };
   }[];
 };
 
@@ -457,12 +511,14 @@ function ChecklistTable({
   auditId,
   auditNumber,
   editable,
+  canEditText,
 }: {
   groups: ChecklistGroup[];
   findingsByReq: Map<string, { id: string; number: number; classification: keyof typeof FINDING_CLASS_SHORT }[]>;
   auditId: string;
   auditNumber: number;
   editable?: boolean;
+  canEditText?: boolean;
 }) {
   return (
     <div className="space-y-5">
@@ -494,6 +550,17 @@ function ChecklistTable({
                         <Link href={`/normen/${item.requirement.normId}/eisen/${item.requirementId}`} className="text-neutral-900">
                           {item.requirement.title}
                         </Link>
+                        {item.requirement.description && item.requirement.description !== item.requirement.title && (
+                          <details className="mt-0.5 text-xs text-neutral-600">
+                            <summary className="cursor-pointer text-neutral-500 select-none">Omschrijving / auditvraag</summary>
+                            <p className="mt-1 whitespace-pre-line">{item.requirement.description}</p>
+                          </details>
+                        )}
+                        {canEditText && (
+                          <Link href={`/audits/${auditId}?eistekst=${item.requirementId}#checklist`} className="mt-0.5 block text-xs print:hidden">
+                            Tekst wijzigen
+                          </Link>
+                        )}
                         {fs.map((f) => (
                           <Link key={f.id} href={`/audits/${auditId}/bevindingen/${f.id}`} className="ml-1.5 no-underline">
                             <Badge className={FINDING_CLASS_CLASS[f.classification]}>

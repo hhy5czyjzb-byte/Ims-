@@ -370,3 +370,33 @@ export async function createFindingAction(auditId: string, findingId: string, fo
     revalidatePath("/acties");
   });
 }
+
+const requirementTextSchema = z.object({ title: requiredText(300), description: optionalText });
+
+/**
+ * Tekst van een normeis wijzigen vanuit de checklist van een audit (titel en omschrijving/auditvraag). Het is de tekst van de
+ * norm zelf, dus geldt voor elke audit met deze eis; paragraafnummer en plek in de boom wijzig je in Normenbeheer.
+ */
+export async function updateChecklistRequirement(auditId: string, requirementId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const data = parseForm(requirementTextSchema, formData);
+    const item = await prisma.auditChecklistItem.findFirst({
+      where: { auditId, requirementId },
+      select: { requirement: { select: { normId: true, clause: true, title: true, description: true } } },
+    });
+    if (!item) throw new UserError("Deze eis staat niet (meer) op de checklist van deze audit.");
+    await prisma.normRequirement.update({ where: { id: requirementId }, data });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "NormRequirement",
+      entityId: requirementId,
+      summary: `Tekst van eis ${item.requirement.clause} gewijzigd (vanuit de checklist van een audit)`,
+      details: { before: { title: item.requirement.title, description: item.requirement.description }, after: data },
+    });
+    revalidatePath("/audits", "layout");
+    revalidatePath(`/normen/${item.requirement.normId}`, "layout");
+    redirect(`/audits/${auditId}#checklist`);
+  });
+}
