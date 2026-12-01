@@ -9,7 +9,6 @@ import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
 import { QuestionFields } from "@/components/question-fields";
 import {
-  addAuditQuestion,
   addTemplateToAudit,
   deleteAuditQuestion,
   pasteAuditQuestions,
@@ -55,19 +54,42 @@ export function QuestionList({
           <tr>
             <th className="w-16">Nr.</th>
             <th className="w-[30%]">Vraag</th>
-            <th className="w-36">Conclusie</th>
+            <th className="w-44">Conclusie</th>
             <th>Auditbewijs / bevinding</th>
             <th className="w-[20%]">Advies / maatregel</th>
           </tr>
         </thead>
         <tbody>
           {groups.map((g, gi) => (
-            <Rows key={gi} section={g.section}>
+            <Rows key={gi} section={g.section} ids={editable ? g.items.map((q) => q.id) : undefined}>
               {g.items.map((q) => (
                 <tr key={q.id} id={`vraag-${q.id}`} className="scroll-mt-4 align-top">
-                  <td className="tabular-nums">{q.clause ?? ""}</td>
+                  <td className="tabular-nums">
+                    {editable ? (
+                      <input
+                        name={`clause_${q.id}`}
+                        defaultValue={q.clause ?? ""}
+                        maxLength={40}
+                        className="input w-full px-2 py-1.5 text-sm"
+                        aria-label="Nr."
+                      />
+                    ) : (
+                      (q.clause ?? "")
+                    )}
+                  </td>
                   <td>
-                    <span className="whitespace-pre-line">{q.question}</span>
+                    {editable ? (
+                      <textarea
+                        name={`question_${q.id}`}
+                        defaultValue={q.question}
+                        rows={2}
+                        required
+                        className="input min-w-[14rem] py-1.5 text-sm"
+                        aria-label="Vraag"
+                      />
+                    ) : (
+                      <span className="whitespace-pre-line">{q.question}</span>
+                    )}
                     {q.guidance && (
                       <details className="mt-0.5 text-xs text-neutral-600">
                         <summary className="cursor-pointer text-neutral-500 select-none">Wat bekijken</summary>
@@ -90,7 +112,7 @@ export function QuestionList({
                       {editable && (
                         <span className="inline-flex items-center gap-1.5 print:hidden">
                           <Link href={`/audits/${auditId}?vraag=${q.id}#vragenlijst`} className="text-xs">
-                            Vraag wijzigen
+                            Wat bekijken
                           </Link>
                           <ActionButton
                             action={deleteAuditQuestion.bind(null, auditId, q.id)}
@@ -145,6 +167,7 @@ export function QuestionList({
               ))}
             </Rows>
           ))}
+          {editable && <NewRows lastSection={sections[sections.length - 1] ?? null} hasRows={questions.length > 0} />}
         </tbody>
       </table>
     </div>
@@ -161,15 +184,16 @@ export function QuestionList({
         )}
       </div>
 
-      {questions.length === 0 ? (
+      {questions.length === 0 && (
         <p className="mb-3 text-sm text-neutral-600">
-          Nog geen vragen. Kies hieronder een checklist, of voeg zelf vragen toe. Je kunt ook de normeisen afvinken in de checklist per norm.
+          Nog geen vragen. Typ ze hieronder in de lege regels, of kies onderaan een checklist. Je kunt ook de normeisen afvinken in de checklist per norm.
         </p>
-      ) : canEdit ? (
+      )}
+      {canEdit ? (
         <>
           {editing && (
             <div className="mb-4 rounded-md border border-brand-red/40 bg-red-50/40 p-3">
-              <h3 className="mb-2 text-sm font-semibold">Vraag wijzigen (alleen in deze audit)</h3>
+              <h3 className="mb-2 text-sm font-semibold">Vraag, kopje en wat bekijken (alleen in deze audit)</h3>
               <Form key={editing.updatedAt.toISOString()} action={updateAuditQuestion.bind(null, auditId, editing.id)} className="grid gap-3 md:grid-cols-4">
                 <QuestionFields sections={sections} q={editing} />
                 <div className="flex items-center gap-3 md:col-span-4">
@@ -185,12 +209,13 @@ export function QuestionList({
             {table(true)}
             <div className="mt-3">
               <SubmitButton>Vragenlijst opslaan</SubmitButton>
+              <span className="ml-3 text-xs text-neutral-500">Na opslaan komen er weer lege regels bij voor meer vragen.</span>
             </div>
           </Form>
         </>
-      ) : (
+      ) : questions.length > 0 ? (
         table(false)
-      )}
+      ) : null}
 
       {canEdit && (
         <div className="mt-4 grid gap-4 lg:grid-cols-2 print:hidden">
@@ -222,14 +247,6 @@ export function QuestionList({
             </p>
           </div>
           <div className="space-y-3">
-            <Disclosure summary="Losse vraag toevoegen">
-              <Form resetOnSuccess action={addAuditQuestion.bind(null, auditId)} className="grid gap-3 md:grid-cols-4">
-                <QuestionFields sections={sections} q={{ section: sections[sections.length - 1] ?? null }} />
-                <div className="md:col-span-4">
-                  <SubmitButton>Vraag toevoegen</SubmitButton>
-                </div>
-              </Form>
-            </Disclosure>
             <Disclosure summary="Meerdere vragen plakken">
               <Form resetOnSuccess action={pasteAuditQuestions.bind(null, auditId)} className="space-y-3">
                 <Field label="Vragen" hint='Eén vraag per regel; "2.1.3 Is er …" = met nummer; een regel met # vooraan of : aan het eind = kopje.'>
@@ -256,17 +273,61 @@ export function QuestionList({
   );
 }
 
-function Rows({ section, children }: { section: string | null; children: React.ReactNode }) {
+function Rows({ section, ids, children }: { section: string | null; ids?: string[]; children: React.ReactNode }) {
   return (
     <>
-      {section && (
+      {ids ? (
         <tr>
-          <td colSpan={5} className="bg-brand-grey-light/60 pt-3 text-sm font-semibold">
-            {section}
+          <td colSpan={5} className="bg-brand-grey-light/60">
+            <input
+              name={`section__${ids.join(",")}`}
+              defaultValue={section ?? ""}
+              placeholder="Kopje (optioneel)"
+              aria-label="Kopje"
+              className="input w-full border-transparent bg-transparent px-2 py-1 text-sm font-semibold focus:bg-white"
+            />
           </td>
         </tr>
+      ) : (
+        section && (
+          <tr>
+            <td colSpan={5} className="bg-brand-grey-light/60 pt-3 text-sm font-semibold">
+              {section}
+            </td>
+          </tr>
+        )
       )}
       {children}
+    </>
+  );
+}
+
+/** Lege regels onderaan om zelf vragen te typen (zoals in Excel). */
+function NewRows({ lastSection, hasRows }: { lastSection: string | null; hasRows: boolean }) {
+  return (
+    <>
+      <tr>
+        <td colSpan={5} className="bg-green-50 text-xs text-neutral-600">
+          <span className="font-semibold">{hasRows ? "Nieuwe vragen" : "Typ hier je vragen"}</span> — kopje voor deze regels:{" "}
+          <input name="new_section" defaultValue={lastSection ?? ""} placeholder="(optioneel)" className="input ml-1 inline-block w-72 px-2 py-1 text-sm" />
+        </td>
+      </tr>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <tr key={n} className="align-top">
+          <td>
+            <input name={`new_clause_${n}`} maxLength={40} className="input w-full px-2 py-1.5 text-sm" aria-label={`Nr. nieuwe vraag ${n}`} />
+          </td>
+          <td colSpan={4}>
+            <textarea
+              name={`new_question_${n}`}
+              rows={1}
+              className="input w-full py-1.5 text-sm"
+              placeholder="Nieuwe vraag…"
+              aria-label={`Nieuwe vraag ${n}`}
+            />
+          </td>
+        </tr>
+      ))}
     </>
   );
 }

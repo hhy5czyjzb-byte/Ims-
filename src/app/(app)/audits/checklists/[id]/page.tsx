@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -9,23 +8,20 @@ import { Disclosure, EmptyState, Field, PageHeader, Select } from "@/components/
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
-import { QuestionFields } from "@/components/question-fields";
 import {
-  addTemplateQuestion,
   copyTemplate,
   deleteTemplate,
   deleteTemplateQuestion,
   moveTemplateQuestion,
   pasteTemplateQuestions,
+  saveTemplateGrid,
   updateTemplate,
-  updateTemplateQuestion,
 } from "../actions";
 
 export const metadata = { title: "Checklist" };
 
-export default async function ChecklistPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ wijzig?: string }> }) {
+export default async function ChecklistPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { wijzig } = await searchParams;
   const user = await requireUser();
   const t = await prisma.checklistTemplate.findUnique({
     where: { id },
@@ -60,48 +56,55 @@ export default async function ChecklistPage({ params, searchParams }: { params: 
 
       <section className="card mb-4">
         <h2 className="mb-3">Vragen</h2>
-        {t.questions.length === 0 ? (
-          <EmptyState>Nog geen vragen. {canEdit && "Voeg hieronder een vraag toe of plak een lijst."}</EmptyState>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table" data-export-name="Vragen">
-              <thead>
-                <tr>
-                  <th className="w-20">Nr.</th>
-                  <th>Vraag</th>
-                  <th className="w-[28%]">Wat bekijken / bewijs</th>
-                  {canEdit && <th className="w-56 print:hidden" />}
-                </tr>
-              </thead>
-              <tbody>
-                {groups.map((g, gi) => (
-                  <GroupRows key={gi} section={g.section} colSpan={canEdit ? 4 : 3}>
-                    {g.items.map((q) => {
-                      const index = t.questions.findIndex((x) => x.id === q.id);
-                      if (canEdit && wijzig === q.id)
+        {canEdit ? (
+          <Form key={t.questions.map((q) => q.updatedAt.getTime()).join("|")} action={saveTemplateGrid.bind(null, id)}>
+            <div className="overflow-x-auto">
+              <table className="table" data-export-name="Vragen">
+                <thead>
+                  <tr>
+                    <th className="w-24">Nr.</th>
+                    <th>Vraag</th>
+                    <th className="w-[30%]">Wat bekijken / bewijs</th>
+                    <th className="w-36 print:hidden" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((g, gi) => (
+                    <SectionRow key={gi} section={g.section} ids={g.items.map((q) => q.id)}>
+                      {g.items.map((q) => {
+                        const index = t.questions.findIndex((x) => x.id === q.id);
                         return (
-                          <tr key={q.id} id={`vraag-${q.id}`} className="bg-red-50/40">
-                            <td colSpan={4}>
-                              <Form key={q.updatedAt.toISOString()} action={updateTemplateQuestion.bind(null, id, q.id)} className="grid gap-3 md:grid-cols-4">
-                                <QuestionFields sections={sections} q={q} />
-                                <div className="flex items-center gap-3 md:col-span-4">
-                                  <SubmitButton>Opslaan</SubmitButton>
-                                  <Link href={`/audits/checklists/${id}#vraag-${q.id}`} className="text-sm">
-                                    Annuleren
-                                  </Link>
-                                </div>
-                              </Form>
+                          <tr key={q.id} id={`vraag-${q.id}`} className="scroll-mt-4 align-top">
+                            <td>
+                              <input
+                                name={`clause_${q.id}`}
+                                defaultValue={q.clause ?? ""}
+                                maxLength={40}
+                                className="input w-full px-2 py-1.5 text-sm"
+                                aria-label="Nr."
+                              />
                             </td>
-                          </tr>
-                        );
-                      return (
-                        <tr key={q.id} id={`vraag-${q.id}`} className="scroll-mt-4 align-top">
-                          <td className="tabular-nums">{q.clause ?? ""}</td>
-                          <td className="whitespace-pre-line">{q.question}</td>
-                          <td className="text-sm whitespace-pre-line text-neutral-600">{q.guidance ?? ""}</td>
-                          {canEdit && (
+                            <td>
+                              <textarea
+                                name={`question_${q.id}`}
+                                defaultValue={q.question}
+                                rows={1}
+                                required
+                                className="input w-full py-1.5 text-sm"
+                                aria-label="Vraag"
+                              />
+                            </td>
+                            <td>
+                              <textarea
+                                name={`guidance_${q.id}`}
+                                defaultValue={q.guidance ?? ""}
+                                rows={1}
+                                className="input w-full py-1.5 text-sm"
+                                aria-label="Wat bekijken"
+                              />
+                            </td>
                             <td className="text-right whitespace-nowrap print:hidden">
-                              <span className="inline-flex flex-wrap justify-end gap-1">
+                              <span className="inline-flex gap-1">
                                 <ActionButton action={moveTemplateQuestion.bind(null, id, q.id, "up")} label="▲" title="Omhoog" disabled={index === 0} />
                                 <ActionButton
                                   action={moveTemplateQuestion.bind(null, id, q.id, "down")}
@@ -109,9 +112,6 @@ export default async function ChecklistPage({ params, searchParams }: { params: 
                                   title="Omlaag"
                                   disabled={index === t.questions.length - 1}
                                 />
-                                <Link href={`/audits/checklists/${id}?wijzig=${q.id}#vraag-${q.id}`} className="btn-secondary px-2 py-1 text-xs no-underline">
-                                  Wijzigen
-                                </Link>
                                 <ActionButton
                                   action={deleteTemplateQuestion.bind(null, id, q.id)}
                                   label="✕"
@@ -120,11 +120,78 @@ export default async function ChecklistPage({ params, searchParams }: { params: 
                                 />
                               </span>
                             </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </GroupRows>
+                          </tr>
+                        );
+                      })}
+                    </SectionRow>
+                  ))}
+                  <tr>
+                    <td colSpan={4} className="bg-green-50 text-xs text-neutral-600">
+                      <span className="font-semibold">{t.questions.length ? "Nieuwe vragen" : "Typ hier je vragen"}</span> — kopje voor deze regels:{" "}
+                      <input
+                        name="new_section"
+                        defaultValue={sections[sections.length - 1] ?? ""}
+                        placeholder="(optioneel)"
+                        className="input ml-1 inline-block w-72 px-2 py-1 text-sm"
+                      />
+                    </td>
+                  </tr>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <tr key={n} className="align-top">
+                      <td>
+                        <input name={`new_clause_${n}`} maxLength={40} className="input w-full px-2 py-1.5 text-sm" aria-label={`Nr. nieuwe vraag ${n}`} />
+                      </td>
+                      <td>
+                        <textarea
+                          name={`new_question_${n}`}
+                          rows={1}
+                          className="input w-full py-1.5 text-sm"
+                          placeholder="Nieuwe vraag…"
+                          aria-label={`Nieuwe vraag ${n}`}
+                        />
+                      </td>
+                      <td>
+                        <textarea
+                          name={`new_guidance_${n}`}
+                          rows={1}
+                          className="input w-full py-1.5 text-sm"
+                          aria-label={`Wat bekijken bij nieuwe vraag ${n}`}
+                        />
+                      </td>
+                      <td className="print:hidden" />
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-3">
+              <SubmitButton>Opslaan</SubmitButton>
+              <span className="ml-3 text-xs text-neutral-500">Na opslaan komen er weer lege regels bij voor meer vragen.</span>
+            </div>
+          </Form>
+        ) : t.questions.length === 0 ? (
+          <EmptyState>Nog geen vragen.</EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table" data-export-name="Vragen">
+              <thead>
+                <tr>
+                  <th className="w-20">Nr.</th>
+                  <th>Vraag</th>
+                  <th className="w-[30%]">Wat bekijken / bewijs</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((g, gi) => (
+                  <SectionRow key={gi} section={g.section}>
+                    {g.items.map((q) => (
+                      <tr key={q.id} className="align-top">
+                        <td className="tabular-nums">{q.clause ?? ""}</td>
+                        <td className="whitespace-pre-line">{q.question}</td>
+                        <td className="text-sm whitespace-pre-line text-neutral-600">{q.guidance ?? ""}</td>
+                      </tr>
+                    ))}
+                  </SectionRow>
                 ))}
               </tbody>
             </table>
@@ -134,16 +201,6 @@ export default async function ChecklistPage({ params, searchParams }: { params: 
 
       {canEdit && (
         <>
-          <section className="card mb-4">
-            <h2 className="mb-3">Vraag toevoegen</h2>
-            <Form resetOnSuccess action={addTemplateQuestion.bind(null, id)} className="grid gap-3 md:grid-cols-4">
-              <QuestionFields sections={sections} q={{ section: sections[sections.length - 1] ?? null }} />
-              <div className="md:col-span-4">
-                <SubmitButton>Vraag toevoegen</SubmitButton>
-              </div>
-            </Form>
-          </section>
-
           <div className="mb-4">
             <Disclosure summary="Meerdere vragen tegelijk plakken">
               <Form resetOnSuccess action={pasteTemplateQuestions.bind(null, id)} className="space-y-3">
@@ -190,15 +247,29 @@ export default async function ChecklistPage({ params, searchParams }: { params: 
   );
 }
 
-function GroupRows({ section, colSpan, children }: { section: string | null; colSpan: number; children: React.ReactNode }) {
+function SectionRow({ section, ids, children }: { section: string | null; ids?: string[]; children: React.ReactNode }) {
   return (
     <>
-      {section && (
+      {ids ? (
         <tr>
-          <td colSpan={colSpan} className="bg-brand-grey-light/60 pt-3 text-sm font-semibold">
-            {section}
+          <td colSpan={4} className="bg-brand-grey-light/60">
+            <input
+              name={`section__${ids.join(",")}`}
+              defaultValue={section ?? ""}
+              placeholder="Kopje (optioneel)"
+              aria-label="Kopje"
+              className="input w-full border-transparent bg-transparent px-2 py-1 text-sm font-semibold focus:bg-white"
+            />
           </td>
         </tr>
+      ) : (
+        section && (
+          <tr>
+            <td colSpan={3} className="bg-brand-grey-light/60 pt-3 text-sm font-semibold">
+              {section}
+            </td>
+          </tr>
+        )
       )}
       {children}
     </>

@@ -102,3 +102,49 @@ export function parseAnswer(text: string | null | undefined): QuestionAnswer {
   if (/^(voldoet|conform|goed|ja|ok|akkoord)/.test(t)) return "YES";
   return "NOT_ASSESSED";
 }
+
+export type GridRow = { clause?: string | null; question?: string; guidance?: string | null; notes?: string | null; advice?: string | null; answer?: string };
+
+/**
+ * De vragentabel als invulraster (zoals Excel): leest alle velden uit het formulier.
+ * - `clause_<id>`, `question_<id>`, `guidance_<id>`, `notes_<id>`, `advice_<id>`, `answer_<id>`: bestaande vragen;
+ * - `section__<id>,<id>,…`: kopje van een groep vragen (wijzigen = alle vragen in die groep);
+ * - `new_section` + `new_clause_<n>`, `new_question_<n>`, `new_guidance_<n>`: nieuwe vragen (alleen als de vraag is ingevuld).
+ * Een leeggemaakte vraagtekst wordt genegeerd (verwijderen gaat met de knop ✕).
+ */
+export function parseQuestionGrid(entries: Iterable<[string, FormDataEntryValue]>) {
+  const rows = new Map<string, GridRow>();
+  const sections: { ids: string[]; section: string | null }[] = [];
+  const fresh = new Map<string, { clause: string | null; question: string; guidance: string | null }>();
+  let newSection: string | null = null;
+  const val = (v: FormDataEntryValue) => (typeof v === "string" ? v.trim().slice(0, 10_000) : "");
+  for (const [key, raw] of entries) {
+    const v = val(raw);
+    if (key === "new_section") {
+      newSection = v || null;
+      continue;
+    }
+    if (key.startsWith("section__")) {
+      sections.push({ ids: key.slice(9).split(",").filter(Boolean), section: v || null });
+      continue;
+    }
+    const n = /^new_(clause|question|guidance)_(\d+)$/.exec(key);
+    if (n) {
+      const r = fresh.get(n[2]) ?? { clause: null, question: "", guidance: null };
+      if (n[1] === "question") r.question = v;
+      else r[n[1] as "clause" | "guidance"] = v || null;
+      fresh.set(n[2], r);
+      continue;
+    }
+    const m = /^(clause|question|guidance|notes|advice|answer)_(.+)$/.exec(key);
+    if (!m) continue;
+    const r = rows.get(m[2]) ?? {};
+    if (m[1] === "question" || m[1] === "answer") r[m[1]] = v;
+    else r[m[1] as "clause" | "guidance" | "notes" | "advice"] = v || null;
+    rows.set(m[2], r);
+  }
+  const newRows: QuestionInput[] = [...fresh.values()]
+    .filter((r) => r.question)
+    .map((r) => ({ section: newSection, clause: r.clause, question: r.question.slice(0, 5000), guidance: r.guidance }));
+  return { rows, sections, newRows };
+}
