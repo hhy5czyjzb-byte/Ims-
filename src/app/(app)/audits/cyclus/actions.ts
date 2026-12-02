@@ -46,7 +46,15 @@ export async function createProgramItem(formData: FormData): Promise<ActionResul
   return safeAction(async () => {
     const user = await requirePermission("audits.edit");
     const data = parseForm(itemSchema, formData);
-    const item = await prisma.auditProgramItem.create({ data: { ...data, sortOrder: await nextOrder() } });
+    // Achter de laatste van hetzelfde kopje (anders onderaan), daarna de volgorde opnieuw nummeren.
+    const lastInGroup = data.group
+      ? await prisma.auditProgramItem.findFirst({ where: { group: data.group }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } })
+      : null;
+    const item = await prisma.auditProgramItem.create({ data: { ...data, sortOrder: lastInGroup ? lastInGroup.sortOrder + 1 : await nextOrder() } });
+    if (lastInGroup) {
+      const all = await prisma.auditProgramItem.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true } });
+      await prisma.$transaction(all.map((x, k) => prisma.auditProgramItem.update({ where: { id: x.id }, data: { sortOrder: (k + 1) * 10 } })));
+    }
     await logAudit({
       user,
       action: "CREATE",
@@ -422,4 +430,40 @@ export async function importAuditProgram(input: unknown): Promise<{ error?: stri
     revalidate();
   });
   return { error: res?.error, summary };
+}
+
+/** Kopje (afdeling) hernoemen voor alle onderdelen eronder (leeg = geen kopje). */
+export async function renameProgramGroup(oldGroup: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const group =
+      String(formData.get("section") ?? "")
+        .trim()
+        .slice(0, 300) || null;
+    const r = await prisma.auditProgramItem.updateMany({ where: { group: oldGroup }, data: { group } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "AuditProgram",
+      entityId: "groups",
+      summary: `Auditprogramma: kopje "${oldGroup}" → "${group ?? "(geen)"}" (${r.count} onderdelen)`,
+    });
+    revalidate();
+  });
+}
+
+/** Een hele afdeling (kopje) met al zijn onderdelen uit het programma halen; de audits zelf blijven bestaan. */
+export async function deleteProgramGroup(group: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const r = await prisma.auditProgramItem.deleteMany({ where: { group } });
+    await logAudit({
+      user,
+      action: "DELETE",
+      entityType: "AuditProgram",
+      entityId: "groups",
+      summary: `Auditprogramma: afdeling "${group}" verwijderd (${r.count} onderdelen; audits blijven bestaan)`,
+    });
+    revalidate();
+  });
 }

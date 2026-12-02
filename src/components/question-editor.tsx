@@ -31,9 +31,9 @@ export function QuestionEditor({
 }
 
 /** Knop "Bewerken" bij een kopje: de naam van het kopje wijzigen (voor alle vragen eronder). */
-export function SectionEditor({ action, section }: { action: (formData: FormData) => Promise<ActionResult>; section: string }) {
+export function SectionEditor({ action, section, label }: { action: (formData: FormData) => Promise<ActionResult>; section: string; label?: string }) {
   return (
-    <EditToggle className="ml-2 inline-block align-middle font-normal">
+    <EditToggle className="ml-2 inline-block align-middle font-normal" label={label}>
       {(close) => (
         <Form action={action} onSuccess={close} className="flex flex-wrap items-end gap-2">
           <input

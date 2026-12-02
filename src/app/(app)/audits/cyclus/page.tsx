@@ -27,12 +27,15 @@ import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
 import { AutoField } from "@/components/auto-field";
 import { CriteriaEditor } from "@/components/criteria-editor";
+import { SectionEditor } from "@/components/question-editor";
 import { ProgramTimeline, TimelineLegend, type TimelineRow } from "@/components/program-timeline";
 import { ChartCard, Columns, SegmentBar } from "@/components/charts";
 import {
   addTeamEntry,
   createProgramItem,
+  deleteProgramGroup,
   deleteProgramItem,
+  renameProgramGroup,
   linkProgramAudit,
   moveProgramItem,
   planProgramAudit,
@@ -58,7 +61,11 @@ const AUDIT_CELL_CLASS: Record<AuditStatus, string> = {
   CANCELLED: "bg-neutral-100 text-neutral-400 border-neutral-200 line-through",
 };
 
-export default async function AuditProgramPage({ searchParams }: { searchParams: Promise<{ van?: string; cel?: string; weergave?: string }> }) {
+export default async function AuditProgramPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ van?: string; cel?: string; weergave?: string; onderdeel?: string; kopje?: string }>;
+}) {
   const user = await requireUser();
   const sp = await searchParams;
   const canEdit = can(user.role, "audits.edit");
@@ -86,12 +93,22 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
   ]);
   await logAudit({ user, action: "VIEW", entityType: "AuditProgram", entityId: "programma" });
 
-  const rows = items.map((it) => ({ ...it, state: cycleState(it.frequencyMonths, it.audits, it.marks, today) }));
+  // Een kopje (afdeling) altijd als één blok: op de plek van het eerste onderdeel van dat kopje.
+  const groupFirst = new Map<string, number>();
+  items.forEach((it, i) => {
+    if (!groupFirst.has(it.group ?? "")) groupFirst.set(it.group ?? "", i);
+  });
+  const ordered = items
+    .map((it, i) => ({ it, i }))
+    .sort((a, b) => groupFirst.get(a.it.group ?? "")! - groupFirst.get(b.it.group ?? "")! || a.i - b.i)
+    .map((x) => x.it);
+  const rows = ordered.map((it) => ({ ...it, state: cycleState(it.frequencyMonths, it.audits, it.marks, today) }));
   const count = (k: CycleStateKind[]) => rows.filter((r) => k.includes(r.state.kind)).length;
   const doneThisYear = new Set(rows.flatMap((r) => r.audits.filter((a) => a.status === "COMPLETED" && auditQuarter(a).year === thisYear).map((a) => a.id)))
     .size;
   const plannedAhead = new Set(rows.flatMap((r) => r.audits.filter((a) => a.status !== "COMPLETED" && qIndex(auditQuarter(a)) >= nowQ).map((a) => a.id))).size;
 
+  const editItem = canEdit && sp.onderdeel && sp.onderdeel !== "nieuw" ? rows.find((r) => r.id === sp.onderdeel) : undefined;
   // Gekozen vakje (onderdeel + kwartaal) voor inplannen, projectie of koppelen.
   const [cellItemId, cellYear, cellQ] = (sp.cel ?? "").split(":");
   const cellItem = canEdit ? rows.find((r) => r.id === cellItemId) : undefined;
@@ -120,6 +137,32 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
   }
   const href = (extra: Record<string, string>) =>
     `/audits/cyclus?${new URLSearchParams({ van: String(from), ...(view === "raster" ? { weergave: "raster" } : {}), ...extra }).toString()}`;
+
+  // Knoppen per onderdeel en per kopje (afdeling), alleen QHSE.
+  const itemDelete = (id: string, name: string) => (
+    <span className="print:hidden">
+      <ActionButton
+        action={deleteProgramItem.bind(null, id)}
+        label="✕"
+        title={`${name} verwijderen`}
+        confirm={`Onderdeel "${name}" verwijderen? De audits zelf blijven bestaan.`}
+      />
+    </span>
+  );
+  const groupTools = (group: string, n: number) => (
+    <span className="inline-flex flex-wrap items-center gap-1.5 font-normal print:hidden">
+      <Link href={`${href({ onderdeel: "nieuw", kopje: group })}#onderdeel`} className="btn-secondary px-2 py-0.5 text-xs no-underline">
+        + onderdeel
+      </Link>
+      <SectionEditor action={renameProgramGroup.bind(null, group)} section={group} label="hernoemen" />
+      <ActionButton
+        action={deleteProgramGroup.bind(null, group)}
+        label="✕ afdeling"
+        title={`Afdeling "${group}" met ${n} onderdelen verwijderen`}
+        confirm={`Afdeling "${group}" met ${n} onderdeel/onderdelen uit het programma halen? De audits zelf blijven bestaan.`}
+      />
+    </span>
+  );
 
   // Tijdlijn en grafieken
   const firstQ = from * 4;
@@ -172,9 +215,14 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
         description="Per onderdeel de minimale auditfrequentie en de planning per kwartaal. De planning komt uit de audits zelf: een audit dekt één of meer onderdelen af. Klik op een vakje om een audit in te plannen of een projectie te zetten."
         actions={
           canEdit && (
-            <Link href="/audits/cyclus/import" className="btn-secondary no-underline">
-              Inlezen uit Excel
-            </Link>
+            <>
+              <Link href={`${href({ onderdeel: "nieuw" })}#onderdeel`} className="btn no-underline">
+                + Onderdeel toevoegen
+              </Link>
+              <Link href="/audits/cyclus/import" className="btn-secondary no-underline">
+                Inlezen uit Excel
+              </Link>
+            </>
           )
         }
       />
@@ -209,6 +257,107 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
             <SegmentBar parts={stateParts.map((p) => ({ label: p.label, value: count(p.kinds), color: p.color }))} />
           </ChartCard>
         </div>
+      )}
+
+      {canEdit && sp.onderdeel && (
+        <section className="card mb-4 border-brand-red/40 print:hidden" id="onderdeel">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2>{editItem ? `Onderdeel aanpassen: ${editItem.name}` : "Onderdeel toevoegen"}</h2>
+            <Link href={href({})} className="text-sm">
+              Sluiten
+            </Link>
+          </div>
+          {editItem ? (
+            <>
+              <div className="grid gap-3 md:grid-cols-3">
+                <Field label="Kopje (afdeling)">
+                  <AutoField kind="input" defaultValue={editItem.group ?? ""} save={saveProgramItemField.bind(null, editItem.id, "group")} ariaLabel="Kopje" />
+                </Field>
+                <Field label="Onderdeel">
+                  <AutoField kind="input" defaultValue={editItem.name} save={saveProgramItemField.bind(null, editItem.id, "name")} ariaLabel="Onderdeel" />
+                </Field>
+                <Field label="Minimale frequentie">
+                  <AutoField
+                    kind="select"
+                    defaultValue={editItem.frequencyMonths === null ? "" : String(editItem.frequencyMonths)}
+                    options={FREQUENCY_OPTIONS.map((o) => ({ value: o.months === null ? "" : String(o.months), label: o.label }))}
+                    save={saveProgramItemField.bind(null, editItem.id, "frequencyMonths")}
+                    ariaLabel="Frequentie"
+                  />
+                </Field>
+                <Field label="Soort">
+                  <AutoField
+                    kind="select"
+                    defaultValue={editItem.kind}
+                    options={options(AUDIT_TYPE_LABEL)}
+                    save={saveProgramItemField.bind(null, editItem.id, "kind")}
+                    ariaLabel="Soort"
+                  />
+                </Field>
+                <Field label="Uitvoerder">
+                  <AutoField
+                    kind="input"
+                    defaultValue={editItem.auditor ?? ""}
+                    save={saveProgramItemField.bind(null, editItem.id, "auditor")}
+                    ariaLabel="Uitvoerder"
+                  />
+                </Field>
+                <Field label="Aandachtspunten / normparagrafen">
+                  <AutoField
+                    kind="textarea"
+                    rows={1}
+                    defaultValue={editItem.focus ?? ""}
+                    save={saveProgramItemField.bind(null, editItem.id, "focus")}
+                    ariaLabel="Aandachtspunten"
+                  />
+                </Field>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-neutral-500">Alles wordt direct opgeslagen.</span>
+                <ActionButton
+                  action={deleteProgramItem.bind(null, editItem.id)}
+                  label="Onderdeel verwijderen"
+                  title="Onderdeel uit het programma halen"
+                  confirm={`Onderdeel "${editItem.name}" verwijderen? De audits zelf blijven bestaan.`}
+                />
+              </div>
+            </>
+          ) : (
+            <Form resetOnSuccess action={createProgramItem} className="grid gap-3 md:grid-cols-6">
+              <Field label="Kopje (afdeling)" className="md:col-span-2">
+                <input name="group" list="programma-kopjes-paneel" defaultValue={sp.kopje ?? ""} className="input" placeholder="Bijv. Infra" />
+                <datalist id="programma-kopjes-paneel">
+                  {[...new Set(rows.map((r) => r.group).filter((g): g is string => !!g))].map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Onderdeel" className="md:col-span-2">
+                <input name="name" required maxLength={300} className="input" placeholder="Bijv. Sloop" autoFocus />
+              </Field>
+              <Field label="Minimale frequentie" className="md:col-span-2">
+                <Select
+                  name="frequencyMonths"
+                  options={FREQUENCY_OPTIONS.map((o) => ({ value: o.months === null ? "" : String(o.months), label: o.label }))}
+                  defaultValue="18"
+                />
+              </Field>
+              <Field label="Soort" className="md:col-span-2">
+                <Select name="kind" options={options(AUDIT_TYPE_LABEL)} defaultValue="INTERNAL" />
+              </Field>
+              <Field label="Uitvoerder (optioneel)" className="md:col-span-2">
+                <input name="auditor" className="input" placeholder="Bijv. Intern, Normec NCK" />
+              </Field>
+              <Field label="Aandachtspunten (optioneel)" className="md:col-span-2">
+                <textarea name="focus" rows={1} className="input" placeholder="Bijv. ISO 9001: 8.4, 8.5" />
+              </Field>
+              <div className="md:col-span-6">
+                <SubmitButton>Onderdeel toevoegen</SubmitButton>
+                <span className="ml-3 text-xs text-neutral-500">Het vak blijft open, zodat je er meer kunt toevoegen.</span>
+              </div>
+            </Form>
+          )}
+        </section>
       )}
 
       {cellItem && cell && (
@@ -300,6 +449,9 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
             now={nowQ}
             todayPos={todayPos}
             cellHref={canEdit ? (itemId, at) => `${href({ cel: `${itemId}:${Math.floor(at / 4)}:${(at % 4) + 1}` })}#vakje` : undefined}
+            itemHref={canEdit ? (itemId) => `${href({ onderdeel: itemId })}#onderdeel` : undefined}
+            itemActions={canEdit ? (r) => itemDelete(r.id, r.name) : undefined}
+            groupActions={canEdit ? (group, groupRows) => groupTools(group, groupRows.length) : undefined}
           />
         ) : rows.length === 0 ? (
           <EmptyState>Nog geen onderdelen. {canEdit && 'Voeg ze hieronder toe bij "Onderdelen beheren", of lees je auditprogramma in uit Excel.'}</EmptyState>
@@ -335,12 +487,21 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
               </thead>
               <tbody>
                 {groups.map((g, gi) => (
-                  <GroupRows key={gi} group={g.group} colSpan={colCount}>
+                  <GroupRows key={gi} group={g.group} colSpan={colCount} tools={canEdit && g.group ? groupTools(g.group, g.rows.length) : null}>
                     {g.rows.map((r) => (
                       <tr key={r.id} className="align-top">
                         <td>
-                          <div className="font-medium" title={r.focus ?? undefined}>
-                            {r.name}
+                          <div className="flex items-center gap-1">
+                            {canEdit ? (
+                              <Link href={`${href({ onderdeel: r.id })}#onderdeel`} className="font-medium text-neutral-900" title={`${r.name} aanpassen`}>
+                                {r.name} <span className="text-xs text-neutral-400 print:hidden">✎</span>
+                              </Link>
+                            ) : (
+                              <span className="font-medium" title={r.focus ?? undefined}>
+                                {r.name}
+                              </span>
+                            )}
+                            {canEdit && itemDelete(r.id, r.name)}
                           </div>
                           <div className="text-xs text-neutral-500">
                             {frequencyLabel(r.frequencyMonths)}
@@ -435,7 +596,7 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
 
       {canEdit && (
         <div className="mb-6">
-          <Disclosure summary={`Onderdelen beheren (${rows.length})`}>
+          <Disclosure summary={`Alle onderdelen in één tabel aanpassen (${rows.length})`}>
             {rows.length > 0 && (
               <div className="mb-4 overflow-x-auto">
                 <table className="table text-sm">
@@ -666,13 +827,16 @@ function Tile({ n, label, tone }: { n: number; label: string; tone?: string }) {
   );
 }
 
-function GroupRows({ group, colSpan, children }: { group: string | null; colSpan: number; children: React.ReactNode }) {
+function GroupRows({ group, colSpan, tools, children }: { group: string | null; colSpan: number; tools?: React.ReactNode; children: React.ReactNode }) {
   return (
     <>
       {group && (
         <tr>
           <td colSpan={colSpan} className="bg-brand-grey-light/60 pt-3 text-sm font-semibold">
-            {group}
+            <span className="flex flex-wrap items-center gap-2">
+              {group}
+              {tools}
+            </span>
           </td>
         </tr>
       )}

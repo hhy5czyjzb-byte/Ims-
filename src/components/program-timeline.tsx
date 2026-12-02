@@ -37,6 +37,9 @@ export function ProgramTimeline({
   now,
   todayPos,
   cellHref,
+  itemHref,
+  itemActions,
+  groupActions,
 }: {
   rows: TimelineRow[];
   from: number; // kwartaal-index van het eerste kwartaal
@@ -44,6 +47,10 @@ export function ProgramTimeline({
   now: number;
   todayPos: number; // 0..1 positie van vandaag in het venster
   cellHref?: (itemId: string, at: number) => string;
+  /** Link achter de naam (onderdeel aanpassen), alleen voor QHSE. */
+  itemHref?: (itemId: string) => string;
+  itemActions?: (row: TimelineRow) => ReactNode;
+  groupActions?: (group: string, rows: TimelineRow[]) => ReactNode;
 }) {
   const years = Array.from({ length: Math.ceil(quarters / 4) }, (_, i) => Math.floor(from / 4) + i);
   const pct = (i: number) => `${((i - from) / quarters) * 100}%`;
@@ -93,15 +100,33 @@ export function ProgramTimeline({
 
         {groups.map((g, gi) => (
           <div key={gi}>
-            {g.group && <div className="mt-2 rounded bg-brand-grey-light/60 px-2 py-1 text-xs font-semibold text-neutral-800">{g.group}</div>}
+            {g.group && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded bg-brand-grey-light/60 px-2 py-1 text-xs font-semibold text-neutral-800">
+                <span>{g.group}</span>
+                {groupActions?.(g.group, g.rows)}
+              </div>
+            )}
             {g.rows.map((r) => {
               const segs = timelineSegments(r.months, r.points, now, from, from + quarters);
               const shown = r.points.filter((p) => p.at >= from && p.at < from + quarters);
               return (
                 <div key={r.id} className={`${grid} border-b border-neutral-100 py-1.5`}>
                   <div className="min-w-0">
-                    <div className="truncate font-medium" title={r.focus ? `${r.name}\n${r.focus}` : r.name}>
-                      {r.name}
+                    <div className="flex items-center gap-1">
+                      {itemHref ? (
+                        <Link
+                          href={itemHref(r.id)}
+                          className="truncate font-medium text-neutral-900"
+                          title={`${r.name} aanpassen${r.focus ? `\n${r.focus}` : ""}`}
+                        >
+                          {r.name} <span className="text-xs text-neutral-400 print:hidden">✎</span>
+                        </Link>
+                      ) : (
+                        <span className="truncate font-medium" title={r.focus ? `${r.name}\n${r.focus}` : r.name}>
+                          {r.name}
+                        </span>
+                      )}
+                      {itemActions?.(r)}
                     </div>
                     <div className="truncate text-xs text-neutral-500">{r.meta}</div>
                   </div>
