@@ -27,6 +27,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
 import { AutoField } from "@/components/auto-field";
 import { CriteriaEditor } from "@/components/criteria-editor";
+import { ProgramTimeline, TimelineLegend, type TimelineRow } from "@/components/program-timeline";
+import { ChartCard, Columns, SegmentBar } from "@/components/charts";
 import {
   addTeamEntry,
   createProgramItem,
@@ -56,7 +58,7 @@ const AUDIT_CELL_CLASS: Record<AuditStatus, string> = {
   CANCELLED: "bg-neutral-100 text-neutral-400 border-neutral-200 line-through",
 };
 
-export default async function AuditProgramPage({ searchParams }: { searchParams: Promise<{ van?: string; cel?: string }> }) {
+export default async function AuditProgramPage({ searchParams }: { searchParams: Promise<{ van?: string; cel?: string; weergave?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const canEdit = can(user.role, "audits.edit");
@@ -65,6 +67,7 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
   const from = Number(sp.van) >= 2000 && Number(sp.van) <= 2100 ? Number(sp.van) : thisYear - 1;
   const years = Array.from({ length: YEARS_SHOWN }, (_, i) => from + i);
   const nowQ = qIndex(quarterOf(today));
+  const view = sp.weergave === "raster" ? "raster" : "tijdlijn";
 
   const [items, settings] = await Promise.all([
     prisma.auditProgramItem.findMany({
@@ -115,7 +118,50 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
     if (last && last.group === (r.group ?? null)) last.rows.push(r);
     else groups.push({ group: r.group ?? null, rows: [r] });
   }
-  const href = (extra: Record<string, string>) => `/audits/cyclus?${new URLSearchParams({ van: String(from), ...extra }).toString()}`;
+  const href = (extra: Record<string, string>) =>
+    `/audits/cyclus?${new URLSearchParams({ van: String(from), ...(view === "raster" ? { weergave: "raster" } : {}), ...extra }).toString()}`;
+
+  // Tijdlijn en grafieken
+  const firstQ = from * 4;
+  const quarterCount = YEARS_SHOWN * 4;
+  const windowStart = Date.UTC(from, 0, 1);
+  const todayPos = Math.min(1, Math.max(0, (today.getTime() - windowStart) / (Date.UTC(from + YEARS_SHOWN, 0, 1) - windowStart)));
+  const timelineRows: TimelineRow[] = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    group: r.group ?? null,
+    focus: r.focus,
+    months: r.frequencyMonths,
+    meta: [frequencyLabel(r.frequencyMonths), r.auditor, r.kind !== "INTERNAL" ? AUDIT_TYPE_LABEL[r.kind].toLowerCase() : null].filter(Boolean).join(" · "),
+    points: [
+      ...r.audits.map((a) => ({
+        at: qIndex(auditQuarter(a)),
+        kind: a.status === "COMPLETED" ? ("done" as const) : ("planned" as const),
+        label: auditLabel(a),
+        title: `${auditLabel(a)} · ${a.title} · ${AUDIT_STATUS_LABEL[a.status]} (${quarterLabel(auditQuarter(a))})`,
+        href: `/audits/${a.id}`,
+      })),
+      ...r.marks.map((m) => ({ at: qIndex(m), kind: "projection" as const, label: "x", title: `Projectie ${quarterLabel(m)} (nog geen audit)` })),
+    ],
+    status: (
+      <>
+        <Badge className={CYCLE_STATE_CLASS[r.state.kind]}>{r.state.label}</Badge>
+        {r.state.lastDone && <div className="mt-0.5 text-xs text-neutral-500">Laatst: {quarterLabel(r.state.lastDone)}</div>}
+      </>
+    ),
+  }));
+  const periodQs = Array.from({ length: quarterCount }, (_, k) => firstQ + k);
+  const uniqueAudits = [...new Map(rows.flatMap((r) => r.audits).map((a) => [a.id, a])).values()];
+  const perQuarter = (pred: (a: ProgAudit) => boolean) => periodQs.map((qi) => uniqueAudits.filter((a) => pred(a) && qIndex(auditQuarter(a)) === qi).length);
+  const marksPerQuarter = periodQs.map((qi) => rows.reduce((n, r) => n + r.marks.filter((m) => qIndex(m) === qi).length, 0));
+  const stateParts: { kinds: CycleStateKind[]; label: string; color: string }[] = [
+    { kinds: ["ok"], label: "Op schema", color: "#3fa34d" },
+    { kinds: ["planned"], label: "Op tijd gepland", color: "#257de0" },
+    { kinds: ["due-soon", "never"], label: "Inplannen", color: "#f2c12e" },
+    { kinds: ["planned-late"], label: "Gepland, te laat", color: "#f47230" },
+    { kinds: ["overdue"], label: "Te laat", color: "#e30613" },
+    { kinds: ["periodic"], label: "Periodiek", color: "#a3a3a3" },
+  ];
   const colCount = 2 + years.length * 4;
 
   return (
@@ -143,24 +189,27 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
         <Tile n={doneThisYear} label={`audits afgerond in ${thisYear}`} tone="text-green-700" />
       </section>
 
-      <section className="card mb-6" id="criteria">
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <h2>Criteria voor de auditfrequentie</h2>
+      {rows.length > 0 && (
+        <div className="mb-6 grid gap-4 lg:grid-cols-3">
+          <ChartCard title="Audits per kwartaal" subtitle={`${years[0]}–${years[years.length - 1]}: werklast en spreiding`} className="lg:col-span-2">
+            <Columns
+              periods={periodQs.map((qi) => ({
+                label: `Q${(qi % 4) + 1}${qi % 4 === 0 ? ` '${String(Math.floor(qi / 4)).slice(2)}` : ""}`,
+                title: quarterLabel({ year: Math.floor(qi / 4), quarter: (qi % 4) + 1 }),
+              }))}
+              series={[
+                { name: "Afgerond", values: perQuarter((a) => a.status === "COMPLETED") },
+                { name: "Gepland", values: perQuarter((a) => a.status !== "COMPLETED") },
+                { name: "Projectie", values: marksPerQuarter },
+              ]}
+              colors={["#3fa34d", "#257de0", "#a3a3a3"]}
+            />
+          </ChartCard>
+          <ChartCard title="Stand van de onderdelen" subtitle="Volgende audit ten opzichte van de minimale frequentie">
+            <SegmentBar parts={stateParts.map((p) => ({ label: p.label, value: count(p.kinds), color: p.color }))} />
+          </ChartCard>
         </div>
-        {settings.rationale ? (
-          <RationaleText text={settings.rationale} />
-        ) : (
-          <p className="text-sm text-neutral-500">
-            Nog geen criteria vastgelegd. Beschrijf hier waarom elk onderdeel zo vaak wordt geaudit (normeisen, risico&apos;s, eerdere resultaten,
-            veranderingen).
-          </p>
-        )}
-        {canEdit && (
-          <div className="mt-3 print:hidden">
-            <CriteriaEditor text={settings.rationale ?? ""} />
-          </div>
-        )}
-      </section>
+      )}
 
       {cellItem && cell && (
         <section className="card mb-4 border-brand-red/40 print:hidden" id="vakje">
@@ -227,9 +276,32 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
               →
             </Link>
           </div>
-          <Legend />
+          <div className="flex rounded-md border border-neutral-300 text-sm" role="group" aria-label="Weergave">
+            <Link
+              href={`/audits/cyclus?${new URLSearchParams({ van: String(from) }).toString()}`}
+              className={`rounded-l-md px-3 py-1 no-underline ${view === "tijdlijn" ? "bg-brand-red text-white" : "text-neutral-700 hover:bg-neutral-100"}`}
+            >
+              Tijdlijn
+            </Link>
+            <Link
+              href={`/audits/cyclus?${new URLSearchParams({ van: String(from), weergave: "raster" }).toString()}`}
+              className={`rounded-r-md px-3 py-1 no-underline ${view === "raster" ? "bg-brand-red text-white" : "text-neutral-700 hover:bg-neutral-100"}`}
+            >
+              Raster
+            </Link>
+          </div>
         </div>
-        {rows.length === 0 ? (
+        <div className="mb-3 print:hidden">{view === "raster" ? <Legend /> : <TimelineLegend />}</div>
+        {rows.length > 0 && view === "tijdlijn" ? (
+          <ProgramTimeline
+            rows={timelineRows}
+            from={firstQ}
+            quarters={quarterCount}
+            now={nowQ}
+            todayPos={todayPos}
+            cellHref={canEdit ? (itemId, at) => `${href({ cel: `${itemId}:${Math.floor(at / 4)}:${(at % 4) + 1}` })}#vakje` : undefined}
+          />
+        ) : rows.length === 0 ? (
           <EmptyState>Nog geen onderdelen. {canEdit && 'Voeg ze hieronder toe bij "Onderdelen beheren", of lees je auditprogramma in uit Excel.'}</EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -338,6 +410,25 @@ export default async function AuditProgramPage({ searchParams }: { searchParams:
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </section>
+
+      <section className="card mb-6" id="criteria">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2>Criteria voor de auditfrequentie</h2>
+        </div>
+        {settings.rationale ? (
+          <RationaleText text={settings.rationale} />
+        ) : (
+          <p className="text-sm text-neutral-500">
+            Nog geen criteria vastgelegd. Beschrijf hier waarom elk onderdeel zo vaak wordt geaudit (normeisen, risico&apos;s, eerdere resultaten,
+            veranderingen).
+          </p>
+        )}
+        {canEdit && (
+          <div className="mt-3 print:hidden">
+            <CriteriaEditor text={settings.rationale ?? ""} />
           </div>
         )}
       </section>

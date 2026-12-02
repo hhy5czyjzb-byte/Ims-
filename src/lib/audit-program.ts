@@ -264,3 +264,38 @@ export function parseAuditProgramWorkbook(sheets: ReadSheet[]): ParsedProgram {
   const years = [...new Set(items.flatMap((i) => i.cells.map((c) => c.year)))].sort();
   return { items, rationale, team, years, warnings };
 }
+
+// ── Tijdlijn (balkenplanning) ────────────────────────────────
+
+export type SegmentKind = "covered" | "expiring" | "overdue" | "open";
+export type TimelineSegment = { start: number; end: number; kind: SegmentKind }; // kwartaal-indexen, eind exclusief
+export type TimelinePoint = { at: number; kind: "done" | "planned" | "projection" };
+
+/**
+ * Balken voor één onderdeel binnen een venster [from, to) (kwartaal-indexen): na elke afgeronde audit is het onderdeel
+ * afgedekt tot laatste + frequentie ("covered"; de laatste 2 kwartalen "expiring"); daarna tot de volgende afgeronde audit
+ * een gat — in het verleden "overdue" (te laat), vanaf nu "open" (nog niet afgedekt). Zonder frequentie geen balken.
+ */
+export function timelineSegments(months: number | null, points: TimelinePoint[], now: number, from: number, to: number): TimelineSegment[] {
+  if (!months) return [];
+  const span = Math.max(1, Math.ceil(months / 3));
+  const done = [...new Set(points.filter((p) => p.kind === "done").map((p) => p.at))].sort((a, b) => a - b);
+  const raw: TimelineSegment[] = [];
+  const gap = (start: number, end: number) => {
+    if (end <= start) return;
+    const split = Math.min(Math.max(now, start), end);
+    if (split > start) raw.push({ start, end: split, kind: "overdue" });
+    if (end > split) raw.push({ start: split, end, kind: "open" });
+  };
+  if (done.length === 0) gap(from, to);
+  done.forEach((d, i) => {
+    const next = done[i + 1] ?? Infinity;
+    const due = d + span;
+    const coverEnd = Math.min(due, next);
+    const expireStart = Math.max(d, due - 2);
+    if (Math.min(expireStart, coverEnd) > d) raw.push({ start: d, end: Math.min(expireStart, coverEnd), kind: "covered" });
+    if (coverEnd > expireStart) raw.push({ start: expireStart, end: coverEnd, kind: "expiring" });
+    if (next > due) gap(due, next === Infinity ? Math.max(to, due) : next);
+  });
+  return raw.map((s) => ({ ...s, start: Math.max(s.start, from), end: Math.min(s.end, to) })).filter((s) => s.end > s.start);
+}

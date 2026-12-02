@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cycleState, isPlaceholder, ownCode, parseAuditProgramWorkbook, parseFrequency, quarterMid } from "@/lib/audit-program";
+import { cycleState, isPlaceholder, ownCode, parseAuditProgramWorkbook, parseFrequency, quarterMid, timelineSegments } from "@/lib/audit-program";
 import type { ReadCell, ReadSheet } from "@/lib/xlsx-read";
 
 test("frequentie, eigen auditnummer en planningsdatum", () => {
@@ -112,4 +112,31 @@ test("auditprogramma uit Excel: onderdelen, kopjes, kwartalen, status uit de kle
     ],
   });
   assert.deepEqual(p.years, [2025, 2026]);
+});
+
+test("tijdlijn: afgedekt, bijna verlopen, te laat en nog open", () => {
+  // venster Q1 2024 (8096) t/m Q4 2026; nu = Q4 2026 (8107)
+  const q = (y: number, k: number) => y * 4 + k - 1;
+  const segs = timelineSegments(
+    18,
+    [
+      { at: q(2024, 1), kind: "done" },
+      { at: q(2026, 1), kind: "done" },
+    ],
+    q(2026, 4),
+    q(2024, 1),
+    q(2027, 1),
+  );
+  assert.deepEqual(segs, [
+    { start: q(2024, 1), end: q(2025, 1), kind: "covered" },
+    { start: q(2025, 1), end: q(2025, 3), kind: "expiring" },
+    { start: q(2025, 3), end: q(2026, 1), kind: "overdue" },
+    { start: q(2026, 1), end: q(2027, 1), kind: "covered" },
+  ]);
+  // nog nooit geaudit: verleden = te laat, vanaf nu = open
+  assert.deepEqual(timelineSegments(12, [], q(2026, 4), q(2026, 1), q(2027, 1)), [
+    { start: q(2026, 1), end: q(2026, 4), kind: "overdue" },
+    { start: q(2026, 4), end: q(2027, 1), kind: "open" },
+  ]);
+  assert.deepEqual(timelineSegments(null, [{ at: q(2026, 1), kind: "done" }], q(2026, 4), q(2026, 1), q(2027, 1)), []);
 });
