@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { ExportButtons } from "@/components/print-button";
 import { PageTextEditor } from "@/components/page-text-editor";
+import { BackButton } from "@/components/back-button";
 import { pagePattern } from "@/lib/page-texts";
 import { getPageTexts } from "@/lib/page-texts-data";
 import { currentRole } from "@/lib/auth";
@@ -35,19 +36,27 @@ export async function PageHeader({
   const custom = pattern ? texts[pattern] : undefined;
   const canEditText = !!pattern && !!role && can(role, "pagetexts.edit");
   const plain = typeof description === "string";
+  // Terugknop op elke pagina behalve het dashboard; zonder vorige pagina naar het bovenliggende onderdeel.
+  const parent = breadcrumb?.length ? breadcrumb[breadcrumb.length - 1].href : path ? path.replace(/\/[^/]+$/, "") || "/" : "/";
+  const showBack = path !== "/";
   return (
     <div className="mb-6">
-      {breadcrumb && (
-        <nav className="mb-2 text-sm text-neutral-500" aria-label="Kruimelpad">
-          {breadcrumb.map((b, i) => (
-            <span key={b.href}>
-              {i > 0 && " / "}
-              <Link href={b.href} className="text-neutral-500">
-                {b.label}
-              </Link>
-            </span>
-          ))}
-        </nav>
+      {(showBack || breadcrumb) && (
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          {showBack && <BackButton fallbackHref={parent} />}
+          {breadcrumb && (
+            <nav className="text-sm text-neutral-500" aria-label="Kruimelpad">
+              {breadcrumb.map((b, i) => (
+                <span key={b.href}>
+                  {i > 0 && " / "}
+                  <Link href={b.href} className="text-neutral-500">
+                    {b.label}
+                  </Link>
+                </span>
+              ))}
+            </nav>
+          )}
+        </div>
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
