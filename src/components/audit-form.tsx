@@ -15,13 +15,16 @@ export function AuditForm({
   lookups,
   normOptions,
   templateOptions = [],
+  programGroups = [],
   submitLabel,
 }: {
-  audit?: Audit & { norms: Pick<Norm, "id">[] };
+  audit?: Audit & { norms: Pick<Norm, "id">[]; programItems?: { id: string }[] };
   formAction: (formData: FormData) => Promise<ActionResult>;
   lookups: { disciplines: Opt[]; locations: Opt[] };
   normOptions: Opt[];
   templateOptions?: Opt[];
+  /** Onderdelen uit het auditprogramma, per kopje (welke onderdelen deze audit afdekt). */
+  programGroups?: { label: string; options: Opt[] }[];
   submitLabel: string;
 }) {
   return (
@@ -56,6 +59,12 @@ export function AuditForm({
       <Field label="Scope / onderwerpen" className="md:col-span-4">
         <textarea name="scope" rows={2} defaultValue={audit?.scope ?? ""} className="input" />
       </Field>
+      {programGroups.length > 0 && (
+        <Field label="Onderdelen uit het auditprogramma (welke dekt deze audit af?)" className="md:col-span-4" group>
+          <input type="hidden" name="programItemIdsShown" value="1" />
+          <CheckboxPicker name="programItemIds" groups={programGroups} selected={audit?.programItems?.map((p) => p.id) ?? []} height="12rem" />
+        </Field>
+      )}
       <Field label="Normen" className="md:col-span-2" group>
         <CheckboxPicker name="normIds" groups={[{ label: "Normen", options: normOptions }]} selected={audit?.norms.map((n) => n.id) ?? []} height="10rem" />
       </Field>

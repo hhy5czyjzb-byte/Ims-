@@ -1,204 +1,642 @@
 import Link from "next/link";
+import type { AuditStatus, AuditType } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { flattenTree } from "@/lib/tree";
-import { formatDate } from "@/lib/format";
-import { auditCode, cycleCell, cycleSummary, CYCLE_YEARS, type ChecklistHit } from "@/lib/audit-plan";
-import { AUDIT_STATUS_CLASS, AUDIT_STATUS_LABEL, AUDIT_TYPE_SHORT } from "@/lib/labels";
-import { Badge, EmptyState, Field, ProgressBar } from "@/components/ui";
+import { can } from "@/lib/rbac";
+import { logAudit } from "@/lib/audit";
+import { auditCode } from "@/lib/audit-plan";
+import {
+  CYCLE_STATE_CLASS,
+  FREQUENCY_OPTIONS,
+  cycleState,
+  frequencyLabel,
+  ownCode,
+  qIndex,
+  quarterLabel,
+  quarterOf,
+  type CycleStateKind,
+  type Quarter,
+} from "@/lib/audit-program";
+import { getProgramSettings } from "@/lib/audit-program-data";
+import { AUDIT_STATUS_LABEL, AUDIT_TYPE_LABEL, options } from "@/lib/labels";
+import { Badge, Disclosure, EmptyState, Field, Select } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { CycleNav } from "@/components/cycle-nav";
+import { Form } from "@/components/form";
+import { SubmitButton } from "@/components/submit-button";
+import { ActionButton } from "@/components/action-button";
+import { AutoField } from "@/components/auto-field";
+import { CriteriaEditor } from "@/components/criteria-editor";
+import {
+  addTeamEntry,
+  createProgramItem,
+  deleteProgramItem,
+  linkProgramAudit,
+  moveProgramItem,
+  planProgramAudit,
+  removeTeamEntry,
+  saveProgramItemField,
+  toggleProgramMark,
+  toggleTeamSkill,
+  unlinkProgramAudit,
+} from "./actions";
 
-export const metadata = { title: "Auditplanning certificatiecyclus" };
+export const metadata = { title: "Auditprogramma" };
 
-export default async function CyclePage({ searchParams }: { searchParams: Promise<{ norm?: string; start?: string }> }) {
-  await requireUser();
+const YEARS_SHOWN = 3;
+
+type ProgAudit = { id: string; number: number; title: string; status: AuditStatus; type: AuditType; plannedDate: Date; completedDate: Date | null };
+
+const auditQuarter = (a: ProgAudit): Quarter => quarterOf(a.status === "COMPLETED" ? (a.completedDate ?? a.plannedDate) : a.plannedDate);
+const auditLabel = (a: ProgAudit) => ownCode(a.title) ?? auditCode(a.number);
+const AUDIT_CELL_CLASS: Record<AuditStatus, string> = {
+  COMPLETED: "bg-green-100 text-green-900 border-green-300",
+  PLANNED: "bg-white text-sky-900 border-sky-400",
+  IN_PROGRESS: "bg-amber-50 text-amber-900 border-amber-400",
+  CANCELLED: "bg-neutral-100 text-neutral-400 border-neutral-200 line-through",
+};
+
+export default async function AuditProgramPage({ searchParams }: { searchParams: Promise<{ van?: string; cel?: string }> }) {
+  const user = await requireUser();
   const sp = await searchParams;
-  const thisYear = new Date().getFullYear();
-  const start = Number(sp.start) >= 2000 && Number(sp.start) <= 2100 ? Number(sp.start) : thisYear;
-  const years = Array.from({ length: CYCLE_YEARS }, (_, i) => start + i);
+  const canEdit = can(user.role, "audits.edit");
+  const today = new Date();
+  const thisYear = today.getUTCFullYear();
+  const from = Number(sp.van) >= 2000 && Number(sp.van) <= 2100 ? Number(sp.van) : thisYear - 1;
+  const years = Array.from({ length: YEARS_SHOWN }, (_, i) => from + i);
+  const nowQ = qIndex(quarterOf(today));
 
-  const norms = await prisma.norm.findMany({
-    where: { active: true },
-    orderBy: [{ sortOrder: "asc" }, { code: "asc" }],
-    select: { id: true, code: true, _count: { select: { requirements: true } } },
-  });
-  const normId = sp.norm && norms.some((n) => n.id === sp.norm) ? sp.norm : norms.find((n) => n._count.requirements > 0)?.id;
-  const norm = norms.find((n) => n.id === normId);
+  const [items, settings] = await Promise.all([
+    prisma.auditProgramItem.findMany({
+      where: { active: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      include: {
+        audits: {
+          where: { status: { not: "CANCELLED" } },
+          select: { id: true, number: true, title: true, status: true, type: true, plannedDate: true, completedDate: true },
+          orderBy: { plannedDate: "asc" },
+        },
+        marks: { select: { year: true, quarter: true } },
+      },
+    }),
+    getProgramSettings(),
+  ]);
+  await logAudit({ user, action: "VIEW", entityType: "AuditProgram", entityId: "programma" });
 
-  const requirements = normId
-    ? await prisma.normRequirement.findMany({
-        where: { normId },
-        select: {
-          id: true,
-          clause: true,
-          title: true,
-          parentId: true,
-          sortOrder: true,
-          _count: { select: { children: true } },
-          checklistItems: {
-            select: {
-              result: true,
-              audit: { select: { id: true, number: true, status: true, plannedDate: true, completedDate: true } },
-            },
+  const rows = items.map((it) => ({ ...it, state: cycleState(it.frequencyMonths, it.audits, it.marks, today) }));
+  const count = (k: CycleStateKind[]) => rows.filter((r) => k.includes(r.state.kind)).length;
+  const doneThisYear = new Set(rows.flatMap((r) => r.audits.filter((a) => a.status === "COMPLETED" && auditQuarter(a).year === thisYear).map((a) => a.id)))
+    .size;
+  const plannedAhead = new Set(rows.flatMap((r) => r.audits.filter((a) => a.status !== "COMPLETED" && qIndex(auditQuarter(a)) >= nowQ).map((a) => a.id))).size;
+
+  // Gekozen vakje (onderdeel + kwartaal) voor inplannen, projectie of koppelen.
+  const [cellItemId, cellYear, cellQ] = (sp.cel ?? "").split(":");
+  const cellItem = canEdit ? rows.find((r) => r.id === cellItemId) : undefined;
+  const cell: Quarter | null = cellItem && Number(cellYear) && Number(cellQ) ? { year: Number(cellYear), quarter: Number(cellQ) } : null;
+  const cellAudits = cellItem && cell ? cellItem.audits.filter((a) => qIndex(auditQuarter(a)) === qIndex(cell)) : [];
+  const cellMarked = !!(cellItem && cell && cellItem.marks.some((m) => m.year === cell.year && m.quarter === cell.quarter));
+  const linkable =
+    cellItem && cell
+      ? await prisma.audit.findMany({
+          where: {
+            status: { not: "CANCELLED" },
+            plannedDate: { gte: new Date(Date.UTC(cell.year, 0, 1)), lt: new Date(Date.UTC(cell.year + 1, 0, 1)) },
+            NOT: { programItems: { some: { id: cellItem.id } } },
           },
-        },
-      })
-    : [];
-  const rows = flattenTree(requirements);
-  const leaves = rows.filter((r) => r._count.children === 0);
-  const summary = cycleSummary(
-    leaves.map((r) => r.checklistItems as ChecklistHit[]),
-    start,
-  );
+          orderBy: { plannedDate: "asc" },
+          select: { id: true, number: true, title: true, plannedDate: true },
+          take: 200,
+        })
+      : [];
 
-  const audits = normId
-    ? await prisma.audit.findMany({
-        where: {
-          norms: { some: { id: normId } },
-          plannedDate: { gte: new Date(Date.UTC(start, 0, 1)), lt: new Date(Date.UTC(start + CYCLE_YEARS, 0, 1)) },
-        },
-        orderBy: { plannedDate: "asc" },
-        select: { id: true, number: true, title: true, type: true, status: true, plannedDate: true, completedDate: true },
-      })
-    : [];
+  const groups: { group: string | null; rows: typeof rows }[] = [];
+  for (const r of rows) {
+    const last = groups[groups.length - 1];
+    if (last && last.group === (r.group ?? null)) last.rows.push(r);
+    else groups.push({ group: r.group ?? null, rows: [r] });
+  }
+  const href = (extra: Record<string, string>) => `/audits/cyclus?${new URLSearchParams({ van: String(from), ...extra }).toString()}`;
+  const colCount = 2 + years.length * 4;
 
   return (
     <>
       <PageHeader
         breadcrumb={[{ href: "/audits", label: "Audits" }]}
-        title="Auditplanning certificatiecyclus"
-        description="Per normeis zie je over de cyclus van 3 jaar of de eis in een afgeronde audit is getoetst, alleen gepland is, of nog nergens is afgedekt. Zo plan je audits zó dat alle eisen binnen de cyclus aan bod komen."
+        title="Auditprogramma"
+        description="Per onderdeel de minimale auditfrequentie en de planning per kwartaal. De planning komt uit de audits zelf: een audit dekt één of meer onderdelen af. Klik op een vakje om een audit in te plannen of een projectie te zetten."
+        actions={
+          canEdit && (
+            <Link href="/audits/cyclus/import" className="btn-secondary no-underline">
+              Inlezen uit Excel
+            </Link>
+          )
+        }
       />
+      <CycleNav />
 
-      <form className="mb-4 flex flex-wrap items-end gap-2">
-        <Field label="Norm">
-          <select name="norm" defaultValue={normId} className="input">
-            {norms.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.code}
-                {n._count.requirements === 0 ? " (geen eisen)" : ""}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Eerste jaar van de cyclus">
-          <select name="start" defaultValue={String(start)} className="input">
-            {Array.from({ length: 8 }, (_, i) => thisYear - 4 + i).map((y) => (
-              <option key={y} value={y}>
-                {y} – {y + CYCLE_YEARS - 1}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <button className="btn-secondary">Tonen</button>
-      </form>
+      <section className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <Tile n={rows.length} label="onderdelen" />
+        <Tile n={count(["overdue"])} label="te laat" tone={count(["overdue"]) ? "text-brand-red" : ""} />
+        <Tile n={count(["due-soon", "never"])} label="inplannen (binnenkort of nog nooit)" tone={count(["due-soon", "never"]) ? "text-amber-700" : ""} />
+        <Tile n={count(["planned-late"])} label="gepland, maar later dan de frequentie" tone={count(["planned-late"]) ? "text-amber-700" : ""} />
+        <Tile n={plannedAhead} label="audits gepland" />
+        <Tile n={doneThisYear} label={`audits afgerond in ${thisYear}`} tone="text-green-700" />
+      </section>
 
-      {!norm || leaves.length === 0 ? (
-        <EmptyState>Deze norm heeft nog geen eisen. Voer eerst eisen in via Normenbeheer.</EmptyState>
-      ) : (
-        <>
-          <div className="mb-4 grid gap-4 lg:grid-cols-3">
-            <section className="card lg:col-span-2">
-              <h2 className="mb-2">
-                {norm.code} · {start}–{start + CYCLE_YEARS - 1}
-              </h2>
-              <ProgressBar value={summary.pct} />
-              <div className="mt-2 flex flex-wrap gap-4 text-sm">
-                <span>
-                  <Badge className="bg-green-100 text-green-800">{summary.assessed}</Badge> getoetst
-                </span>
-                <span>
-                  <Badge className="bg-blue-100 text-blue-800">{summary.planned}</Badge> alleen gepland
-                </span>
-                <span>
-                  <Badge className={summary.uncovered ? "bg-red-100 text-brand-red-dark" : "bg-neutral-100"}>{summary.uncovered}</Badge> niet afgedekt
-                </span>
-                <span className="text-neutral-500">van {summary.total} eisen</span>
-              </div>
-              {summary.uncovered > 0 && (
-                <p className="mt-2 text-xs text-neutral-500">
-                  Tip: plan een audit voor {norm.code} en zet de niet-afgedekte eisen op de checklist (Audit → Checklist samenstellen).
-                </p>
-              )}
-            </section>
-            <section className="card text-sm">
-              <h2 className="mb-2">Audits in deze cyclus</h2>
-              {audits.length === 0 ? (
-                <p className="text-neutral-500">Nog geen audits gepland.</p>
-              ) : (
-                <ul className="space-y-1">
-                  {audits.map((a) => (
-                    <li key={a.id} className="flex flex-wrap items-center gap-1.5">
-                      <Link href={`/audits/${a.id}`} className="font-mono text-xs">
-                        {auditCode(a.number)}
-                      </Link>
-                      <span className="text-neutral-500">{formatDate(a.completedDate ?? a.plannedDate)}</span>
-                      <span>{AUDIT_TYPE_SHORT[a.type]}</span>
-                      <Badge className={AUDIT_STATUS_CLASS[a.status]}>{AUDIT_STATUS_LABEL[a.status]}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+      <section className="card mb-6" id="criteria">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2>Criteria voor de auditfrequentie</h2>
+        </div>
+        {settings.rationale ? (
+          <RationaleText text={settings.rationale} />
+        ) : (
+          <p className="text-sm text-neutral-500">
+            Nog geen criteria vastgelegd. Beschrijf hier waarom elk onderdeel zo vaak wordt geaudit (normeisen, risico&apos;s, eerdere resultaten,
+            veranderingen).
+          </p>
+        )}
+        {canEdit && (
+          <div className="mt-3 print:hidden">
+            <CriteriaEditor text={settings.rationale ?? ""} />
           </div>
+        )}
+      </section>
 
-          <div className="card overflow-x-auto p-0">
-            <table className="table">
+      {cellItem && cell && (
+        <section className="card mb-4 border-brand-red/40 print:hidden" id="vakje">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2>
+              {cellItem.name} · {quarterLabel(cell)}
+            </h2>
+            <Link href={href({})} className="text-sm">
+              Sluiten
+            </Link>
+          </div>
+          {cellAudits.length > 0 && (
+            <ul className="mb-3 space-y-1 text-sm">
+              {cellAudits.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-2">
+                  <Link href={`/audits/${a.id}`}>{auditLabel(a)}</Link> {a.title !== auditLabel(a) && <span className="text-neutral-600">{a.title}</span>}
+                  <Badge>{AUDIT_STATUS_LABEL[a.status]}</Badge>
+                  <ActionButton action={unlinkProgramAudit.bind(null, cellItem.id, a.id)} label="Loskoppelen" title="Deze audit dekt dit onderdeel niet af" />
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton action={planProgramAudit.bind(null, cellItem.id, cell.year, cell.quarter)} label={`Audit inplannen in ${quarterLabel(cell)}`} />
+            <ActionButton
+              action={toggleProgramMark.bind(null, cellItem.id, cell.year, cell.quarter)}
+              label={cellMarked ? "Projectie (x) weghalen" : "Alleen als projectie (x) markeren"}
+            />
+          </div>
+          {linkable.length > 0 && (
+            <Form action={linkProgramAudit.bind(null, cellItem.id)} className="mt-3 flex flex-wrap items-end gap-2">
+              <Field label={`Of een bestaande audit uit ${cell.year} koppelen`} className="min-w-72 flex-1">
+                <select name="auditId" className="input" defaultValue="" required>
+                  <option value="" disabled>
+                    — Kies een audit —
+                  </option>
+                  {linkable.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {auditCode(a.number)} {a.title} ({quarterLabel(quarterOf(a.plannedDate))})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <SubmitButton variant="secondary">Koppelen</SubmitButton>
+            </Form>
+          )}
+          <p className="mt-2 text-xs text-neutral-500">
+            Inplannen maakt een geplande audit aan voor dit onderdeel (titel, soort en uitvoerder overgenomen) en opent die, zodat je hem verder kunt invullen
+            of meer onderdelen kunt aanvinken.
+          </p>
+        </section>
+      )}
+
+      <section className="card mb-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="flex items-center gap-2 text-sm">
+            <Link href={href({ van: String(from - 1) })} className="btn-secondary px-2 py-1 no-underline" title="Jaar eerder">
+              ←
+            </Link>
+            <span className="font-medium">
+              {years[0]} – {years[years.length - 1]}
+            </span>
+            <Link href={href({ van: String(from + 1) })} className="btn-secondary px-2 py-1 no-underline" title="Jaar later">
+              →
+            </Link>
+          </div>
+          <Legend />
+        </div>
+        {rows.length === 0 ? (
+          <EmptyState>Nog geen onderdelen. {canEdit && 'Voeg ze hieronder toe bij "Onderdelen beheren", of lees je auditprogramma in uit Excel.'}</EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table text-sm" data-export-name="Auditprogramma">
               <thead>
                 <tr>
-                  <th className="w-24">Par.</th>
-                  <th>Eis</th>
+                  <th rowSpan={2} className="min-w-56">
+                    Onderdeel
+                  </th>
                   {years.map((y) => (
-                    <th key={y} className="w-36 text-center">
+                    <th key={y} colSpan={4} className="border-l border-neutral-200 text-center">
                       {y}
                     </th>
                   ))}
+                  <th rowSpan={2} className="min-w-48 border-l border-neutral-200">
+                    Volgende audit
+                  </th>
+                </tr>
+                <tr>
+                  {years.flatMap((y) =>
+                    [1, 2, 3, 4].map((q) => (
+                      <th
+                        key={`${y}-${q}`}
+                        className={`w-14 min-w-14 px-1 text-center ${q === 1 ? "border-l border-neutral-200" : ""} ${qIndex({ year: y, quarter: q }) === nowQ ? "bg-amber-50" : ""}`}
+                      >
+                        Q{q}
+                      </th>
+                    )),
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
-                  const isChapter = r._count.children > 0;
-                  const hits = r.checklistItems as ChecklistHit[];
-                  return (
-                    <tr key={r.id} className={isChapter ? "bg-neutral-50" : ""}>
-                      <td className="tabular-nums" style={{ paddingLeft: `${0.75 + r.depth}rem` }}>
-                        {r.clause}
-                      </td>
-                      <td className={isChapter ? "font-semibold" : ""}>{r.title}</td>
-                      {years.map((y) => {
-                        if (isChapter) return <td key={y} />;
-                        const cell = cycleCell(hits, y);
-                        return (
-                          <td key={y} className="text-center">
-                            {cell.state === "none" ? (
-                              <span className="text-neutral-300">—</span>
-                            ) : (
-                              <span className="flex flex-wrap justify-center gap-1">
-                                {cell.audits.map((a) => (
-                                  <Link key={a.id} href={`/audits/${a.id}`} className="no-underline">
-                                    <Badge className={cell.state === "assessed" ? "bg-green-100 text-green-800" : "bg-blue-100 text-blue-800"}>
-                                      {cell.state === "assessed" ? "✓ " : ""}
-                                      {auditCode(a.number)}
-                                    </Badge>
-                                  </Link>
+                {groups.map((g, gi) => (
+                  <GroupRows key={gi} group={g.group} colSpan={colCount}>
+                    {g.rows.map((r) => (
+                      <tr key={r.id} className="align-top">
+                        <td>
+                          <div className="font-medium" title={r.focus ?? undefined}>
+                            {r.name}
+                          </div>
+                          <div className="text-xs text-neutral-500">
+                            {frequencyLabel(r.frequencyMonths)}
+                            {r.auditor && ` · ${r.auditor}`}
+                            {r.kind !== "INTERNAL" && ` · ${AUDIT_TYPE_LABEL[r.kind].toLowerCase()}`}
+                          </div>
+                        </td>
+                        {years.flatMap((y) =>
+                          [1, 2, 3, 4].map((q) => {
+                            const qq = { year: y, quarter: q };
+                            const here = r.audits.filter((a) => qIndex(auditQuarter(a)) === qIndex(qq));
+                            const marked = r.marks.some((m) => m.year === y && m.quarter === q);
+                            const isCurrent = qIndex(qq) === nowQ;
+                            const content = (
+                              <span className="flex min-h-7 flex-col items-center gap-0.5">
+                                {here.map((a) => (
+                                  <span
+                                    key={a.id}
+                                    title={`${a.title} – ${AUDIT_STATUS_LABEL[a.status]}`}
+                                    className={`rounded border px-1 text-[11px] leading-5 whitespace-nowrap ${AUDIT_CELL_CLASS[a.status]}`}
+                                  >
+                                    {auditLabel(a)}
+                                  </span>
                                 ))}
+                                {marked && (
+                                  <span
+                                    title="Projectie (nog geen audit)"
+                                    className="rounded border border-dashed border-neutral-400 px-1.5 text-[11px] leading-5 text-neutral-500"
+                                  >
+                                    x
+                                  </span>
+                                )}
                               </span>
+                            );
+                            return (
+                              <td
+                                key={`${y}-${q}`}
+                                className={`w-14 min-w-14 px-1 py-1 text-center ${q === 1 ? "border-l border-neutral-200" : ""} ${isCurrent ? "bg-amber-50/60" : ""}`}
+                              >
+                                {canEdit ? (
+                                  <Link
+                                    href={`${href({ cel: `${r.id}:${y}:${q}` })}#vakje`}
+                                    className="block rounded no-underline hover:bg-neutral-100 hover:no-underline print:pointer-events-none"
+                                    title={`${r.name} · ${quarterLabel(qq)}: inplannen, projectie of koppelen`}
+                                    aria-label={`${r.name} ${quarterLabel(qq)}`}
+                                  >
+                                    {content}
+                                  </Link>
+                                ) : here.length > 0 ? (
+                                  <Link href={`/audits/${here[0].id}`} className="block no-underline hover:no-underline">
+                                    {content}
+                                  </Link>
+                                ) : (
+                                  content
+                                )}
+                              </td>
+                            );
+                          }),
+                        )}
+                        <td className="border-l border-neutral-200">
+                          <Badge className={CYCLE_STATE_CLASS[r.state.kind]}>{r.state.label}</Badge>
+                          {r.state.lastDone && <div className="mt-0.5 text-xs text-neutral-500">Laatst: {quarterLabel(r.state.lastDone)}</div>}
+                        </td>
+                      </tr>
+                    ))}
+                  </GroupRows>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {canEdit && (
+        <div className="mb-6">
+          <Disclosure summary={`Onderdelen beheren (${rows.length})`}>
+            {rows.length > 0 && (
+              <div className="mb-4 overflow-x-auto">
+                <table className="table text-sm">
+                  <thead>
+                    <tr>
+                      <th className="w-48">Kopje</th>
+                      <th className="w-56">Onderdeel</th>
+                      <th className="w-44">Minimale frequentie</th>
+                      <th className="w-36">Soort</th>
+                      <th className="w-40">Uitvoerder</th>
+                      <th>Aandachtspunten / normparagrafen</th>
+                      <th className="w-28" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r, i) => (
+                      <tr key={r.id} className="align-top">
+                        <td>
+                          <AutoField
+                            kind="input"
+                            defaultValue={r.group ?? ""}
+                            save={saveProgramItemField.bind(null, r.id, "group")}
+                            className="px-2 py-1 text-sm"
+                            ariaLabel="Kopje"
+                          />
+                        </td>
+                        <td>
+                          <AutoField
+                            kind="input"
+                            defaultValue={r.name}
+                            save={saveProgramItemField.bind(null, r.id, "name")}
+                            className="px-2 py-1 text-sm"
+                            ariaLabel="Onderdeel"
+                          />
+                        </td>
+                        <td>
+                          <AutoField
+                            kind="select"
+                            defaultValue={r.frequencyMonths === null ? "" : String(r.frequencyMonths)}
+                            options={FREQUENCY_OPTIONS.map((o) => ({ value: o.months === null ? "" : String(o.months), label: o.label }))}
+                            save={saveProgramItemField.bind(null, r.id, "frequencyMonths")}
+                            className="py-1 text-sm"
+                            ariaLabel="Frequentie"
+                          />
+                        </td>
+                        <td>
+                          <AutoField
+                            kind="select"
+                            defaultValue={r.kind}
+                            options={options(AUDIT_TYPE_LABEL)}
+                            save={saveProgramItemField.bind(null, r.id, "kind")}
+                            className="py-1 text-sm"
+                            ariaLabel="Soort"
+                          />
+                        </td>
+                        <td>
+                          <AutoField
+                            kind="input"
+                            defaultValue={r.auditor ?? ""}
+                            save={saveProgramItemField.bind(null, r.id, "auditor")}
+                            className="px-2 py-1 text-sm"
+                            ariaLabel="Uitvoerder"
+                          />
+                        </td>
+                        <td>
+                          <AutoField
+                            kind="textarea"
+                            rows={1}
+                            defaultValue={r.focus ?? ""}
+                            save={saveProgramItemField.bind(null, r.id, "focus")}
+                            className="py-1 text-sm"
+                            ariaLabel="Aandachtspunten"
+                          />
+                        </td>
+                        <td className="text-right whitespace-nowrap">
+                          <span className="inline-flex gap-1">
+                            <ActionButton action={moveProgramItem.bind(null, r.id, "up")} label="▲" title="Omhoog" disabled={i === 0} />
+                            <ActionButton action={moveProgramItem.bind(null, r.id, "down")} label="▼" title="Omlaag" disabled={i === rows.length - 1} />
+                            <ActionButton
+                              action={deleteProgramItem.bind(null, r.id)}
+                              label="✕"
+                              title="Onderdeel verwijderen"
+                              confirm={`Onderdeel "${r.name}" verwijderen? De audits zelf blijven bestaan.`}
+                            />
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="mt-1 text-xs text-neutral-500">Alles wordt direct opgeslagen.</p>
+              </div>
+            )}
+            <h3 className="mb-2 text-sm font-semibold">Onderdeel toevoegen</h3>
+            <Form resetOnSuccess action={createProgramItem} className="grid gap-3 md:grid-cols-6">
+              <Field label="Kopje (optioneel)" className="md:col-span-2">
+                <input name="group" list="programma-kopjes" className="input" placeholder="Bijv. Infra" />
+                <datalist id="programma-kopjes">
+                  {[...new Set(rows.map((r) => r.group).filter((g): g is string => !!g))].map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Onderdeel" className="md:col-span-2">
+                <input name="name" required maxLength={300} className="input" placeholder="Bijv. Werkvoorbereiding" />
+              </Field>
+              <Field label="Minimale frequentie" className="md:col-span-2">
+                <Select
+                  name="frequencyMonths"
+                  options={FREQUENCY_OPTIONS.map((o) => ({ value: o.months === null ? "" : String(o.months), label: o.label }))}
+                  defaultValue="18"
+                />
+              </Field>
+              <Field label="Soort" className="md:col-span-2">
+                <Select name="kind" options={options(AUDIT_TYPE_LABEL)} defaultValue="INTERNAL" />
+              </Field>
+              <Field label="Uitvoerder (optioneel)" className="md:col-span-2">
+                <input name="auditor" className="input" placeholder="Bijv. Intern, Normec NCK" />
+              </Field>
+              <Field label="Aandachtspunten (optioneel)" className="md:col-span-2">
+                <textarea name="focus" rows={1} className="input" placeholder="Bijv. ISO 9001: 8.4, 8.5" />
+              </Field>
+              <div className="md:col-span-6">
+                <SubmitButton>Onderdeel toevoegen</SubmitButton>
+              </div>
+            </Form>
+          </Disclosure>
+        </div>
+      )}
+
+      <div>
+        <section className="card">
+          <h2 className="mb-2">Auditteam en competenties</h2>
+          {settings.team.rows.length === 0 || settings.team.columns.length === 0 ? (
+            <p className="text-sm text-neutral-500">Nog geen auditteam vastgelegd.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table text-sm" data-export-name="Auditteam">
+                <thead>
+                  <tr>
+                    <th>Auditor</th>
+                    {settings.team.columns.map((c) => (
+                      <th key={c} className="text-center text-xs">
+                        {c}
+                        {canEdit && (
+                          <span className="ml-1 print:hidden">
+                            <ActionButton
+                              action={removeTeamEntry.bind(null, "skill", c)}
+                              label="✕"
+                              title={`Competentie "${c}" verwijderen`}
+                              confirm={`Competentie "${c}" verwijderen?`}
+                            />
+                          </span>
+                        )}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {settings.team.rows.map((p) => (
+                    <tr key={p.name}>
+                      <td className="whitespace-nowrap">
+                        {p.name}
+                        {canEdit && (
+                          <span className="ml-1 print:hidden">
+                            <ActionButton
+                              action={removeTeamEntry.bind(null, "person", p.name)}
+                              label="✕"
+                              title={`${p.name} verwijderen`}
+                              confirm={`${p.name} uit het auditteam verwijderen?`}
+                            />
+                          </span>
+                        )}
+                      </td>
+                      {settings.team.columns.map((c) => {
+                        const ok = p.skills.includes(c);
+                        return (
+                          <td key={c} className={`text-center ${ok ? "bg-green-100 text-green-800" : ""}`}>
+                            {canEdit ? (
+                              <ActionButton
+                                action={toggleTeamSkill.bind(null, p.name, c)}
+                                label={ok ? "✓" : "–"}
+                                title={ok ? "Competent (klik om uit te zetten)" : "Niet competent (klik om aan te zetten)"}
+                              />
+                            ) : ok ? (
+                              "✓"
+                            ) : (
+                              ""
                             )}
                           </td>
                         );
                       })}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-2 text-xs text-neutral-500">
-            ✓ groen = getoetst in een afgeronde audit · blauw = gepland of nog niet getoetst · — = niet afgedekt in dat jaar. De cyclus loopt per kalenderjaar;
-            koppeling aan de certificaatdata volgt met het certificatenarchief.
-          </p>
-        </>
-      )}
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-1 text-xs text-neutral-500">Groen ✓ = competent om op dit gebied te auditen.</p>
+            </div>
+          )}
+          {canEdit && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 print:hidden">
+              <Form resetOnSuccess action={addTeamEntry.bind(null, "person")} className="flex items-end gap-2">
+                <Field label="Auditor toevoegen" className="flex-1">
+                  <input name="name" required maxLength={200} className="input" placeholder="Naam" />
+                </Field>
+                <SubmitButton variant="secondary">Toevoegen</SubmitButton>
+              </Form>
+              <Form resetOnSuccess action={addTeamEntry.bind(null, "skill")} className="flex items-end gap-2">
+                <Field label="Competentie toevoegen" className="flex-1">
+                  <input name="name" required maxLength={200} className="input" placeholder="Bijv. ISO 45001" />
+                </Field>
+                <SubmitButton variant="secondary">Toevoegen</SubmitButton>
+              </Form>
+            </div>
+          )}
+        </section>
+      </div>
     </>
+  );
+}
+
+function Tile({ n, label, tone }: { n: number; label: string; tone?: string }) {
+  return (
+    <div className="rounded-md border border-neutral-200 bg-white px-3 py-2">
+      <div className={`text-2xl font-bold tabular-nums ${tone ?? ""}`}>{n}</div>
+      <div className="text-xs text-neutral-500">{label}</div>
+    </div>
+  );
+}
+
+function GroupRows({ group, colSpan, children }: { group: string | null; colSpan: number; children: React.ReactNode }) {
+  return (
+    <>
+      {group && (
+        <tr>
+          <td colSpan={colSpan} className="bg-brand-grey-light/60 pt-3 text-sm font-semibold">
+            {group}
+          </td>
+        </tr>
+      )}
+      {children}
+    </>
+  );
+}
+
+function Legend() {
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-600">
+      <span className="inline-flex items-center gap-1">
+        <span className="rounded border border-green-300 bg-green-100 px-1 text-green-900">AUD-xx</span> afgerond
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span className="rounded border border-sky-400 bg-white px-1 text-sky-900">AUD-xx</span> gepland
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span className="rounded border border-dashed border-neutral-400 px-1.5 text-neutral-500">x</span> projectie
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <span className="h-3 w-3 rounded-sm bg-amber-100" /> huidig kwartaal
+      </span>
+    </div>
+  );
+}
+
+/** Opmaak van de criteria: lege regel = alinea, korte regel zonder punt = kopje, "Label: tekst" = vet label. */
+function RationaleText({ text }: { text: string }) {
+  const blocks = text
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+  return (
+    <div className="max-w-none space-y-2 text-sm text-neutral-700 lg:columns-2 lg:gap-8">
+      {blocks.map((b, i) => {
+        if (b.length <= 70 && !/[.:;]$/.test(b) && !b.includes("\n"))
+          return (
+            <h3 key={i} className="pt-1 font-semibold text-neutral-900 break-after-avoid">
+              {b}
+            </h3>
+          );
+        const m = /^([^:\n]{3,45}):\s+([\s\S]+)$/.exec(b);
+        return (
+          <p key={i} className="whitespace-pre-line break-inside-avoid">
+            {m ? (
+              <>
+                <b>{m[1]}:</b> {m[2]}
+              </>
+            ) : (
+              b
+            )}
+          </p>
+        );
+      })}
+    </div>
   );
 }

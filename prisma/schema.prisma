@@ -497,10 +497,11 @@ model Audit {
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
-  norms     Norm[]               @relation("AuditNorms")
-  findings  AuditFinding[]
-  checklist AuditChecklistItem[]
-  questions AuditQuestion[]
+  norms        Norm[]               @relation("AuditNorms")
+  findings     AuditFinding[]
+  checklist    AuditChecklistItem[]
+  questions    AuditQuestion[]
+  programItems AuditProgramItem[]   @relation("AuditProgramItems")
 
   @@index([plannedDate])
 }
@@ -1863,4 +1864,41 @@ model ContextNormLink {
   requirementId String          @unique
   requirement   NormRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
   createdAt     DateTime        @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────
+// Auditprogramma: wat moet hoe vaak geaudit worden
+// ─────────────────────────────────────────────────────────────
+
+/// Onderdeel in het auditprogramma (afdeling, locatie, norm of richtlijn) met de minimale auditfrequentie. De planning
+/// komt uit de audits zelf: een audit dekt één of meer onderdelen af.
+model AuditProgramItem {
+  id              String             @id @default(cuid())
+  group           String? // kopje, bijv. "Infra" of "Certificaten en richtlijnen"
+  name            String
+  frequencyMonths Int? // minimale frequentie in maanden (12, 18, 24, 36); leeg = periodiek/geen vaste frequentie
+  kind            AuditType          @default(INTERNAL) // intern of extern (certificatie-instelling)
+  auditor         String? // uitvoerder, bijv. "Intern", "Normec NCK"
+  focus           String? // aandachtspunten / relevante normparagrafen
+  sortOrder       Int                @default(0)
+  active          Boolean            @default(true)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  audits          Audit[]            @relation("AuditProgramItems")
+  marks           AuditProgramMark[]
+
+  @@index([sortOrder])
+}
+
+/// Projectie: een onderdeel staat (indicatief) voor een kwartaal op de planning, nog zonder audit.
+model AuditProgramMark {
+  id        String           @id @default(cuid())
+  itemId    String
+  item      AuditProgramItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  year      Int
+  quarter   Int // 1-4
+  note      String?
+  createdAt DateTime         @default(now())
+
+  @@unique([itemId, year, quarter])
 }

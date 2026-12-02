@@ -32,6 +32,7 @@ import { activeFindingFilters, filterFindings, type FindingSearch } from "@/lib/
 import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
 import { AuditForm } from "@/components/audit-form";
+import { programItemGroups } from "@/lib/audit-program-options";
 import {
   addAllRequirements,
   createFinding,
@@ -67,6 +68,7 @@ export default async function AuditDetailPage({
     where: { id },
     include: {
       norms: { orderBy: { sortOrder: "asc" } },
+      programItems: { select: { id: true, name: true, group: true }, orderBy: { sortOrder: "asc" } },
       location: true,
       discipline: true,
       checklist: { include: { requirement: { include: { norm: { select: { id: true, code: true, sortOrder: true } } } } } },
@@ -203,6 +205,14 @@ export default async function AuditDetailPage({
             <dd>{audit.auditor ?? "—"}</dd>
             <dt className="text-neutral-500">Auditee(s)</dt>
             <dd className="whitespace-pre-line">{audit.auditee ?? "—"}</dd>
+            {audit.programItems.length > 0 && (
+              <>
+                <dt className="text-neutral-500">Auditprogramma</dt>
+                <dd>
+                  <Link href="/audits/cyclus">{audit.programItems.map((p) => p.name).join(", ")}</Link>
+                </dd>
+              </>
+            )}
             {audit.certificationBody && (
               <>
                 <dt className="text-neutral-500">{audit.type === "CUSTOMER" ? "Klant" : "Certificatie-instelling"}</dt>
@@ -527,6 +537,7 @@ export default async function AuditDetailPage({
               formAction={updateAudit.bind(null, id)}
               lookups={lookups}
               normOptions={normOptions}
+              programGroups={await programItemGroups()}
               submitLabel="Opslaan"
             />
             <Form action={deleteAudit.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">

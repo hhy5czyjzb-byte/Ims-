@@ -76,13 +76,16 @@ export async function createAudit(formData: FormData): Promise<ActionResult> {
     const { normIds, ...data } = parseForm(auditSchema, formData, ["normIds"]);
     const fillChecklist = formData.get("fillChecklist") === "on";
     const templateId = String(formData.get("templateId") ?? "").trim();
-    if (normIds.length === 0 && !templateId) throw new UserError("Kies minstens één norm of een eigen checklist.");
+    const programItemIds = [...new Set(formData.getAll("programItemIds").map(String).filter(Boolean))];
+    if (normIds.length === 0 && !templateId && programItemIds.length === 0)
+      throw new UserError("Kies minstens één norm, een eigen checklist of een onderdeel uit het auditprogramma.");
     const reqIds = fillChecklist ? await leafRequirementIds(normIds) : [];
     const audit = await prisma.audit.create({
       data: {
         ...data,
         norms: { connect: normIds.map((id) => ({ id })) },
         checklist: { create: reqIds.map((requirementId) => ({ requirementId })) },
+        programItems: { connect: programItemIds.map((id) => ({ id })) },
       },
     });
     if (templateId) await copyTemplateIntoAudit(audit.id, templateId);
@@ -103,10 +106,18 @@ export async function updateAudit(id: string, formData: FormData): Promise<Actio
     const user = await requirePermission("audits.edit");
     const audit = await loadAudit(id);
     const { normIds, ...data } = parseForm(updateSchema, formData, ["normIds"]);
-    if (normIds.length === 0 && (await prisma.auditQuestion.count({ where: { auditId: id } })) === 0)
-      throw new UserError("Kies minstens één norm, of voeg eerst vragen (een eigen checklist) toe.");
+    const programItemIds = [...new Set(formData.getAll("programItemIds").map(String).filter(Boolean))];
+    if (normIds.length === 0 && programItemIds.length === 0 && (await prisma.auditQuestion.count({ where: { auditId: id } })) === 0)
+      throw new UserError("Kies minstens één norm of een onderdeel uit het auditprogramma, of voeg eerst vragen (een eigen checklist) toe.");
     if (data.status === "COMPLETED" && !data.completedDate) data.completedDate = new Date(new Date().toISOString().slice(0, 10));
-    await prisma.audit.update({ where: { id }, data: { ...data, norms: { set: normIds.map((n) => ({ id: n })) } } });
+    await prisma.audit.update({
+      where: { id },
+      data: {
+        ...data,
+        norms: { set: normIds.map((n) => ({ id: n })) },
+        ...(formData.has("programItemIdsShown") ? { programItems: { set: programItemIds.map((p) => ({ id: p })) } } : {}),
+      },
+    });
     // Checklistregels van normen die uit de scope zijn gehaald, vervallen.
     const removed = await prisma.auditChecklistItem.deleteMany({ where: { auditId: id, requirement: { normId: { notIn: normIds } } } });
     await logAudit({

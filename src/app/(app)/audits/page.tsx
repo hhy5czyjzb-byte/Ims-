@@ -11,6 +11,7 @@ import { AUDIT_STATUS_CLASS, AUDIT_STATUS_LABEL, AUDIT_TYPE_CLASS, AUDIT_TYPE_LA
 import { Badge, Disclosure, EmptyState, Field, Select, StatCard } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { AuditForm } from "@/components/audit-form";
+import { programItemGroups } from "@/lib/audit-program-options";
 import { createAudit } from "./actions";
 import { Filters } from "@/components/mobile-filters";
 
@@ -104,6 +105,7 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
               formAction={createAudit}
               lookups={lookups}
               normOptions={normOptions}
+              programGroups={await programItemGroups()}
               templateOptions={templates.map((t) => ({ value: t.id, label: `${t.name} (${t._count.questions} vragen)` }))}
               submitLabel="Audit plannen"
             />
