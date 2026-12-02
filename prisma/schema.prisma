@@ -484,6 +484,7 @@ model Audit {
   plannedDate       DateTime
   completedDate     DateTime?
   auditor           String?
+  auditee           String? // wie is er geaudit (namen/functies)
   certificationBody String?
   scope             String?
   conclusion        String?
@@ -533,8 +534,7 @@ model AuditFinding {
   status         FindingStatus    @default(OPEN)
   dueDate        DateTime? // termijn voor afhandeling (bijv. eis certificatie-instelling)
   closedAt       DateTime?
-  questionId     String? // vraag uit de vragenlijst van de audit waar de bevinding bij hoort
-  question       AuditQuestion?   @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  questions      AuditQuestion[]  @relation("FindingQuestions") // vragen uit de vragenlijst waar de bevinding bij hoort
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
@@ -599,7 +599,7 @@ model AuditQuestion {
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 
-  findings AuditFinding[]
+  findings AuditFinding[] @relation("FindingQuestions")
 
   @@index([auditId, sortOrder])
 }

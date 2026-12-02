@@ -1,5 +1,5 @@
 import { requirePagePermission } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Co2Nav } from "@/components/co2-nav";
 import { Co2WorkbookImport } from "@/components/co2-workbook-import";
 

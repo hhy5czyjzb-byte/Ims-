@@ -91,6 +91,8 @@ export function AuditDocImport() {
             <dd>{parsed.date ? parsed.date.split("-").reverse().join("-") : "—"}</dd>
             <dt className="text-neutral-500">Auditor(s)</dt>
             <dd>{parsed.auditor ?? "—"}</dd>
+            <dt className="text-neutral-500">Auditee(s)</dt>
+            <dd>{parsed.auditee ?? "—"}</dd>
             <dt className="text-neutral-500">Conclusies</dt>
             <dd>
               {stats.yes} {QUESTION_ANSWER_LABEL.YES.toLowerCase()}, {stats.partly} deels, {stats.no} niet, {stats.na} n.v.t.

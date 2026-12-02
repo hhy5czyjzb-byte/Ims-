@@ -25,11 +25,14 @@ export function Form({
   children,
   className,
   resetOnSuccess = false,
+  onSuccess,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   children: ReactNode;
   className?: string;
   resetOnSuccess?: boolean;
+  /** Na succesvol opslaan (bijv. een bewerkvak sluiten). */
+  onSuccess?: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -54,6 +57,7 @@ export function Form({
       } else {
         setError(null);
         if (resetOnSuccess) form.reset();
+        onSuccess?.();
       }
     });
   }

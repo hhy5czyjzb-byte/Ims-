@@ -1,5 +1,5 @@
 import { requirePagePermission } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ImportWizard } from "@/components/import-wizard";
 import { OBJECTIVE_IMPORT_FIELDS } from "@/lib/objectives";
 import { importObjectives } from "../actions";

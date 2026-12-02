@@ -2,6 +2,13 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { withAuth, type NextRequestWithAuth } from "next-auth/middleware";
 import { isLocalHost, localMode } from "@/lib/env";
 
+/** Verder naar de pagina, met het pad als kop x-ims-path (voor de eigen paginateksten in de paginakop). */
+function nextWithPath(req: NextRequest) {
+  const headers = new Headers(req.headers);
+  headers.set("x-ims-path", req.nextUrl.pathname);
+  return NextResponse.next({ request: { headers } });
+}
+
 /** Pagina's zonder login: inloggen en een (nieuw) wachtwoord instellen via een eenmalige link. */
 const PUBLIC_PATHS = new Set(["/login", "/wachtwoord-instellen", "/wachtwoord-vergeten"]);
 
@@ -12,7 +19,7 @@ const authMiddleware = withAuth(
     if (req.nextauth.token?.role === "AUDITOR" && req.method === "POST" && req.headers.has("next-action")) {
       return new NextResponse("Als auditor kun je alleen bekijken, niets wijzigen.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
-    return NextResponse.next();
+    return nextWithPath(req);
   },
   { pages: { signIn: "/login" } },
 );
@@ -33,7 +40,7 @@ export default function middleware(req: NextRequest, event: NextFetchEvent) {
       );
     }
     if (req.nextUrl.pathname === "/login") return NextResponse.redirect(new URL("/", req.url));
-    return NextResponse.next();
+    return nextWithPath(req);
   }
   if (PUBLIC_PATHS.has(req.nextUrl.pathname)) return NextResponse.next();
   return authMiddleware(req as NextRequestWithAuth, event);

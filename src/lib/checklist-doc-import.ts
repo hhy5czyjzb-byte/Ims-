@@ -26,6 +26,7 @@ export type ParsedAuditDoc = {
   title: string;
   date: string | null; // jjjj-mm-dd
   auditor: string | null;
+  auditee: string | null; // uit het auditplan: naam (functie)
   scope: string | null;
   conclusion: string | null;
   normHint: string | null; // bijv. "SVMS-007"
@@ -84,6 +85,7 @@ export function parseAuditDocument(input: DocBlock[], fileName = ""): ParsedAudi
   let signedDate: string | null = null;
   const planLines: string[] = [];
   const planDates: string[] = [];
+  const auditees: string[] = [];
 
   for (const b of blocks) {
     if (b.kind === "table") {
@@ -110,11 +112,16 @@ export function parseAuditDocument(input: DocBlock[], fileName = ""): ParsedAudi
       } else if (isPlanTable(b.rows)) {
         const h = b.rows[0].map((c) => c.toLowerCase());
         const dateCol = columnIndex(h, [/datum/]);
+        const nameCol = columnIndex(h, [/^naam/]);
+        const roleCol = columnIndex(h, [/functionaris|functie/]);
         for (const row of b.rows.slice(1)) {
           if (!row.some((c) => !empty(c))) continue;
           const parts = row.filter((c, i) => i !== dateCol && !empty(c));
           const d = parseDocDate(row[dateCol]);
           if (d) planDates.push(d);
+          const who = nameCol >= 0 && !empty(row[nameCol]) ? row[nameCol] : null;
+          const role = roleCol >= 0 && !empty(row[roleCol]) ? row[roleCol] : null;
+          if (who || role) auditees.push(who && role ? `${who} (${role})` : (who ?? role)!);
           planLines.push(`${parts.join(" – ")}${row[dateCol] ? ` (${row[dateCol]})` : ""}`);
         }
       }
@@ -179,6 +186,7 @@ export function parseAuditDocument(input: DocBlock[], fileName = ""): ParsedAudi
     title,
     date: planDates.sort()[0] ?? signedDate,
     auditor,
+    auditee: [...new Set(auditees)].join(", ") || null,
     scope: scope || null,
     conclusion: conclusion || null,
     normHint,

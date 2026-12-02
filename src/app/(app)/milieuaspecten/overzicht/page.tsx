@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { BREAKDOWN_LABEL, breakdown, countAspects, type BreakdownKey } from "@/lib/aspect-stats";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { AspectNav } from "@/components/aspect-nav";
 import { getSignificanceRule } from "@/lib/aspect-settings";
 import { describeSignificanceRule } from "@/lib/aspects";

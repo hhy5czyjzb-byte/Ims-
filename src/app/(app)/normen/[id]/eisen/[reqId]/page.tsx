@@ -19,7 +19,8 @@ import {
   FINDING_CLASS_SHORT,
   FINDING_STATUS_LABEL,
 } from "@/lib/labels";
-import { Badge, Disclosure, Field, PageHeader, Select } from "@/components/ui";
+import { Badge, Disclosure, Field, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { deleteRequirement, updateRequirement } from "../../../actions";
 import { Form } from "@/components/form";

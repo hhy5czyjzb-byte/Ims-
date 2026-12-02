@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { getSignificanceRule } from "@/lib/aspect-settings";
 import { describeSignificanceRule } from "@/lib/aspects";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { AspectNav } from "@/components/aspect-nav";

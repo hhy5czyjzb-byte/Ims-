@@ -3,7 +3,8 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
-import { Badge, Field, PageHeader } from "@/components/ui";
+import { Badge, Field } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Filters } from "@/components/mobile-filters";
 
 export const metadata = { title: "Logboek" };

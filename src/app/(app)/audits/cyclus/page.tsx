@@ -5,7 +5,8 @@ import { flattenTree } from "@/lib/tree";
 import { formatDate } from "@/lib/format";
 import { auditCode, cycleCell, cycleSummary, CYCLE_YEARS, type ChecklistHit } from "@/lib/audit-plan";
 import { AUDIT_STATUS_CLASS, AUDIT_STATUS_LABEL, AUDIT_TYPE_SHORT } from "@/lib/labels";
-import { Badge, EmptyState, Field, PageHeader, ProgressBar } from "@/components/ui";
+import { Badge, EmptyState, Field, ProgressBar } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 
 export const metadata = { title: "Auditplanning certificatiecyclus" };
 

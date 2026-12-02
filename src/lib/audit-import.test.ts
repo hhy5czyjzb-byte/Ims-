@@ -70,7 +70,7 @@ test("interne audit CO2-prestatieladder omgezet naar de opzet van de app: eisen 
   assert.equal(p.title, "Interne audit CO2-prestatieladder – Trede 1 (handboek 4.0)");
   assert.equal(p.date, "2026-10-08");
   assert.equal(p.auditor, "Auditor A");
-  assert.match(p.scope!, /Auditee\(s\): Auditee B/);
+  assert.equal(p.auditee, "Auditee B");
   assert.match(p.scope!, /Doelstelling: Toetsen/);
   assert.match(p.conclusion!, /Het systeem werkt goed/);
 

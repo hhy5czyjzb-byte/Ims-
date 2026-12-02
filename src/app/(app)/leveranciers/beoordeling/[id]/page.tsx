@@ -29,7 +29,8 @@ import {
   type ScoreValue,
 } from "@/lib/supplier-evaluation";
 import { evaluationDate, getThresholds, helpCounts } from "@/lib/supplier-data";
-import { Badge, Field, PageHeader } from "@/components/ui";
+import { Badge, Field } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { SupplierNav } from "../../nav";

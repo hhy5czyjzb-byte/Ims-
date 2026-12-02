@@ -32,6 +32,7 @@ const auditSchema = z.object({
   title: requiredText(300),
   plannedDate: requiredDate,
   auditor: optionalText,
+  auditee: optionalText,
   certificationBody: optionalText,
   scope: optionalText,
   locationId: optionalId,
@@ -219,16 +220,23 @@ const findingSchema = z.object({
   description: requiredText(5000),
   rootCause: optionalText,
   dueDate: optionalDate,
-  questionId: optionalId,
 });
+
+/** Vragen uit de vragenlijst bij een bevinding (meerdere mogelijk); alleen vragen van deze audit. */
+async function findingQuestionIds(auditId: string, formData: FormData): Promise<string[]> {
+  const ids = [...new Set(formData.getAll("questionIds").map(String).filter(Boolean))].slice(0, 500);
+  if (ids.length === 0) return [];
+  const found = await prisma.auditQuestion.count({ where: { id: { in: ids }, auditId } });
+  if (found !== ids.length) throw new UserError("Een gekozen vraag hoort niet bij deze audit.");
+  return ids;
+}
 
 export async function createFinding(auditId: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("audits.edit");
     const audit = await loadAudit(auditId);
     const data = parseForm(findingSchema, formData);
-    if (data.questionId && !(await prisma.auditQuestion.findFirst({ where: { id: data.questionId, auditId }, select: { id: true } })))
-      throw new UserError("Deze vraag hoort niet bij deze audit.");
+    const questionIds = await findingQuestionIds(auditId, formData);
     if (data.requirementId)
       await assertRequirementsInScope(
         audit.norms.map((n) => n.id),
@@ -241,7 +249,9 @@ export async function createFinding(auditId: string, formData: FormData): Promis
       try {
         finding = await prisma.$transaction(async (tx) => {
           const last = await tx.auditFinding.findFirst({ where: { auditId }, orderBy: { number: "desc" }, select: { number: true } });
-          const created = await tx.auditFinding.create({ data: { ...data, auditId, number: (last?.number ?? 0) + 1 } });
+          const created = await tx.auditFinding.create({
+            data: { ...data, auditId, number: (last?.number ?? 0) + 1, questions: { connect: questionIds.map((id) => ({ id })) } },
+          });
           if (data.requirementId) {
             // De eis op de checklist markeren als 'bevinding'.
             await tx.auditChecklistItem.upsert({
@@ -281,21 +291,21 @@ export async function updateFinding(auditId: string, findingId: string, formData
   return safeAction(async () => {
     const user = await requirePermission("audits.edit");
     const finding = await loadFinding(auditId, findingId);
-    // De vraag van een bevinding ligt vast bij het aanmaken.
-    const data = parseForm(findingSchema.omit({ questionId: true }), formData);
+    const data = parseForm(findingSchema, formData);
+    const questionIds = await findingQuestionIds(auditId, formData);
     if (data.requirementId)
       await assertRequirementsInScope(
         finding.audit.norms.map((n) => n.id),
         [data.requirementId],
       );
-    await prisma.auditFinding.update({ where: { id: findingId }, data });
+    await prisma.auditFinding.update({ where: { id: findingId }, data: { ...data, questions: { set: questionIds.map((id) => ({ id })) } } });
     await logAudit({
       user,
       action: "UPDATE",
       entityType: "AuditFinding",
       entityId: findingId,
       summary: `Bevinding ${findingCode(finding.audit.number, finding.number)} gewijzigd`,
-      details: { ...data, dueDate: data.dueDate?.toISOString() ?? null },
+      details: { ...data, dueDate: data.dueDate?.toISOString() ?? null, questionIds },
     });
     revalidateAudits(auditId);
   });
@@ -408,5 +418,35 @@ export async function updateChecklistRequirement(auditId: string, requirementId:
     revalidatePath("/audits", "layout");
     revalidatePath(`/normen/${item.requirement.normId}`, "layout");
     redirect(`/audits/${auditId}#checklist`);
+  });
+}
+
+/** Eén veld van een checklistregel (normeis) direct opslaan: resultaat of toelichting. */
+export async function saveChecklistItemField(auditId: string, itemId: string, field: "result" | "notes", value: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const item = await prisma.auditChecklistItem.findFirst({ where: { id: itemId, auditId }, select: { requirement: { select: { clause: true } } } });
+    if (!item) throw new UserError("Deze checklistregel bestaat niet meer. Ververs de pagina.");
+    let data: { result: ChecklistResult } | { notes: string | null };
+    if (field === "result") {
+      if (!(Object.values(ChecklistResult) as string[]).includes(value)) throw new UserError("Kies een resultaat.");
+      data = { result: value as ChecklistResult };
+    } else if (field === "notes") {
+      data = {
+        notes:
+          String(value ?? "")
+            .trim()
+            .slice(0, 5000) || null,
+      };
+    } else throw new UserError("Onbekend veld.");
+    await prisma.auditChecklistItem.update({ where: { id: itemId }, data });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Audit",
+      entityId: auditId,
+      summary: `Checklist eis ${item.requirement.clause}: ${field === "result" ? `resultaat ${value}` : "toelichting"} opgeslagen`,
+    });
+    revalidateAudits(auditId);
   });
 }

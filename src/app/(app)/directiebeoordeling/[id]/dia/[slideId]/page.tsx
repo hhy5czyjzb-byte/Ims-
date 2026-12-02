@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { SlidePreview } from "@/components/review/slide-preview";
 import { SlideEditor } from "@/components/review/slide-editor";
 import Link from "next/link";

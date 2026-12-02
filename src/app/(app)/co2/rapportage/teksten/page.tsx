@@ -1,6 +1,6 @@
 import { requirePagePermission } from "@/lib/auth";
 import { dateToInput, getReportImages, getReportTexts, type ReportTexts } from "@/lib/co2-report";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Co2Nav } from "@/components/co2-nav";

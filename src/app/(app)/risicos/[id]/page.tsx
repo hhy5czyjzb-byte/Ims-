@@ -19,7 +19,8 @@ import {
   options,
 } from "@/lib/labels";
 import { IMPACT_LABEL, LIKELIHOOD_LABEL, PRIORITY_LABEL, RISK_LEVEL_APPROACH, RISK_LEVEL_LABEL, riskDisplayCode, riskLevel, riskPriority } from "@/lib/risk";
-import { Badge, Disclosure, Field, PageHeader, Select } from "@/components/ui";
+import { Badge, Disclosure, Field, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { RiskMatrix, ScoreBadge } from "@/components/risk-matrix";

@@ -5,7 +5,8 @@ import { can } from "@/lib/rbac";
 import { formatDateTime } from "@/lib/format";
 import { readChanges } from "@/lib/audit-diff";
 import { AUDIT_ACTION_LABEL, CO2_ENTITY_LABEL, co2AuditWhere, type Co2AuditSearch } from "@/lib/co2-audit";
-import { Badge, Field, PageHeader } from "@/components/ui";
+import { Badge, Field } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Co2Nav } from "@/components/co2-nav";
 import { Filters } from "@/components/mobile-filters";
 

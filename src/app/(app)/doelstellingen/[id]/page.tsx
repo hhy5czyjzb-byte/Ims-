@@ -15,7 +15,8 @@ import {
 } from "@/lib/labels";
 import { FINAL_STATUSES, STATUS_COLOR, objectiveDisplayCode, objectiveProgress, suggestStatus } from "@/lib/objectives";
 import { getObjectiveLookups } from "@/lib/objective-data";
-import { Badge, Disclosure, Field, PageHeader, ProgressBar } from "@/components/ui";
+import { Badge, Disclosure, Field, ProgressBar } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ChartCard } from "@/components/charts";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";

@@ -5,7 +5,7 @@ import { EMISSION_TYPE_LABEL, SCOPE_NAME } from "@/lib/co2";
 import { latestDataYear } from "@/lib/co2-data";
 import { loadCalculation } from "@/lib/co2-calculation";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Co2Nav } from "@/components/co2-nav";
 
 export const metadata = { title: "Berekening CO2-footprint" };

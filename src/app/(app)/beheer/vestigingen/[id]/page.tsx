@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { Form } from "@/components/form";
 import { deleteLocation, updateLocation } from "../../actions";

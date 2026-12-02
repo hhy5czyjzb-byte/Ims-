@@ -9,7 +9,8 @@ import { OBJECTIVE_CATEGORY_CLASS, OBJECTIVE_CATEGORY_LABEL, OBJECTIVE_STATUS_CL
 import { smartCheck, BAD, FINAL_STATUSES, GOOD, STATUS_COLOR, STATUS_ORDER, WARN, objectiveDisplayCode, objectiveProgress } from "@/lib/objectives";
 import { objectiveWhere, type ObjectiveSearch } from "@/lib/objective-filters";
 import { getObjectiveLookups } from "@/lib/objective-data";
-import { Badge, Disclosure, EmptyState, Field, PageHeader, ProgressBar, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field, ProgressBar, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ChartCard, SegmentBar } from "@/components/charts";
 import { ObjectiveForm } from "@/components/objective-form";
 import { SmartBadge } from "@/components/smart-badge";

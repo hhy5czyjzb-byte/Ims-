@@ -22,7 +22,8 @@ import {
   REPORT_TYPE_LABEL,
   options,
 } from "@/lib/labels";
-import { Badge, Disclosure, EmptyState, Field, PageHeader, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { BarList, ChartCard, Columns, SegmentBar, lastMonths, monthKey } from "@/components/charts";
 import { ReportForm } from "@/components/report-form";
 import { createReport } from "./actions";

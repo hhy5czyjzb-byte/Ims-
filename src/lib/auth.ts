@@ -230,6 +230,19 @@ export async function requireUser(): Promise<SessionUser> {
   return { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role };
 }
 
+/** Rol van de huidige gebruiker zonder door te sturen (null als niet ingelogd), bijv. voor knoppen in de paginakop. */
+export async function currentRole(): Promise<Role | null> {
+  try {
+    if (localMode) return (await getLocalSessionUser()).role;
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || !session.user.role) return null;
+    if (authMode === "password" && session.user.pwv !== -1) return (await currentDbUser(session.user.id))?.role ?? null;
+    return session.user.role;
+  } catch {
+    return null;
+  }
+}
+
 /** Eén keer per verzoek de gebruiker uit de database lezen. */
 const currentDbUser = cache((id: string) =>
   prisma.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, role: true, active: true, passwordSetAt: true } }),

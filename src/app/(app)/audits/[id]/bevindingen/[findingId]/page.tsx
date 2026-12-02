@@ -18,8 +18,11 @@ import {
   FINDING_STATUS_LABEL,
   options,
 } from "@/lib/labels";
-import { Badge, Disclosure, Field, PageHeader, Select } from "@/components/ui";
+import { Badge, Disclosure, Field, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
+import { CheckboxPicker } from "@/components/checkbox-picker";
+import { questionOptionGroups } from "@/lib/checklists";
 import { SubmitButton } from "@/components/submit-button";
 import { createFindingAction, deleteFinding, setFindingStatus, updateFinding } from "../../../actions";
 import { deviationProcessHref } from "@/lib/deviation-process-link";
@@ -39,7 +42,7 @@ export default async function FindingPage({
     include: {
       audit: { include: { norms: { orderBy: { sortOrder: "asc" } } } },
       requirement: { include: { norm: true } },
-      question: { select: { id: true, clause: true, question: true, notes: true, advice: true } },
+      questions: { select: { id: true, clause: true, question: true, advice: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
       actions: { orderBy: { number: "desc" }, include: { owner: { select: { name: true } } } },
     },
   });
@@ -63,6 +66,13 @@ export default async function FindingPage({
       )
         .sort((a, b) => a.norm.sortOrder - b.norm.sortOrder || compareRequirementFlat(a, b))
         .map((r) => ({ value: r.id, label: `${r.norm.code} ${r.clause} — ${r.title}` }))
+    : [];
+  const auditQuestions = canEdit
+    ? await prisma.auditQuestion.findMany({
+        where: { auditId: id },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, section: true, clause: true, question: true },
+      })
     : [];
   const history = await prisma.auditLog.findMany({
     where: { entityType: "AuditFinding", entityId: findingId, action: { not: "VIEW" } },
@@ -106,14 +116,22 @@ export default async function FindingPage({
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
-          {finding.question && (
+          {finding.questions.length > 0 && (
             <div className="mb-4 rounded-md bg-neutral-50 px-3 py-2">
-              <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Vraag uit de vragenlijst</div>
-              <Link href={`/audits/${id}#vraag-${finding.question.id}`} className="text-neutral-900">
-                {finding.question.clause && <b>{finding.question.clause} </b>}
-                {finding.question.question}
-              </Link>
-              {finding.question.advice && <p className="mt-1 text-xs text-neutral-600">Advies: {finding.question.advice}</p>}
+              <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">
+                {finding.questions.length === 1 ? "Vraag uit de vragenlijst" : `Vragen uit de vragenlijst (${finding.questions.length})`}
+              </div>
+              <ul className="mt-1 space-y-1">
+                {finding.questions.map((q) => (
+                  <li key={q.id}>
+                    <Link href={`/audits/${id}#vraag-${q.id}`} className="text-neutral-900">
+                      {q.clause && <b>{q.clause} </b>}
+                      {q.question}
+                    </Link>
+                    {q.advice && <span className="block text-xs text-neutral-600">Advies: {q.advice}</span>}
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
           <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Bevinding</div>
@@ -269,7 +287,7 @@ export default async function FindingPage({
 
       {canEdit && (
         <div id="wijzigen" className="mt-6 scroll-mt-4">
-          <Disclosure summary="Bevinding wijzigen (tekst, classificatie, normeis, termijn)" open={wijzig}>
+          <Disclosure summary="Bevinding wijzigen (tekst, classificatie, normeis, vragen, termijn)" open={wijzig}>
             <Form key={finding.updatedAt.toISOString()} action={updateFinding.bind(null, id, findingId)} className="grid gap-3 md:grid-cols-4">
               <Field label="Classificatie">
                 <Select name="classification" options={options(FINDING_CLASS_LABEL)} defaultValue={finding.classification} />
@@ -283,6 +301,16 @@ export default async function FindingPage({
               <Field label="Bevinding" className="md:col-span-4">
                 <textarea name="description" required rows={3} defaultValue={finding.description} className="input" />
               </Field>
+              {auditQuestions.length > 0 && (
+                <Field label="Hoort bij vraag / vragen uit de vragenlijst" className="md:col-span-4" group>
+                  <CheckboxPicker
+                    name="questionIds"
+                    groups={questionOptionGroups(auditQuestions)}
+                    selected={finding.questions.map((q) => q.id)}
+                    height="14rem"
+                  />
+                </Field>
+              )}
               {finding.rootCause && (
                 <Field label="Oorzaak (oud veld)" className="md:col-span-4" hint="Vul de oorzaak voortaan in bij de corrigerende maatregel. Leegmaken mag.">
                   <textarea name="rootCause" rows={2} defaultValue={finding.rootCause} className="input" />

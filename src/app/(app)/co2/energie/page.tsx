@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { carrierGroup, formatQuantity, overlapFraction } from "@/lib/co2";
 import { latestDataYear, loadInventory, loadProgress } from "@/lib/co2-data";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ChartCard, Columns } from "@/components/charts";
 import { FuelPerYear, GroupDonut } from "@/components/co2-charts";
 import { fuelSummary } from "@/lib/co2-report";

@@ -9,7 +9,8 @@ import { latestDataYear, loadFactors, loadFootprint, targetStatus } from "@/lib/
 import { SCOPE_LABEL } from "@/lib/labels";
 import { ChartCard } from "@/components/charts";
 import { GroupDonut } from "@/components/co2-charts";
-import { Badge, EmptyState, Field, PageHeader, ProgressBar, Select } from "@/components/ui";
+import { Badge, EmptyState, Field, ProgressBar, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Co2Nav } from "@/components/co2-nav";
 
 export const metadata = { title: "CO2-footprint" };

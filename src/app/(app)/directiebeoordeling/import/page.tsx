@@ -1,5 +1,5 @@
 import { requirePagePermission } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ReviewImportForm } from "@/components/review/review-import-form";
 
 export const metadata = { title: "PowerPoint-template inlezen" };

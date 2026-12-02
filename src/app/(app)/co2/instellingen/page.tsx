@@ -1,7 +1,8 @@
 import { requirePagePermission } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getCo2Settings } from "@/lib/co2-settings";
-import { Field, PageHeader, Select } from "@/components/ui";
+import { Field, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Co2Nav } from "@/components/co2-nav";

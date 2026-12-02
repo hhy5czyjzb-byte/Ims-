@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ImportWizard } from "@/components/import-wizard";
 import { RISK_IMPORT_FIELDS } from "@/lib/risk-import";
 import { importRisks } from "../actions";

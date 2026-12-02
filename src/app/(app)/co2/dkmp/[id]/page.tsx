@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePagePermission } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Co2Nav } from "@/components/co2-nav";

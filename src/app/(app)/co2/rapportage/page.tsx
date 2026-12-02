@@ -16,7 +16,7 @@ import { migrateReportPhotos } from "@/lib/co2-report-migrate";
 import { fromSnapshot, loadReportData } from "@/lib/co2-report-snapshot";
 import { logAudit } from "@/lib/audit";
 import { formatDate } from "@/lib/format";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ChartCard } from "@/components/charts";
 import { Co2Nav } from "@/components/co2-nav";
 import { FleetFigure, FuelPerYear, GroupDonut } from "@/components/co2-charts";

@@ -19,7 +19,8 @@ import {
   options,
 } from "@/lib/labels";
 import { canFillLocationAudit, completionProblems, locationAuditCode, locationAuditScore, SCORE_BAND_CLASS, scoreBand } from "@/lib/location-audit";
-import { Badge, Disclosure, EmptyState, Field, PageHeader, ProgressBar, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field, ProgressBar, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { LegalNav } from "@/components/legal-nav";

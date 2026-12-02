@@ -20,6 +20,7 @@ const schema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable(),
   auditor: t(500).nullable(),
+  auditee: t(1000).nullable(),
   scope: t(20_000).nullable(),
   conclusion: t(20_000).nullable(),
   normHint: t(40).nullable(),
@@ -88,6 +89,7 @@ export async function importAuditDocument(input: unknown): Promise<{ error?: str
               completedDate: date,
               status: "COMPLETED",
               auditor: d.auditor,
+              auditee: d.auditee,
               scope: d.scope,
               conclusion: d.conclusion,
               ...(norm ? { norms: { connect: [{ id: norm.id }] } } : {}),
@@ -116,7 +118,7 @@ export async function importAuditDocument(input: unknown): Promise<{ error?: str
                 number: ++number,
                 classification: cls,
                 description: `${q.answer === "PARTLY" ? "Verbeterkans: " : ""}${q.notes ?? q.question}`,
-                questionId: question.id,
+                questions: { connect: [{ id: question.id }] },
               },
             });
             findings++;

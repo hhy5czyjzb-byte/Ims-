@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ImportWizard } from "@/components/import-wizard";
 import { CO2_IMPORT_FIELDS } from "@/lib/co2-import";
 import { importConsumptions } from "../actions";

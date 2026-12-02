@@ -2,10 +2,12 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
-import { Badge, EmptyState, Field, PageHeader, Select } from "@/components/ui";
+import { Badge, EmptyState, Field, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
-import { createTemplate } from "./actions";
+import { ActionButton } from "@/components/action-button";
+import { copyTemplate, createTemplate, deleteTemplate } from "./actions";
 
 export const metadata = { title: "Checklists" };
 
@@ -46,6 +48,7 @@ export default async function ChecklistsPage() {
                 <th>Norm</th>
                 <th className="text-right">Vragen</th>
                 <th>Status</th>
+                {canEdit && <th className="print:hidden" />}
               </tr>
             </thead>
             <tbody>
@@ -60,6 +63,22 @@ export default async function ChecklistsPage() {
                   <td>{t.norm?.code ?? "—"}</td>
                   <td className="text-right tabular-nums">{t._count.questions}</td>
                   <td>{t.active ? <Badge className="bg-green-100 text-green-800">In gebruik</Badge> : <Badge>Niet actief</Badge>}</td>
+                  {canEdit && (
+                    <td className="text-right whitespace-nowrap print:hidden">
+                      <span className="inline-flex gap-1">
+                        <Link href={`/audits/checklists/${t.id}`} className="btn-secondary px-2 py-1 text-xs no-underline">
+                          ✎ Bewerken
+                        </Link>
+                        <ActionButton action={copyTemplate.bind(null, t.id)} label="Kopie" title="Kopie maken" />
+                        <ActionButton
+                          action={deleteTemplate.bind(null, t.id)}
+                          label="Verwijderen"
+                          title="Checklist verwijderen"
+                          confirm={`Checklist "${t.name}" verwijderen? Audits waarin hij al is gebruikt, houden hun vragen.`}
+                        />
+                      </span>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

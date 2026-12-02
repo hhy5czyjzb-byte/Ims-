@@ -5,7 +5,7 @@ import { EMISSION_TYPE_LABEL } from "@/lib/co2";
 import { yearlyTotals } from "@/lib/co2-data";
 import { milestonePct } from "@/lib/co2-plan";
 import { loadPlanData } from "@/lib/co2-plan-data";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Co2Nav } from "@/components/co2-nav";

@@ -8,9 +8,8 @@ import { safeAction, UserError, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
-import { auditCode } from "@/lib/audit-plan";
 import { optionalId, optionalText, parseForm, requiredText } from "@/lib/forms";
-import { parsePastedQuestions, parseQuestionGrid } from "@/lib/checklists";
+import { parsePastedQuestions } from "@/lib/checklists";
 import { copyTemplateIntoAudit, nextAuditOrder } from "@/lib/checklist-data";
 
 /*
@@ -135,43 +134,6 @@ export async function updateTemplateQuestion(templateId: string, questionId: str
       summary: `Vraag gewijzigd: ${data.question.slice(0, 80)}`,
     });
     revalidateTemplates(templateId);
-    redirect(`/audits/checklists/${templateId}#vraag-${questionId}`);
-  });
-}
-
-/** Alle vragen van een checklist in één keer opslaan als invulraster (nr., vraag, wat bekijken, kopjes, nieuwe regels). */
-export async function saveTemplateGrid(templateId: string, formData: FormData): Promise<ActionResult> {
-  return safeAction(async () => {
-    const user = await requirePermission("audits.edit");
-    const list = await prisma.checklistTemplateQuestion.findMany({ where: { templateId } });
-    const grid = parseQuestionGrid(formData.entries());
-    const sectionOf = new Map<string, string | null>();
-    for (const g of grid.sections) for (const qid of g.ids) sectionOf.set(qid, g.section);
-    const updates = list.flatMap((q) => {
-      const r = grid.rows.get(q.id);
-      if (!r && !sectionOf.has(q.id)) return [];
-      const data = {
-        clause: r && "clause" in r ? (r.clause?.slice(0, 40) ?? null) : q.clause,
-        question: r?.question ? r.question.slice(0, 5000) : q.question,
-        guidance: r && "guidance" in r ? (r.guidance ?? null) : q.guidance,
-        section: sectionOf.has(q.id) ? (sectionOf.get(q.id) ?? null) : q.section,
-      };
-      const same = (Object.keys(data) as (keyof typeof data)[]).every((k) => data[k] === q[k]);
-      return same ? [] : [prisma.checklistTemplateQuestion.update({ where: { id: q.id }, data })];
-    });
-    const start = await nextTemplateOrder(templateId);
-    const creates = grid.newRows.map((q, i) =>
-      prisma.checklistTemplateQuestion.create({ data: { ...q, clause: q.clause?.slice(0, 40) ?? null, templateId, sortOrder: start + i * 10 } }),
-    );
-    if (updates.length || creates.length) await prisma.$transaction([...updates, ...creates]);
-    await logAudit({
-      user,
-      action: "UPDATE",
-      entityType: "ChecklistTemplate",
-      entityId: templateId,
-      summary: `Vragen opgeslagen (${updates.length} gewijzigd${creates.length ? `, ${creates.length} toegevoegd` : ""})`,
-    });
-    revalidateTemplates(templateId);
   });
 }
 
@@ -246,7 +208,6 @@ export async function updateAuditQuestion(auditId: string, questionId: string, f
     await prisma.auditQuestion.update({ where: { id: questionId, auditId }, data });
     await logAudit({ user, action: "UPDATE", entityType: "Audit", entityId: auditId, summary: `Vraag gewijzigd: ${data.question.slice(0, 80)}` });
     revalidateAudit(auditId);
-    redirect(`/audits/${auditId}#vraag-${questionId}`);
   });
 }
 
@@ -262,46 +223,101 @@ export async function deleteAuditQuestion(auditId: string, questionId: string): 
   });
 }
 
-/**
- * De vragenlijst van een audit in één keer opslaan, als een invulraster: nr., vraag, conclusie, auditbewijs/bevinding,
- * advies, kopjes en nieuwe vragen in de lege regels onderaan.
- */
-export async function saveAuditAnswers(auditId: string, formData: FormData): Promise<ActionResult> {
+const FIELD_LABEL = { answer: "conclusie", notes: "auditbewijs/bevinding", advice: "advies" } as const;
+
+/** Eén antwoordveld van een vraag direct opslaan (conclusie, auditbewijs/bevinding of advies). */
+export async function saveAuditQuestionField(auditId: string, questionId: string, field: keyof typeof FIELD_LABEL, value: string): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("audits.edit");
-    const list = await prisma.auditQuestion.findMany({ where: { auditId } });
-    const grid = parseQuestionGrid(formData.entries());
-    const answers = new Set<string>(Object.values(QuestionAnswer));
-    const sectionOf = new Map<string, string | null>();
-    for (const g of grid.sections) for (const qid of g.ids) sectionOf.set(qid, g.section);
-    const updates = list.flatMap((q) => {
-      const r = grid.rows.get(q.id);
-      if (!r && !sectionOf.has(q.id)) return [];
-      const data = {
-        answer: (r?.answer && answers.has(r.answer) ? r.answer : q.answer) as QuestionAnswer,
-        notes: r && "notes" in r ? (r.notes ?? null) : q.notes,
-        advice: r && "advice" in r ? (r.advice ?? null) : q.advice,
-        clause: r && "clause" in r ? (r.clause?.slice(0, 40) ?? null) : q.clause,
-        question: r?.question ? r.question.slice(0, 5000) : q.question,
-        section: sectionOf.has(q.id) ? (sectionOf.get(q.id) ?? null) : q.section,
-      };
-      const same = (Object.keys(data) as (keyof typeof data)[]).every((k) => data[k] === q[k]);
-      return same ? [] : [prisma.auditQuestion.update({ where: { id: q.id }, data })];
-    });
-    const start = await nextAuditOrder(auditId);
-    const creates = grid.newRows.map((q, i) =>
-      prisma.auditQuestion.create({ data: { ...q, clause: q.clause?.slice(0, 40) ?? null, auditId, sortOrder: start + i * 10 } }),
-    );
-    if (updates.length || creates.length) await prisma.$transaction([...updates, ...creates]);
-    const audit = await prisma.audit.findUnique({ where: { id: auditId }, select: { number: true } });
+    if (!(field in FIELD_LABEL)) throw new UserError("Onbekend veld.");
+    const q = await prisma.auditQuestion.findFirst({ where: { id: questionId, auditId }, select: { clause: true, question: true } });
+    if (!q) throw new UserError("Deze vraag bestaat niet meer. Ververs de pagina.");
+    let data: { answer: QuestionAnswer } | { notes: string | null } | { advice: string | null };
+    if (field === "answer") {
+      if (!(Object.values(QuestionAnswer) as string[]).includes(value)) throw new UserError("Kies een conclusie.");
+      data = { answer: value as QuestionAnswer };
+    } else {
+      const text =
+        String(value ?? "")
+          .trim()
+          .slice(0, 10_000) || null;
+      data = field === "notes" ? { notes: text } : { advice: text };
+    }
+    await prisma.auditQuestion.update({ where: { id: questionId }, data });
     await logAudit({
       user,
       action: "UPDATE",
       entityType: "Audit",
       entityId: auditId,
-      summary: `${auditCode(audit?.number ?? 0)}: vragenlijst opgeslagen (${updates.length} gewijzigd${creates.length ? `, ${creates.length} vragen toegevoegd` : ""})`,
+      summary: `Vraag ${q.clause ?? q.question.slice(0, 40)}: ${FIELD_LABEL[field]} opgeslagen`,
+      details: { questionId, field, value: field === "answer" ? value : undefined },
     });
     revalidateAudit(auditId);
+  });
+}
+
+/** Kopje van een groep vragen in een audit wijzigen (leeg = geen kopje). */
+export async function renameAuditSection(auditId: string, ids: string[], formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const section =
+      String(formData.get("section") ?? "")
+        .trim()
+        .slice(0, 500) || null;
+    const r = await prisma.auditQuestion.updateMany({ where: { auditId, id: { in: ids } }, data: { section } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Audit",
+      entityId: auditId,
+      summary: `Kopje gewijzigd in "${section ?? "(geen)"}" (${r.count} vragen)`,
+    });
+    revalidateAudit(auditId);
+  });
+}
+
+/** Eén veld van een checklistvraag direct opslaan (nr., vraag, bewijslast). */
+export async function saveTemplateQuestionField(
+  templateId: string,
+  questionId: string,
+  field: "clause" | "question" | "guidance",
+  value: string,
+): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    if (!["clause", "question", "guidance"].includes(field)) throw new UserError("Onbekend veld.");
+    const text = String(value ?? "").trim();
+    if (field === "question" && !text) throw new UserError("Een vraag mag niet leeg zijn; verwijder hem met ✕.");
+    const data = { [field]: field === "clause" ? text.slice(0, 40) || null : field === "question" ? text.slice(0, 5000) : text.slice(0, 10_000) || null };
+    await prisma.checklistTemplateQuestion.update({ where: { id: questionId, templateId }, data });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "ChecklistTemplate",
+      entityId: templateId,
+      summary: `Vraag gewijzigd (${field === "clause" ? "nr." : field === "question" ? "vraag" : "bewijslast"})`,
+    });
+    revalidateTemplates(templateId);
+  });
+}
+
+/** Kopje van een groep vragen in een checklist wijzigen (leeg = geen kopje). */
+export async function renameTemplateSection(templateId: string, ids: string[], formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const section =
+      String(formData.get("section") ?? "")
+        .trim()
+        .slice(0, 500) || null;
+    const r = await prisma.checklistTemplateQuestion.updateMany({ where: { templateId, id: { in: ids } }, data: { section } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "ChecklistTemplate",
+      entityId: templateId,
+      summary: `Kopje gewijzigd in "${section ?? "(geen)"}" (${r.count} vragen)`,
+    });
+    revalidateTemplates(templateId);
   });
 }
 

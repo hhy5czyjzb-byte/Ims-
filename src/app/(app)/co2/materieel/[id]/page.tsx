@@ -7,7 +7,7 @@ import { getLookups } from "@/lib/lookups";
 import { readChanges } from "@/lib/audit-diff";
 import { euroLabel, fuelLabel, vehicleLabel } from "@/lib/fleet";
 import { formatDate } from "@/lib/format";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { VehicleForm } from "@/components/vehicle-form";

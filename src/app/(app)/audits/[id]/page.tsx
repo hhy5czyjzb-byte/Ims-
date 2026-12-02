@@ -21,11 +21,13 @@ import {
   FINDING_STATUS_LABEL,
   options,
 } from "@/lib/labels";
-import { Badge, Disclosure, EmptyState, Field, PageHeader, ProgressBar, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field, ProgressBar, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { Filters } from "@/components/mobile-filters";
 import { QuestionList } from "./question-list";
-import { findingClassFor, questionStats } from "@/lib/checklists";
+import { findingClassFor, questionOptionGroups, questionStats } from "@/lib/checklists";
+import { AutoField } from "@/components/auto-field";
 import { activeFindingFilters, filterFindings, type FindingSearch } from "@/lib/finding-filters";
 import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
@@ -34,7 +36,7 @@ import {
   addAllRequirements,
   createFinding,
   deleteAudit,
-  saveChecklistResults,
+  saveChecklistItemField,
   setAuditStatus,
   setChecklistItems,
   updateAudit,
@@ -56,7 +58,7 @@ export default async function AuditDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<FindingSearch & { wijzig?: string; eistekst?: string; vraag?: string; bevinding?: string }>;
+  searchParams: Promise<FindingSearch & { wijzig?: string; eistekst?: string; bevinding?: string }>;
 }) {
   const { id } = await params;
   const fsp = await searchParams;
@@ -72,7 +74,7 @@ export default async function AuditDetailPage({
         orderBy: { number: "asc" },
         include: {
           requirement: { include: { norm: { select: { code: true } } } },
-          question: { select: { id: true, clause: true, question: true } },
+          questions: { select: { id: true, clause: true } },
           actions: { select: { status: true } },
         },
       },
@@ -110,7 +112,6 @@ export default async function AuditDetailPage({
     }))
     .filter((g) => g.items.length);
   // Formulieren opnieuw opbouwen zodra de gegevens elders zijn gewijzigd (anders tonen ze verouderde waarden).
-  const checklistVersion = audit.checklist.map((c) => `${c.id}:${c.updatedAt.getTime()}`).join("|");
   const assessed = audit.checklist.filter((c) => c.result !== "NOT_ASSESSED").length;
   const shownFindings = filterFindings(audit.findings, fsp);
   const openFindings = audit.findings.filter((f) => f.status === "OPEN").length;
@@ -200,6 +201,8 @@ export default async function AuditDetailPage({
             <dd>{formatDate(audit.completedDate)}</dd>
             <dt className="text-neutral-500">Auditor(s)</dt>
             <dd>{audit.auditor ?? "—"}</dd>
+            <dt className="text-neutral-500">Auditee(s)</dt>
+            <dd className="whitespace-pre-line">{audit.auditee ?? "—"}</dd>
             {audit.certificationBody && (
               <>
                 <dt className="text-neutral-500">{audit.type === "CUSTOMER" ? "Klant" : "Certificatie-instelling"}</dt>
@@ -365,7 +368,14 @@ export default async function AuditDetailPage({
                       <Link href={`/audits/${id}/bevindingen/${f.id}`}>{f.description.length > 140 ? `${f.description.slice(0, 140)}…` : f.description}</Link>
                     </td>
                     <td className="text-xs whitespace-nowrap">
-                      {f.requirement ? `${f.requirement.norm.code} ${f.requirement.clause}` : f.question ? `Vraag ${f.question.clause ?? ""}`.trim() : "—"}
+                      {f.requirement
+                        ? `${f.requirement.norm.code} ${f.requirement.clause}`
+                        : f.questions.length
+                          ? `Vraag ${f.questions
+                              .map((q) => q.clause ?? "")
+                              .filter(Boolean)
+                              .join(", ")}`.trim()
+                          : "—"}
                     </td>
                     <td className={`whitespace-nowrap ${late ? "font-semibold text-brand-red" : ""}`}>{formatDate(f.dueDate)}</td>
                     <td className="text-xs whitespace-nowrap">
@@ -389,12 +399,6 @@ export default async function AuditDetailPage({
         {canEdit && (
           <Disclosure summary="Bevinding vastleggen" open={!!findingQuestion}>
             <Form key={findingQuestion?.id ?? "nieuw"} resetOnSuccess action={createFinding.bind(null, id)} className="grid gap-3 md:grid-cols-4">
-              {findingQuestion && (
-                <div className="rounded-md bg-neutral-50 px-3 py-2 text-sm md:col-span-4">
-                  <input type="hidden" name="questionId" value={findingQuestion.id} />
-                  Bij vraag {findingQuestion.clause ? <b>{findingQuestion.clause}</b> : null} {findingQuestion.question}
-                </div>
-              )}
               <Field label="Classificatie">
                 <Select
                   name="classification"
@@ -422,6 +426,16 @@ export default async function AuditDetailPage({
                   placeholder="Wat is er vastgesteld, met objectief bewijs"
                 />
               </Field>
+              {audit.questions.length > 0 && (
+                <Field label="Hoort bij vraag / vragen uit de vragenlijst (één of meer)" className="md:col-span-4" group>
+                  <CheckboxPicker
+                    name="questionIds"
+                    groups={questionOptionGroups(audit.questions)}
+                    selected={findingQuestion ? [findingQuestion.id] : []}
+                    height="14rem"
+                  />
+                </Field>
+              )}
               <div className="md:col-span-4">
                 <SubmitButton>Bevinding opslaan</SubmitButton>
               </div>
@@ -430,15 +444,7 @@ export default async function AuditDetailPage({
         )}
       </section>
 
-      <QuestionList
-        auditId={id}
-        auditNumber={audit.number}
-        auditTitle={audit.title}
-        questions={audit.questions}
-        templates={templates}
-        canEdit={canEdit}
-        editId={fsp.vraag}
-      />
+      <QuestionList auditId={id} auditNumber={audit.number} auditTitle={audit.title} questions={audit.questions} templates={templates} canEdit={canEdit} />
 
       {/* Checklist */}
       <section id="checklist" className="card mt-4 scroll-mt-4">
@@ -484,12 +490,8 @@ export default async function AuditDetailPage({
                 </Form>
               </div>
             )}
-            <Form key={checklistVersion} action={saveChecklistResults.bind(null, id)}>
-              <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} editable canEditText={canEditText} />
-              <div className="mt-3">
-                <SubmitButton>Checklist opslaan</SubmitButton>
-              </div>
-            </Form>
+            <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} editable canEditText={canEditText} />
+            <p className="mt-2 text-xs text-neutral-500">Resultaat en toelichting worden direct opgeslagen.</p>
           </>
         ) : (
           <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} />
@@ -634,31 +636,27 @@ function ChecklistTable({
                       </td>
                       <td>
                         {editable ? (
-                          <select
-                            name={`result_${item.id}`}
+                          <AutoField
+                            kind="select"
                             defaultValue={item.result}
-                            className="input w-full py-1.5"
-                            aria-label={`Resultaat ${item.requirement.clause}`}
-                          >
-                            {options(CHECKLIST_RESULT_LABEL).map((o) => (
-                              <option key={o.value} value={o.value}>
-                                {o.label}
-                              </option>
-                            ))}
-                          </select>
+                            options={options(CHECKLIST_RESULT_LABEL)}
+                            save={saveChecklistItemField.bind(null, auditId, item.id, "result")}
+                            className="w-full py-1.5"
+                            ariaLabel={`Resultaat ${item.requirement.clause}`}
+                          />
                         ) : (
                           <Badge className={CHECKLIST_RESULT_CLASS[item.result]}>{CHECKLIST_RESULT_LABEL[item.result]}</Badge>
                         )}
                       </td>
                       <td>
                         {editable ? (
-                          <textarea
-                            name={`notes_${item.id}`}
+                          <AutoField
+                            kind="textarea"
                             defaultValue={item.notes ?? ""}
                             maxLength={5000}
-                            rows={Math.min(14, Math.max(2, Math.ceil((item.notes?.length ?? 0) / 45) + (item.notes?.split("\n").length ?? 1) - 1))}
-                            className="input min-w-[18rem] py-1.5 text-sm"
-                            aria-label={`Toelichting ${item.requirement.clause}`}
+                            save={saveChecklistItemField.bind(null, auditId, item.id, "notes")}
+                            className="min-w-[18rem] py-1.5 text-sm"
+                            ariaLabel={`Toelichting ${item.requirement.clause}`}
                           />
                         ) : (
                           <span className="whitespace-pre-line">{item.notes ?? "—"}</span>

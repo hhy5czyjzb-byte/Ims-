@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { EMISSION_TYPE_LABEL, targetProgress } from "@/lib/co2";
 import { getMainTarget, loadProgress } from "@/lib/co2-data";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ChartCard, Columns } from "@/components/charts";
 import { Co2Nav } from "@/components/co2-nav";
 

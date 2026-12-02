@@ -11,7 +11,7 @@ import {
 } from "@/lib/labels";
 import { loadRoundExport } from "@/lib/supplier-data";
 import { roundMatrix } from "@/lib/supplier-export";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { SupplierNav } from "../../../nav";
 import { VerdictBadge } from "../../../parts";
 

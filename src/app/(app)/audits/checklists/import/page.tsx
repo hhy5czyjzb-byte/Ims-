@@ -1,5 +1,5 @@
 import { requirePagePermission } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { AuditDocImport } from "@/components/audit-doc-import";
 
 export const metadata = { title: "Auditverslag inlezen" };

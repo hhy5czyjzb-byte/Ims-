@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import { CHOICE_LISTS, choiceListDef } from "@/lib/choice-lists";
 import { ensureChoiceDefaults, loadChoiceOptions, usedValues } from "@/lib/choices";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { BeheerNav } from "../beheer-nav";

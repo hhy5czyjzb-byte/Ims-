@@ -1,53 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ExportButtons } from "@/components/print-button";
-
-export function PageHeader({
-  title,
-  description,
-  actions,
-  breadcrumb,
-  print = true,
-  excelHref,
-}: {
-  title: string;
-  description?: ReactNode;
-  actions?: ReactNode;
-  breadcrumb?: { href: string; label: string }[];
-  /** Knoppen "Afdrukken / PDF", "Excel" en "Word" tonen (standaard op elke pagina). */
-  print?: boolean;
-  /** Eigen Excel-bestand (bijv. een rekenbestand met formules) in plaats van de tabellen van de pagina. */
-  excelHref?: string;
-}) {
-  return (
-    <div className="mb-6">
-      {breadcrumb && (
-        <nav className="mb-2 text-sm text-neutral-500" aria-label="Kruimelpad">
-          {breadcrumb.map((b, i) => (
-            <span key={b.href}>
-              {i > 0 && " / "}
-              <Link href={b.href} className="text-neutral-500">
-                {b.label}
-              </Link>
-            </span>
-          ))}
-        </nav>
-      )}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1>{title}</h1>
-          {description && <p className="mt-1 max-w-3xl text-sm text-neutral-600">{description}</p>}
-        </div>
-        {(actions || print) && (
-          <div className="flex flex-wrap gap-2 print:hidden">
-            {actions}
-            {print && <ExportButtons excelHref={excelHref} />}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 export function Field({ label, children, hint, className, group }: { label: string; children: ReactNode; hint?: string; className?: string; group?: boolean }) {
   // `group` voor samengestelde invoer (bijv. CheckboxPicker): geen <label>, want labels mogen niet genest worden.

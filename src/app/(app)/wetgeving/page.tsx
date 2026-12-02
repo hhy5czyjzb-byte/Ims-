@@ -19,7 +19,8 @@ import {
   LEGAL_CATEGORY_LABEL,
   options,
 } from "@/lib/labels";
-import { Badge, Disclosure, EmptyState, Field, PageHeader, ProgressBar, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field, ProgressBar, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { LegalForm } from "@/components/legal-form";
 import { LegalNav } from "@/components/legal-nav";
 import { createLegal } from "./actions";

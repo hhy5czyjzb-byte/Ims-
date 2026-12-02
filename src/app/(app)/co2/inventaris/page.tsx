@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { EMISSION_TYPE_LABEL, PERIOD_PARTS, formatQuantity, formatTonnes, type EmissionType, type PeriodPart } from "@/lib/co2";
 import { loadInventory, type InventoryLine } from "@/lib/co2-data";
 import { inventoryChecks } from "@/lib/co2-checks";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { BarList, ChartCard, SegmentBar } from "@/components/charts";
 import { Co2Nav } from "@/components/co2-nav";
 import { Co2Filters, yearList } from "@/components/co2-filters";

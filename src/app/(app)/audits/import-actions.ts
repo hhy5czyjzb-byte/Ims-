@@ -16,6 +16,7 @@ const importSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable(),
   auditor: text(500).nullable(),
+  auditee: text(1000).nullable().optional(),
   scope: text(10_000).nullable(),
   conclusion: text(10_000).nullable(),
   requirements: z
@@ -98,6 +99,7 @@ export async function importAuditWorkbook(input: unknown): Promise<{ error?: str
             completedDate: date,
             status: "COMPLETED",
             auditor: d.auditor,
+            auditee: d.auditee ?? null,
             scope: d.scope,
             conclusion: d.conclusion,
             norms: { connect: [{ id: norm.id }] },

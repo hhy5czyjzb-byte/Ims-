@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findingClassFor, groupBySection, parseAnswer, parsePastedQuestions, parseQuestionGrid, questionStats } from "@/lib/checklists";
+import { findingClassFor, groupBySection, parseAnswer, parsePastedQuestions, questionOptionGroups, questionStats } from "@/lib/checklists";
 import { parseAuditDocument, parseDocDate, type DocBlock } from "@/lib/checklist-doc-import";
 
 test("vragen plakken: regels, kopjes, nummers en kolommen uit Excel", () => {
@@ -74,6 +74,7 @@ test("auditverslag in Word omgezet: gegevens, kopjes, antwoorden en adviezen", (
   assert.equal(p.normHint, "SVMS-007");
   assert.equal(p.date, "2026-01-15", "auditdatum uit het auditplan gaat voor op de datum van vaststelling");
   assert.equal(p.auditor, "Auditor A");
+  assert.equal(p.auditee, "Persoon B (Uitvoerder)");
   assert.match(p.scope!, /sloop Infra/);
   assert.match(p.scope!, /Doelstelling: Vaststellen/);
   assert.match(p.scope!, /Auditplan:\n- BRL SVMS 007 – Infra – Uitvoerder – Persoon B \(15-01-2026\)/);
@@ -93,19 +94,13 @@ test("auditverslag in Word omgezet: gegevens, kopjes, antwoorden en adviezen", (
   assert.equal(p.warnings.length, 0);
 });
 
-test("invulraster: bestaande vragen, kopjes en nieuwe regels", () => {
-  const g = parseQuestionGrid([
-    ["clause_a", " 2.1 "],
-    ["question_a", "Nieuwe tekst?"],
-    ["answer_a", "YES"],
-    ["notes_a", ""],
-    ["section__a,b", "Hoofdstuk 2"],
-    ["new_section", "Hoofdstuk 9"],
-    ["new_clause_1", "9.1"],
-    ["new_question_1", "Extra vraag?"],
-    ["new_question_2", ""],
+test("keuzelijst van vragen per kopje", () => {
+  const g = questionOptionGroups([
+    { id: "1", section: "H2", clause: "2.1", question: "Vraag A?" },
+    { id: "2", section: null, clause: null, question: "Vraag B?" },
   ]);
-  assert.deepEqual(g.rows.get("a"), { clause: "2.1", question: "Nieuwe tekst?", answer: "YES", notes: null });
-  assert.deepEqual(g.sections, [{ ids: ["a", "b"], section: "Hoofdstuk 2" }]);
-  assert.deepEqual(g.newRows, [{ section: "Hoofdstuk 9", clause: "9.1", question: "Extra vraag?", guidance: null }]);
+  assert.deepEqual(g, [
+    { label: "H2", options: [{ value: "1", label: "2.1 Vraag A?" }] },
+    { label: "Vragen", options: [{ value: "2", label: "Vraag B?" }] },
+  ]);
 });

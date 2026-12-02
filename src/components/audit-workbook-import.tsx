@@ -80,6 +80,8 @@ export function AuditWorkbookImport() {
             <dd>{parsed.date ? parsed.date.split("-").reverse().join("-") : "—"}</dd>
             <dt className="text-neutral-500">Auditor(s)</dt>
             <dd>{parsed.auditor ?? "—"}</dd>
+            <dt className="text-neutral-500">Auditee(s)</dt>
+            <dd>{parsed.auditee ?? "—"}</dd>
             <dt className="text-neutral-500">Eisen</dt>
             <dd>
               {parsed.requirements.length} (normeisen CO2-prestatieladder), waarvan {parsed.items.length} beoordeeld

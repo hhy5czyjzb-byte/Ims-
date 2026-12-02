@@ -17,7 +17,8 @@ import {
 } from "@/lib/labels";
 import { reportDisplayCode } from "@/lib/reports";
 import { CATEGORY_ORDER, SCORE_LABEL, visibleScores, type ScoreValue } from "@/lib/supplier-evaluation";
-import { Badge, Disclosure, Field, PageHeader } from "@/components/ui";
+import { Badge, Disclosure, Field } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";

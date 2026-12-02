@@ -17,7 +17,8 @@ import {
   COMPLIANCE_STATUS_LABEL,
   FINDING_CLASS_SHORT,
 } from "@/lib/labels";
-import { Badge, PageHeader, ProgressBar, StatCard } from "@/components/ui";
+import { Badge, ProgressBar, StatCard } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { ChartCard, Columns, lastMonths, monthKey, SegmentBar } from "@/components/charts";
 import { RiskMatrix } from "@/components/risk-matrix";
 import { residual } from "@/lib/risk";

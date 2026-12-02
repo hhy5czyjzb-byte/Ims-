@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import { getMeasureLookups } from "@/lib/co2-data";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Co2Nav } from "@/components/co2-nav";
 import { Co2MeasureForm } from "@/components/co2-measure-form";
 import { updateCo2Measure } from "../actions";

@@ -15,6 +15,7 @@ export const PERMISSIONS = {
   "risks.create": ["QHSE", "MIDDENKADER"],
   "risks.editAny": ["QHSE"],
   "audits.edit": ["QHSE"],
+  "pagetexts.edit": ["QHSE"],
   "legal.edit": ["QHSE"],
   "aspects.edit": ["QHSE"],
   "co2.manage": ["QHSE"],

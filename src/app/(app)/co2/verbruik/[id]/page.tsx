@@ -5,7 +5,7 @@ import { logAudit } from "@/lib/audit";
 import { canEditConsumption } from "@/lib/rbac";
 import { getCo2FormOptions } from "@/lib/co2-data";
 import { toDateInput } from "@/lib/format";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ConsumptionFields } from "@/components/consumption-fields";

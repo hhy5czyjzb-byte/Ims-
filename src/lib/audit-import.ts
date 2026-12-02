@@ -25,6 +25,7 @@ export type ParsedAuditWorkbook = {
   title: string;
   date: string | null; // jjjj-mm-dd
   auditor: string | null;
+  auditee: string | null;
   scope: string | null;
   conclusion: string | null;
   requirements: AuditImportRequirement[];
@@ -109,7 +110,6 @@ export function parseAuditWorkbook(sheets: Record<string, Rows>, fileName = ""):
   const date = parseDateCell(value(/^datum:?$/));
   const line = (label: string, v: Cell) => (text(v) ? `${label}: ${text(v)}` : null);
   const scope = [
-    line("Auditee(s)", value(/^auditee/)),
     line("Doelstelling", value(/^doelstelling/)),
     line("Locaties bezocht", value(/^locaties bezocht/)),
     line("Organisatie", value(/^organisatie:?$/)),
@@ -249,6 +249,7 @@ export function parseAuditWorkbook(sheets: Record<string, Rows>, fileName = ""):
     title,
     date,
     auditor: text(value(/^auditor/)) || null,
+    auditee: text(value(/^auditee/)) || null,
     scope: scope || null,
     conclusion: effectiveness ? `Effectiviteit van het managementsysteem: ${effectiveness}` : null,
     requirements,

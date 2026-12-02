@@ -38,6 +38,9 @@ export function AuditForm({
       <Field label="Auditor(s)">
         <input name="auditor" defaultValue={audit?.auditor ?? ""} className="input" placeholder="Naam / namen" />
       </Field>
+      <Field label="Auditee(s)" hint="Wie wordt er geaudit (naam en functie)">
+        <input name="auditee" defaultValue={audit?.auditee ?? ""} className="input" placeholder="Bijv. uitvoerder sloop, QHSE-coördinator" />
+      </Field>
       <Field label="Certificatie-instelling / klant" hint="Bij een externe of klantaudit">
         <input name="certificationBody" defaultValue={audit?.certificationBody ?? ""} className="input" />
       </Field>

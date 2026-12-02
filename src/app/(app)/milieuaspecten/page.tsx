@@ -18,7 +18,8 @@ import {
 import { aspectMatches, aspectWhere, type AspectSearch } from "@/lib/aspect-filters";
 import { countAspects } from "@/lib/aspect-stats";
 import { ASPECT_PRIORITY_CLASS, ASPECT_PRIORITY_LABEL, ASPECT_PRIORITY_SHORT, ASPECT_SITE_TYPE_LABEL, options } from "@/lib/labels";
-import { Badge, Disclosure, EmptyState, Field, PageHeader, Pager, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field, Pager, Select } from "@/components/ui";
+import { PageHeader } from "@/components/page-header";
 import { paginate } from "@/lib/paging";
 import { AspectForm } from "@/components/aspect-form";
 import { AspectNav } from "@/components/aspect-nav";
