@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getNormCoverage } from "@/lib/coverage";
 import { formatDate } from "@/lib/format";
+import { loadMyWork } from "@/lib/my-work-data";
+import { workSummary } from "@/lib/my-work";
 import {
   ACTION_STATUS_CLASS,
   ACTION_STATUS_LABEL,
@@ -125,6 +127,9 @@ export default async function DashboardPage() {
       select: { classification: true, dueDate: true, audit: { select: { norms: { select: { code: true } } } } },
     }),
   ]);
+
+  // Mijn werk: alles wat bij deze gebruiker ligt (acties, toetsingen, audits, beoordelingen, meldingen).
+  const myWork = workSummary(await loadMyWork({ id: user.id, name: user.name }, today), today);
 
   // Restrisico's (open + beheerst): positie na maatregelen, of bruto als nog niet beoordeeld.
   const riskCounts: Record<string, number> = {};
@@ -256,7 +261,13 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Lopende acties" value={openCount} href="/acties" />
         <StatCard label="Deadline verstreken" value={overdueCount} tone={overdueCount ? "alert" : "ok"} href="/acties?status=verlopen" />
-        <StatCard label="Mijn acties" value={myCount} href="/acties?eigenaar=mij" />
+        <StatCard
+          label="Mijn werk"
+          value={myWork.total}
+          hint={myWork.overdue ? `${myWork.overdue} te laat · ${myCount} acties` : `${myCount} acties`}
+          tone={myWork.overdue ? "alert" : "default"}
+          href="/mijn-werk"
+        />
         <StatCard
           label="Revisie ≤ 30 dagen"
           value={docsRevision}

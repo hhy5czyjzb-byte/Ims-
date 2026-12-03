@@ -11,7 +11,12 @@ import { brand } from "@/theme/brand";
 type NavItem = { href: string; label: string; soon?: boolean };
 
 const NAV: { title?: string; items: NavItem[] }[] = [
-  { items: [{ href: "/", label: "Dashboard" }] },
+  {
+    items: [
+      { href: "/", label: "Dashboard" },
+      { href: "/mijn-werk", label: "Mijn werk" },
+    ],
+  },
   {
     title: "Systeem",
     items: [

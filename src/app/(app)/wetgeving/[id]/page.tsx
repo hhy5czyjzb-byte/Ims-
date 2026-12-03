@@ -207,7 +207,7 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
       )}
 
       {canAssess && req.active && (
-        <section className="card mt-4 border-brand-red/30">
+        <section id="toetsing" className="card mt-4 scroll-mt-4 border-brand-red/30">
           <h2 className="mb-3">Toetsing vastleggen</h2>
           <Form resetOnSuccess key={req.updatedAt.toISOString()} action={recordAssessment.bind(null, id)} className="grid gap-3 md:grid-cols-4">
             <AssessmentFields

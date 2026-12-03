@@ -32,6 +32,8 @@ export const PERMISSIONS = {
   "auditlog.view": ["QHSE", "AUDITOR"],
   /** Leveranciersbeoordeling: leveranciers, criteria en drempels beheren, rondes openen/sluiten, vrijgeven. */
   "suppliers.manage": ["QHSE"],
+  /** Mijn werk van een ander bekijken. */
+  "mywork.others": ["QHSE", "DIRECTIE"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
