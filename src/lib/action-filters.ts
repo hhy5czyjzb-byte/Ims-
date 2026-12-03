@@ -1,5 +1,6 @@
 import type { ActionKind, ActionPriority, ActionSource, ActionStatus, Prisma } from "@prisma/client";
 import { ACTION_KIND_LABEL, ACTION_PRIORITY_LABEL, ACTION_SOURCE_LABEL, ACTION_STATUS_LABEL } from "@/lib/labels";
+import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
 export type ActionSearch = {
   q?: string;
@@ -23,12 +24,22 @@ const startOfToday = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.
 export function actionWhere(sp: ActionSearch, userId: string, now = new Date()): Prisma.ActionWhereInput {
   const and: Prisma.ActionWhereInput[] = [];
   const today = startOfToday(now);
-  const status = sp.status ?? "lopend";
-  const running: Prisma.ActionWhereInput = { status: { in: ["OPEN", "IN_PROGRESS"] } };
-  if (status === "lopend") and.push(running);
-  else if (status === "verlopen") and.push(running, { deadline: { lt: today } });
-  else if (status === "week") and.push(running, { deadline: { gte: today, lt: new Date(today.getTime() + 7 * 86_400_000) } });
-  else if (status in ACTION_STATUS_LABEL) and.push({ status: status as ActionStatus });
+  const runningIn = { in: ["OPEN", "IN_PROGRESS"] as ActionStatus[] };
+  // Meerdere keuzes per filter ("|") = een van de keuzes.
+  const status = anyOf<Prisma.ActionWhereInput>(
+    filterValues(sp.status ?? "lopend").map((s) =>
+      s === "lopend"
+        ? { status: runningIn }
+        : s === "verlopen"
+          ? { status: runningIn, deadline: { lt: today } }
+          : s === "week"
+            ? { status: runningIn, deadline: { gte: today, lt: new Date(today.getTime() + 7 * 86_400_000) } }
+            : s in ACTION_STATUS_LABEL
+              ? { status: s as ActionStatus }
+              : null,
+    ),
+  );
+  if (status) and.push(status);
   if (sp.q) {
     const q = { contains: sp.q, mode: "insensitive" as const };
     const n = Number(sp.q.replace(/^#/, ""));
@@ -42,14 +53,23 @@ export function actionWhere(sp: ActionSearch, userId: string, now = new Date()):
       ],
     });
   }
-  if (sp.bron && sp.bron in ACTION_SOURCE_LABEL) and.push({ source: sp.bron as ActionSource });
-  if (sp.soort && sp.soort in ACTION_KIND_LABEL) and.push({ kind: sp.soort as ActionKind });
-  if (sp.prio && sp.prio in ACTION_PRIORITY_LABEL) and.push({ priority: sp.prio as ActionPriority });
-  if (sp.eigenaar === "mij") and.push({ ownerId: userId });
-  else if (sp.eigenaar === "geen") and.push({ ownerId: null, ownerText: null });
-  else if (sp.eigenaar) and.push({ ownerId: sp.eigenaar });
-  if (sp.discipline) and.push({ disciplineId: sp.discipline });
-  if (sp.locatie) and.push({ locationId: sp.locatie });
+  const sources = enumValues<ActionSource>(sp.bron, ACTION_SOURCE_LABEL);
+  if (sources.length) and.push({ source: { in: sources } });
+  const kinds = enumValues<ActionKind>(sp.soort, ACTION_KIND_LABEL);
+  if (kinds.length) and.push({ kind: { in: kinds } });
+  const prios = enumValues<ActionPriority>(sp.prio, ACTION_PRIORITY_LABEL);
+  if (prios.length) and.push({ priority: { in: prios } });
+  const owners = filterValues(sp.eigenaar);
+  const ownerIds = owners.filter((o) => o !== "geen").map((o) => (o === "mij" ? userId : o));
+  const owner = anyOf<Prisma.ActionWhereInput>([
+    ownerIds.length ? { ownerId: { in: ownerIds } } : null,
+    owners.includes("geen") ? { ownerId: null, ownerText: null } : null,
+  ]);
+  if (owner) and.push(owner);
+  const disciplines = filterValues(sp.discipline);
+  if (disciplines.length) and.push({ disciplineId: { in: disciplines } });
+  const locations = filterValues(sp.locatie);
+  if (locations.length) and.push({ locationId: { in: locations } });
   if (sp.oorzaak === "geen") and.push({ OR: [{ rootCause: null }, { rootCause: "" }] });
   return and.length ? { AND: and } : {};
 }

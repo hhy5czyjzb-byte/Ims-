@@ -1,5 +1,6 @@
 import type { AspectPriority, AspectSiteType, Prisma } from "@prisma/client";
 import { aspectRisk, aspectRiskLevel, prioritySignal, type AspectRiskLevel } from "@/lib/aspects";
+import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
 export type AspectSearch = {
   q?: string;
@@ -49,27 +50,38 @@ export function aspectWhere(sp: AspectSearch, userId: string): Prisma.Environmen
       ],
     });
   }
-  if (sp.bu) and.push({ businessUnit: sp.bu });
-  if (sp.locatie) and.push({ locationText: sp.locatie });
-  if (sp.type && SITE_TYPES.includes(sp.type)) and.push({ siteType: sp.type as AspectSiteType });
+  // Meerdere keuzes per filter ("|") = een van de keuzes.
+  const list = (v?: string) => filterValues(v);
+  if (list(sp.bu).length) and.push({ businessUnit: { in: list(sp.bu) } });
+  if (list(sp.locatie).length) and.push({ locationText: { in: list(sp.locatie) } });
+  const siteTypes = enumValues<AspectSiteType>(sp.type, SITE_TYPES as AspectSiteType[]);
+  if (siteTypes.length) and.push({ siteType: { in: siteTypes } });
   if (sp.werking === "ja") and.push({ inOperation: true });
   else if (sp.werking === "nee") and.push({ inOperation: false });
-  if (sp.activiteit) and.push({ activity: sp.activiteit });
-  if (sp.thema) and.push({ theme: sp.thema });
-  if (sp.context) and.push({ contextFactor: sp.context });
-  if (sp.prio === "geen") and.push({ priority: null });
-  else if (sp.prio && PRIOS.includes(sp.prio)) and.push({ priority: sp.prio as AspectPriority });
+  if (list(sp.activiteit).length) and.push({ activity: { in: list(sp.activiteit) } });
+  if (list(sp.thema).length) and.push({ theme: { in: list(sp.thema) } });
+  if (list(sp.context).length) and.push({ contextFactor: { in: list(sp.context) } });
+  const prios = enumValues<AspectPriority>(sp.prio, PRIOS as AspectPriority[]);
+  const prio = anyOf<Prisma.EnvironmentalAspectWhereInput>([
+    prios.length ? { priority: { in: prios } } : null,
+    list(sp.prio).includes("geen") ? { priority: null } : null,
+  ]);
+  if (prio) and.push(prio);
   if (sp.significant === "ja") and.push({ significant: true });
   else if (sp.significant === "nee") and.push({ significant: false });
   if (sp.soort === "kans") and.push({ opportunity: true });
   else if (sp.soort === "bedreiging") and.push({ opportunity: false });
   if (sp.levenscyclus === "concept") and.push({ lifecycleSource: { contains: "concept", mode: "insensitive" } });
-  if (sp.herkomst) and.push({ origin: sp.herkomst });
-  if (sp.eigenaar === "mij") and.push({ ownerId: userId });
-  else if (sp.eigenaar) and.push({ ownerText: sp.eigenaar });
-  if (sp.proces) and.push({ processes: { some: { id: sp.proces } } });
-  if (sp.wet) and.push({ legalRequirements: { some: { id: sp.wet } } });
-  if (sp.risico) and.push({ risks: { some: { id: sp.risico } } });
+  if (list(sp.herkomst).length) and.push({ origin: { in: list(sp.herkomst) } });
+  const owners = list(sp.eigenaar);
+  const owner = anyOf<Prisma.EnvironmentalAspectWhereInput>([
+    owners.includes("mij") ? { ownerId: userId } : null,
+    owners.some((o) => o !== "mij") ? { ownerText: { in: owners.filter((o) => o !== "mij") } } : null,
+  ]);
+  if (owner) and.push(owner);
+  if (list(sp.proces).length) and.push({ processes: { some: { id: { in: list(sp.proces) } } } });
+  if (list(sp.wet).length) and.push({ legalRequirements: { some: { id: { in: list(sp.wet) } } } });
+  if (list(sp.risico).length) and.push({ risks: { some: { id: { in: list(sp.risico) } } } });
   if (sp.co2 === "ja") and.push({ co2Relevant: true });
   return and.length ? { AND: and } : {};
 }
@@ -86,17 +98,18 @@ type Scored = {
 export function aspectMatches(sp: AspectSearch, a: Scored): boolean {
   if (!sp.niveau && !sp.signaal) return true;
   const risk = aspectRisk(a.effectScore as never, a.exposure as never, a.probability as never);
-  if (sp.niveau) {
+  const levels = filterValues(sp.niveau);
+  if (levels.length) {
     const level = aspectRiskLevel(risk);
-    if (sp.niveau === "geen") {
-      if (level !== null) return false;
-    } else if (sp.niveau === "hoog+") {
-      if (level !== "high" && level !== "veryHigh") return false;
-    } else if (level !== (sp.niveau as AspectRiskLevel)) return false;
+    const ok = levels.some((n) =>
+      n === "geen" ? level === null : n === "hoog+" ? level === "high" || level === "veryHigh" : level === (n as AspectRiskLevel),
+    );
+    if (!ok) return false;
   }
-  if (sp.signaal) {
+  const signals = filterValues(sp.signaal);
+  if (signals.length) {
     const s = prioritySignal({ priority: a.priority, risk, opportunity: a.opportunity });
-    if (sp.signaal === "ja" ? s === null : s !== sp.signaal) return false;
+    if (!signals.some((x) => (x === "ja" ? s !== null : s === x))) return false;
   }
   return true;
 }

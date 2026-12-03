@@ -8,12 +8,14 @@ import { getLookups } from "@/lib/lookups";
 import { formatDate } from "@/lib/format";
 import { auditCode } from "@/lib/audit-plan";
 import { AUDIT_STATUS_CLASS, AUDIT_STATUS_LABEL, AUDIT_TYPE_CLASS, AUDIT_TYPE_LABEL, AUDIT_TYPE_SHORT, options } from "@/lib/labels";
-import { Badge, Disclosure, EmptyState, Field, Select, StatCard } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field, StatCard } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { AuditForm } from "@/components/audit-form";
 import { programItemGroups } from "@/lib/audit-program-options";
 import { createAudit } from "./actions";
 import { Filters } from "@/components/mobile-filters";
+import { enumValues, filterValues } from "@/lib/filter-values";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Audits" };
 
@@ -29,11 +31,12 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
 
   const where: Prisma.AuditWhereInput = {
     plannedDate: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) },
-    ...(sp.soort && sp.soort in AUDIT_TYPE_LABEL ? { type: sp.soort as AuditType } : {}),
-    ...(sp.status && sp.status in AUDIT_STATUS_LABEL ? { status: sp.status as AuditStatus } : {}),
-    ...(sp.norm ? { norms: { some: { id: sp.norm } } } : {}),
-    ...(sp.locatie ? { locationId: sp.locatie } : {}),
-    ...(sp.discipline ? { disciplineId: sp.discipline } : {}),
+    // Meerdere keuzes per filter ("|") = een van de keuzes.
+    ...(enumValues<AuditType>(sp.soort, AUDIT_TYPE_LABEL).length ? { type: { in: enumValues<AuditType>(sp.soort, AUDIT_TYPE_LABEL) } } : {}),
+    ...(enumValues<AuditStatus>(sp.status, AUDIT_STATUS_LABEL).length ? { status: { in: enumValues<AuditStatus>(sp.status, AUDIT_STATUS_LABEL) } } : {}),
+    ...(filterValues(sp.norm).length ? { norms: { some: { id: { in: filterValues(sp.norm) } } } } : {}),
+    ...(filterValues(sp.locatie).length ? { locationId: { in: filterValues(sp.locatie) } } : {}),
+    ...(filterValues(sp.discipline).length ? { disciplineId: { in: filterValues(sp.discipline) } } : {}),
   };
 
   const [audits, lookups, norms, openFindings, templates] = await Promise.all([
@@ -123,19 +126,19 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
             </select>
           </Field>
           <Field label="Soort">
-            <Select name="soort" options={options(AUDIT_TYPE_LABEL)} defaultValue={sp.soort} placeholder="Alle" />
+            <MultiSelect name="soort" options={options(AUDIT_TYPE_LABEL)} defaultValue={sp.soort} placeholder="Alle" />
           </Field>
           <Field label="Status">
-            <Select name="status" options={options(AUDIT_STATUS_LABEL)} defaultValue={sp.status} placeholder="Alle" />
+            <MultiSelect name="status" options={options(AUDIT_STATUS_LABEL)} defaultValue={sp.status} placeholder="Alle" />
           </Field>
           <Field label="Norm">
-            <Select name="norm" options={normOptions} defaultValue={sp.norm} placeholder="Alle" />
+            <MultiSelect name="norm" options={normOptions} defaultValue={sp.norm} placeholder="Alle" />
           </Field>
           <Field label="Locatie">
-            <Select name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />
+            <MultiSelect name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />
           </Field>
           <Field label="Discipline">
-            <Select name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <button className="btn-secondary">Filteren</button>
         </form>

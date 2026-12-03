@@ -7,6 +7,8 @@ import { AUDIT_TYPE_SHORT, FINDING_CLASS_CLASS, FINDING_CLASS_LABEL } from "@/li
 import { Badge, EmptyState, Field } from "@/components/ui";
 import { BarList, ChartCard, Columns, SegmentBar, lastMonths, monthKey } from "@/components/charts";
 import { Filters } from "@/components/mobile-filters";
+import { MultiSelect } from "@/components/multi-select";
+import { filterValues } from "@/lib/filter-values";
 import { activeFindingFilters, findingWhere, type FindingSearch } from "@/lib/finding-filters";
 import { compareRequirementFlat } from "@/lib/lookups";
 import { shortText } from "@/lib/rich-text";
@@ -58,9 +60,10 @@ export async function FindingOverview({ search }: { search: FindingSearch }) {
       select: { id: true, clause: true, title: true, normId: true, norm: { select: { id: true, code: true } } },
     }),
   ]);
+  const normIds = filterValues(search.norm);
   const norms = [...new Map(reqs.map((r) => [r.norm.id, r.norm])).values()].sort((a, b) => a.code.localeCompare(b.code, "nl"));
   const reqOptions = reqs
-    .filter((r) => !search.norm || r.normId === search.norm)
+    .filter((r) => !normIds.length || normIds.includes(r.normId))
     .sort((a, b) => a.norm.code.localeCompare(b.norm.code, "nl") || compareRequirementFlat(a, b));
   const active = activeFindingFilters(search, "lopend");
   const open = all.filter((f) => f.status === "OPEN");
@@ -139,35 +142,22 @@ export async function FindingOverview({ search }: { search: FindingSearch }) {
             </select>
           </Field>
           <Field label="Classificatie">
-            <select name="klasse" defaultValue={search.klasse ?? ""} className="input">
-              <option value="">Alle</option>
-              {(["MAJOR", "MINOR", "OBSERVATION"] as const).map((c) => (
-                <option key={c} value={c}>
-                  {FINDING_CLASS_LABEL[c]}
-                </option>
-              ))}
-            </select>
+            <MultiSelect
+              name="klasse"
+              options={(["MAJOR", "MINOR", "OBSERVATION"] as const).map((c) => ({ value: c, label: FINDING_CLASS_LABEL[c] }))}
+              defaultValue={search.klasse}
+            />
           </Field>
           <Field label="Norm">
-            <select name="norm" defaultValue={search.norm ?? ""} className="input">
-              <option value="">Alle normen</option>
-              {norms.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.code}
-                </option>
-              ))}
-            </select>
+            <MultiSelect name="norm" options={norms.map((n) => ({ value: n.id, label: n.code }))} defaultValue={search.norm} placeholder="Alle normen" />
           </Field>
           <Field label="Normeis">
-            <select name="eis" defaultValue={search.eis ?? ""} className="input max-w-80">
-              <option value="">Alle eisen</option>
-              {reqOptions.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {search.norm ? "" : `${r.norm.code} `}
-                  {r.clause} {shortText(r.title, 60)}
-                </option>
-              ))}
-            </select>
+            <MultiSelect
+              name="eis"
+              options={reqOptions.map((r) => ({ value: r.id, label: `${normIds.length === 1 ? "" : `${r.norm.code} `}${r.clause} ${shortText(r.title, 60)}` }))}
+              defaultValue={search.eis}
+              placeholder="Alle eisen"
+            />
           </Field>
           <Field label="Zoeken">
             <input name="q" defaultValue={search.q ?? ""} className="input" placeholder="Tekst of paragraaf" />

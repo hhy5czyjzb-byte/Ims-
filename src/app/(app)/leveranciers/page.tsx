@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/format";
 import { SUPPLIER_EVALUATION_STATUS_LABEL, SUPPLIER_ROUND_STATUS_LABEL, SUPPLIER_STATUS_LABEL, SUPPLIER_TYPE_LABEL, options } from "@/lib/labels";
 import { evaluationSummaries, loadRounds } from "@/lib/supplier-data";
 import { isOverdue } from "@/lib/supplier-evaluation";
-import { Field, ProgressBar, Select, StatCard } from "@/components/ui";
+import { Field, ProgressBar, StatCard } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { Filters } from "@/components/mobile-filters";
 import { Form } from "@/components/form";
@@ -14,6 +14,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { SupplierNav } from "./nav";
 import { EvalStatusBadge, LightDot, VerdictBadge } from "./parts";
 import { addSupplierToRound } from "./actions";
+import { filterValues, matchesAny } from "@/lib/filter-values";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Leveranciersbeoordeling" };
 
@@ -67,11 +69,12 @@ export default async function SupplierEvaluationsPage({ searchParams }: { search
   const all = await evaluationSummaries({ roundId: round.id });
   const rows = all.filter(
     (e) =>
-      (!sp.status || e.status === sp.status) &&
-      (!sp.soort || e.supplier.type === sp.soort) &&
-      (!sp.oordeel || (e.verdict ?? e.proposed) === sp.oordeel) &&
-      (!sp.beoordelaar ||
-        (sp.beoordelaar === "geen" ? !e.evaluatorId : sp.beoordelaar === "ik" ? e.evaluatorId === user.id : e.evaluatorId === sp.beoordelaar)),
+      // Meerdere keuzes per filter ("|") = een van de keuzes.
+      matchesAny(sp.status, e.status) &&
+      matchesAny(sp.soort, e.supplier.type) &&
+      matchesAny(sp.oordeel, e.verdict ?? e.proposed) &&
+      (!filterValues(sp.beoordelaar).length ||
+        filterValues(sp.beoordelaar).some((b) => (b === "geen" ? !e.evaluatorId : b === "ik" ? e.evaluatorId === user.id : e.evaluatorId === b))),
   );
   const count = (s: string) => all.filter((e) => e.status === s).length;
   const overdue = all.filter((e) => isOverdue(e)).length;
@@ -135,16 +138,21 @@ export default async function SupplierEvaluationsPage({ searchParams }: { search
         <form className="mb-4 flex flex-wrap items-end gap-2" role="search">
           <input type="hidden" name="ronde" value={round.id} />
           <Field label="Status">
-            <Select name="status" options={options(SUPPLIER_EVALUATION_STATUS_LABEL)} defaultValue={sp.status} placeholder="Alle" />
+            <MultiSelect name="status" options={options(SUPPLIER_EVALUATION_STATUS_LABEL)} defaultValue={sp.status} placeholder="Alle" />
           </Field>
           <Field label="Soort">
-            <Select name="soort" options={options(SUPPLIER_TYPE_LABEL)} defaultValue={sp.soort} placeholder="Alle" />
+            <MultiSelect name="soort" options={options(SUPPLIER_TYPE_LABEL)} defaultValue={sp.soort} placeholder="Alle" />
           </Field>
           <Field label="Oordeel">
-            <Select name="oordeel" options={options(SUPPLIER_STATUS_LABEL).filter((o) => o.value !== "NEW")} defaultValue={sp.oordeel} placeholder="Alle" />
+            <MultiSelect
+              name="oordeel"
+              options={options(SUPPLIER_STATUS_LABEL).filter((o) => o.value !== "NEW")}
+              defaultValue={sp.oordeel}
+              placeholder="Alle"
+            />
           </Field>
           <Field label="Beoordelaar">
-            <Select
+            <MultiSelect
               name="beoordelaar"
               options={[
                 { value: "ik", label: "Ik" },

@@ -1,5 +1,6 @@
 import type { Prisma, RiskCategory, RiskStatus, RiskType, TreatmentStatus } from "@prisma/client";
 import { RISK_CATEGORY_LABEL, RISK_STATUS_LABEL, TREATMENT_STATUS_LABEL } from "@/lib/labels";
+import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
 /** Zoekparameters van het risicoregister (gedeeld door overzicht en export). */
 export type RiskSearch = {
@@ -20,9 +21,24 @@ export type RiskSearch = {
   basis?: string;
 };
 
+/** Filters die in de database kunnen; meerdere keuzes per filter ("|") = een van de keuzes. */
 export function riskWhere(sp: RiskSearch): Prisma.RiskWhereInput {
-  const status = sp.status ?? "actief";
+  const ids = (v?: string) => filterValues(v);
+  const types = enumValues<RiskType>(sp.soort, ["RISK", "OPPORTUNITY"]);
+  const categories = enumValues<RiskCategory>(sp.categorie, RISK_CATEGORY_LABEL);
+  const status = anyOf<Prisma.RiskWhereInput>(
+    filterValues(sp.status ?? "actief").map((s) =>
+      s === "actief" ? { status: { not: "CLOSED" } } : s in RISK_STATUS_LABEL ? { status: s as RiskStatus } : null,
+    ),
+  );
+  const treatment = enumValues<TreatmentStatus>(sp.aanpak, TREATMENT_STATUS_LABEL);
+  // Prioriteit 1 = strategisch; 2 en 3 worden in code verfijnd (berekend uit het niveau).
+  const prios = filterValues(sp.prioriteit).filter((p) => ["1", "2", "3"].includes(p));
+  const strategic = prios.length && !(prios.includes("1") && prios.some((p) => p !== "1")) ? { strategic: prios.includes("1") } : {};
+  const and: Prisma.RiskWhereInput[] = [];
+  if (status) and.push(status);
   return {
+    ...(and.length ? { AND: and } : {}),
     ...(sp.q
       ? {
           OR: [
@@ -34,17 +50,16 @@ export function riskWhere(sp: RiskSearch): Prisma.RiskWhereInput {
           ],
         }
       : {}),
-    ...(sp.soort === "RISK" || sp.soort === "OPPORTUNITY" ? { type: sp.soort as RiskType } : {}),
-    ...(sp.categorie && sp.categorie in RISK_CATEGORY_LABEL ? { category: sp.categorie as RiskCategory } : {}),
-    ...(status === "actief" ? { status: { not: "CLOSED" } } : status in RISK_STATUS_LABEL ? { status: status as RiskStatus } : {}),
-    ...(sp.discipline ? { disciplines: { some: { id: sp.discipline } } } : {}),
-    ...(sp.aanpak && sp.aanpak in TREATMENT_STATUS_LABEL ? { treatmentStatus: sp.aanpak as TreatmentStatus } : {}),
-    ...(sp.herkomst ? { origin: sp.herkomst } : {}),
-    ...(sp.context ? { contextFactor: sp.context } : {}),
-    ...(sp.prioriteit === "1" ? { strategic: true } : sp.prioriteit === "2" || sp.prioriteit === "3" ? { strategic: false } : {}),
-    ...(sp.locatie ? { locationId: sp.locatie } : {}),
-    ...(sp.proces ? { processes: { some: { id: sp.proces } } } : {}),
-    ...(sp.norm ? { requirements: { some: { normId: sp.norm } } } : {}),
+    ...(types.length ? { type: { in: types } } : {}),
+    ...(categories.length ? { category: { in: categories } } : {}),
+    ...(ids(sp.discipline).length ? { disciplines: { some: { id: { in: ids(sp.discipline) } } } } : {}),
+    ...(treatment.length ? { treatmentStatus: { in: treatment } } : {}),
+    ...(ids(sp.herkomst).length ? { origin: { in: ids(sp.herkomst) } } : {}),
+    ...(ids(sp.context).length ? { contextFactor: { in: ids(sp.context) } } : {}),
+    ...strategic,
+    ...(ids(sp.locatie).length ? { locationId: { in: ids(sp.locatie) } } : {}),
+    ...(ids(sp.proces).length ? { processes: { some: { id: { in: ids(sp.proces) } } } } : {}),
+    ...(ids(sp.norm).length ? { requirements: { some: { normId: { in: ids(sp.norm) } } } } : {}),
   };
 }
 

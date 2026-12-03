@@ -8,13 +8,15 @@ import { getLookups, getRequirementOptions } from "@/lib/lookups";
 import { formatDate, isOverdue } from "@/lib/format";
 import { RISK_CATEGORY_LABEL, RISK_STATUS_LABEL, TREATMENT_STATUS_CLASS, TREATMENT_STATUS_LABEL, options } from "@/lib/labels";
 import { PRIORITY_LABEL, RISK_LEVEL_LABEL, residual, riskDisplayCode, riskLevel, riskPriority, type RiskLevel } from "@/lib/risk";
-import { Badge, Disclosure, EmptyState, Field, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { RiskMatrix, ScoreBadge } from "@/components/risk-matrix";
 import { RiskForm } from "@/components/risk-form";
 import { riskWhere, type RiskSearch } from "@/lib/risk-filters";
 import { createRisk } from "./actions";
 import { Filters } from "@/components/mobile-filters";
+import { enumValues, filterValues } from "@/lib/filter-values";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Risico's en kansen" };
 
@@ -61,16 +63,16 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
 
   const [cellL, cellI] = (sp.cel ?? "").split("-").map(Number);
   const selectedCell = cellL && cellI ? { likelihood: cellL, impact: cellI } : null;
-  const level = LEVELS.includes(sp.klasse as RiskLevel) ? (sp.klasse as RiskLevel) : null;
+  const levels = enumValues<RiskLevel>(sp.klasse, LEVELS);
+  // Prioriteit 2/3 berekend (niveau); 1 = strategisch staat al in riskWhere, behalve bij een combinatie zoals "1|2".
+  const prios = filterValues(sp.prioriteit).filter((p) => ["1", "2", "3"].includes(p));
 
   const risks = allRisks
     .filter((r) => {
       const p = position(r);
       if (selectedCell && (p.likelihood !== selectedCell.likelihood || p.impact !== selectedCell.impact)) return false;
-      if (level && riskLevel(p.likelihood * p.impact) !== level) return false;
-      if (sp.prioriteit === "2" || sp.prioriteit === "3") {
-        if (String(riskPriority(r)) !== sp.prioriteit) return false;
-      }
+      if (levels.length && !levels.includes(riskLevel(p.likelihood * p.impact))) return false;
+      if (prios.length && !prios.includes(String(riskPriority(r)))) return false;
       return true;
     })
     // Eerst risico's, dan kansen; binnen elk: prioriteit (★ strategisch bovenaan), dan hoogste score, dan eigen nummer.
@@ -89,8 +91,9 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
     return `/risicos${s ? `?${s}` : ""}`;
   };
   const exportQuery = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && !["cel", "klasse", "basis"].includes(k)) as [string, string][]).toString();
-  const showRisk = sp.soort !== "OPPORTUNITY";
-  const showOpp = sp.soort !== "RISK";
+  const kinds = filterValues(sp.soort);
+  const showRisk = !kinds.length || kinds.includes("RISK");
+  const showOpp = !kinds.length || kinds.includes("OPPORTUNITY");
 
   return (
     <>
@@ -133,7 +136,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
             <input name="q" defaultValue={sp.q} className="input w-48" />
           </Field>
           <Field label="Soort">
-            <Select
+            <MultiSelect
               name="soort"
               options={[
                 { value: "RISK", label: "Risico's" },
@@ -144,21 +147,17 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
             />
           </Field>
           <Field label="Categorie">
-            <Select name="categorie" options={options(RISK_CATEGORY_LABEL)} defaultValue={sp.categorie} placeholder="Alle" />
+            <MultiSelect name="categorie" options={options(RISK_CATEGORY_LABEL)} defaultValue={sp.categorie} placeholder="Alle" />
           </Field>
           <Field label="Status">
-            <select name="status" defaultValue={status} className="input">
-              <option value="actief">Open + beheerst</option>
-              {options(RISK_STATUS_LABEL).map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-              <option value="alle">Alle</option>
-            </select>
+            <MultiSelect
+              name="status"
+              options={[{ value: "actief", label: "Open + beheerst" }, ...options(RISK_STATUS_LABEL)]}
+              defaultValue={status === "alle" ? "" : status}
+            />
           </Field>
           <Field label="Proces">
-            <Select
+            <MultiSelect
               name="proces"
               options={processes.map((p) => ({ value: p.id, label: p.name }))}
               defaultValue={sp.proces}
@@ -167,16 +166,16 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
             />
           </Field>
           <Field label="Norm">
-            <Select name="norm" options={norms.map((n) => ({ value: n.id, label: n.code }))} defaultValue={sp.norm} placeholder="Alle" />
+            <MultiSelect name="norm" options={norms.map((n) => ({ value: n.id, label: n.code }))} defaultValue={sp.norm} placeholder="Alle" />
           </Field>
           <Field label="Discipline">
-            <Select name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Locatie">
-            <Select name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />
+            <MultiSelect name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />
           </Field>
           <Field label="Prioriteit">
-            <Select
+            <MultiSelect
               name="prioriteit"
               options={[
                 { value: "1", label: "★ 1 · Strategisch" },
@@ -188,10 +187,10 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
             />
           </Field>
           <Field label="Aanpak">
-            <Select name="aanpak" options={options(TREATMENT_STATUS_LABEL)} defaultValue={sp.aanpak} placeholder="Alle" />
+            <MultiSelect name="aanpak" options={options(TREATMENT_STATUS_LABEL)} defaultValue={sp.aanpak} placeholder="Alle" />
           </Field>
           <Field label="Klasse">
-            <Select name="klasse" options={LEVELS.map((l) => ({ value: l, label: RISK_LEVEL_LABEL[l] }))} defaultValue={sp.klasse} placeholder="Alle" />
+            <MultiSelect name="klasse" options={LEVELS.map((l) => ({ value: l, label: RISK_LEVEL_LABEL[l] }))} defaultValue={sp.klasse} placeholder="Alle" />
           </Field>
           <input type="hidden" name="basis" value={basis} />
           <button className="btn-secondary">Filteren</button>
@@ -232,7 +231,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
               type="RISK"
               title={`Risico's (${Object.values(counts.RISK).reduce((a, b) => a + b, 0)})`}
               counts={counts.RISK}
-              selected={sp.soort === "RISK" ? selectedCell : null}
+              selected={kinds.length === 1 && kinds[0] === "RISK" ? selectedCell : null}
               href={(c) => query({ cel: `${c.likelihood}-${c.impact}`, soort: "RISK" })}
             />
           )}
@@ -241,7 +240,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
               type="OPPORTUNITY"
               title={`Kansen (${Object.values(counts.OPPORTUNITY).reduce((a, b) => a + b, 0)})`}
               counts={counts.OPPORTUNITY}
-              selected={sp.soort === "OPPORTUNITY" ? selectedCell : null}
+              selected={kinds.length === 1 && kinds[0] === "OPPORTUNITY" ? selectedCell : null}
               href={(c) => query({ cel: `${c.likelihood}-${c.impact}`, soort: "OPPORTUNITY" })}
             />
           )}

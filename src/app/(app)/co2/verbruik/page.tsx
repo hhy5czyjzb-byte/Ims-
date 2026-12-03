@@ -6,7 +6,7 @@ import { can, canEditConsumption } from "@/lib/rbac";
 import { factorAt, formatKg, formatQuantity, formatFactor } from "@/lib/co2";
 import { getCo2FormOptions, loadFactors } from "@/lib/co2-data";
 import { formatDate } from "@/lib/format";
-import { Disclosure, EmptyState, Field, Select } from "@/components/ui";
+import { Disclosure, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
@@ -15,6 +15,8 @@ import { ConsumptionFields } from "@/components/consumption-fields";
 import { createConsumption } from "../actions";
 import { Filters } from "@/components/mobile-filters";
 import { RichText } from "@/components/rich-text";
+import { filterValues } from "@/lib/filter-values";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Energieverbruik" };
 
@@ -31,10 +33,11 @@ export default async function ConsumptionPage({ searchParams }: { searchParams: 
   const where: Prisma.EnergyConsumptionWhereInput = {
     periodStart: { lt: new Date(Date.UTC(year + 1, 0, 1)) },
     periodEnd: { gte: new Date(Date.UTC(year, 0, 1)) },
-    ...(sp.drager ? { carrierId: sp.drager } : {}),
-    ...(sp.discipline ? { disciplineId: sp.discipline } : {}),
-    ...(sp.locatie ? { locationId: sp.locatie } : {}),
-    ...(sp.materieel ? { equipmentId: sp.materieel } : {}),
+    // Meerdere keuzes per filter ("|") = een van de keuzes.
+    ...(filterValues(sp.drager).length ? { carrierId: { in: filterValues(sp.drager) } } : {}),
+    ...(filterValues(sp.discipline).length ? { disciplineId: { in: filterValues(sp.discipline) } } : {}),
+    ...(filterValues(sp.locatie).length ? { locationId: { in: filterValues(sp.locatie) } } : {}),
+    ...(filterValues(sp.materieel).length ? { equipmentId: { in: filterValues(sp.materieel) } } : {}),
   };
   const [rows, opts, factors] = await Promise.all([
     prisma.energyConsumption.findMany({
@@ -82,16 +85,21 @@ export default async function ConsumptionPage({ searchParams }: { searchParams: 
             </select>
           </Field>
           <Field label="Energiedrager">
-            <Select name="drager" options={opts.carriers.map((c) => ({ value: c.id, label: c.name }))} defaultValue={sp.drager} placeholder="Alle" />
+            <MultiSelect name="drager" options={opts.carriers.map((c) => ({ value: c.id, label: c.name }))} defaultValue={sp.drager} placeholder="Alle" />
           </Field>
           <Field label="Discipline">
-            <Select name="discipline" options={opts.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={opts.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Locatie">
-            <Select name="locatie" options={opts.locations} defaultValue={sp.locatie} placeholder="Alle" />
+            <MultiSelect name="locatie" options={opts.locations} defaultValue={sp.locatie} placeholder="Alle" />
           </Field>
           <Field label="Materieel">
-            <Select name="materieel" options={opts.equipment.map((e) => ({ value: e.id, label: e.label }))} defaultValue={sp.materieel} placeholder="Alle" />
+            <MultiSelect
+              name="materieel"
+              options={opts.equipment.map((e) => ({ value: e.id, label: e.label }))}
+              defaultValue={sp.materieel}
+              placeholder="Alle"
+            />
           </Field>
           <button className="btn-secondary">Filteren</button>
         </form>

@@ -1,4 +1,5 @@
 import type { FindingClass, Prisma } from "@prisma/client";
+import { enumValues, filterValues } from "@/lib/filter-values";
 
 /** Filters voor auditbevindingen (overzicht in de actielijst en de bevindingen bij een audit). */
 export type FindingSearch = {
@@ -14,12 +15,17 @@ const CLASSES: FindingClass[] = ["MAJOR", "MINOR", "OBSERVATION"];
 /** Prisma-voorwaarden (voorwaarden in AND). Standaard alleen open bevindingen. */
 export function findingWhere(sp: FindingSearch): Prisma.AuditFindingWhereInput {
   const and: Prisma.AuditFindingWhereInput[] = [];
-  const status = sp.status ?? "lopend";
-  if (status === "CLOSED") and.push({ status: "CLOSED" });
-  else if (status !== "alle") and.push({ status: "OPEN" });
-  if (sp.klasse && CLASSES.includes(sp.klasse as FindingClass)) and.push({ classification: sp.klasse as FindingClass });
-  if (sp.norm) and.push({ requirement: { normId: sp.norm } });
-  if (sp.eis) and.push({ requirementId: sp.eis });
+  const statuses = filterValues(sp.status ?? "lopend");
+  if (!statuses.includes("alle") && statuses.length) {
+    const s = [...new Set(statuses.map((x) => (x === "CLOSED" ? "CLOSED" : "OPEN")))] as ("OPEN" | "CLOSED")[];
+    and.push(s.length === 1 ? { status: s[0] } : { status: { in: s } });
+  }
+  const classes = enumValues<FindingClass>(sp.klasse, CLASSES);
+  if (classes.length) and.push(classes.length === 1 ? { classification: classes[0] } : { classification: { in: classes } });
+  const norms = filterValues(sp.norm);
+  if (norms.length) and.push(norms.length === 1 ? { requirement: { normId: norms[0] } } : { requirement: { normId: { in: norms } } });
+  const reqs = filterValues(sp.eis);
+  if (reqs.length) and.push(reqs.length === 1 ? { requirementId: reqs[0] } : { requirementId: { in: reqs } });
   const q = sp.q?.trim();
   if (q) {
     const has = { contains: q, mode: "insensitive" as const };
@@ -38,13 +44,15 @@ type FindingLike = {
 
 /** Hetzelfde filter op een lijst die al is geladen (bijv. de bevindingen van één audit). */
 export function filterFindings<T extends FindingLike>(list: T[], sp: FindingSearch): T[] {
-  const status = sp.status ?? "alle";
+  const statuses = filterValues(sp.status ?? "alle");
+  const classes = filterValues(sp.klasse);
+  const reqs = filterValues(sp.eis);
   const q = sp.q?.trim().toLowerCase();
   return list.filter(
     (f) =>
-      (status === "alle" || (status === "CLOSED" ? f.status === "CLOSED" : f.status === "OPEN")) &&
-      (!sp.klasse || f.classification === sp.klasse) &&
-      (!sp.eis || f.requirementId === sp.eis) &&
+      (!statuses.length || statuses.includes("alle") || statuses.some((s) => (s === "CLOSED" ? f.status === "CLOSED" : f.status === "OPEN"))) &&
+      (!classes.length || classes.includes(f.classification)) &&
+      (!reqs.length || (!!f.requirementId && reqs.includes(f.requirementId))) &&
       (!q || f.description.toLowerCase().includes(q) || f.requirement?.clause.toLowerCase().startsWith(q) || f.requirement?.title.toLowerCase().includes(q)),
   );
 }

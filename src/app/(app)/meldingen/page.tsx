@@ -22,13 +22,14 @@ import {
   REPORT_TYPE_LABEL,
   options,
 } from "@/lib/labels";
-import { Badge, Disclosure, EmptyState, Field, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { BarList, ChartCard, Columns, SegmentBar, lastMonths, monthKey } from "@/components/charts";
 import { ReportForm } from "@/components/report-form";
 import { createReport } from "./actions";
 import { Filters } from "@/components/mobile-filters";
 import { deviationProcessHref } from "@/lib/deviation-process-link";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Meldingen" };
 
@@ -400,21 +401,24 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </Field>
           {types.length > 1 && (
             <Field label="Soort">
-              <Select name="soort" options={types.map((t) => ({ value: t, label: REPORT_TYPE_LABEL[t] }))} defaultValue={sp.soort} placeholder="Alle" />
+              <MultiSelect name="soort" options={types.map((t) => ({ value: t, label: REPORT_TYPE_LABEL[t] }))} defaultValue={sp.soort} placeholder="Alle" />
             </Field>
           )}
           {isIncident && (
             <>
               <Field label="Verzuim">
-                <select name="verzuim" defaultValue={sp.verzuim ?? ""} className="input">
-                  <option value="">Alle</option>
-                  <option value="ja">Met verzuim</option>
-                  <option value="kort">1–15 dagen</option>
-                  <option value="lang">Meer dan 15 dagen</option>
-                </select>
+                <MultiSelect
+                  name="verzuim"
+                  options={[
+                    { value: "ja", label: "Met verzuim" },
+                    { value: "kort", label: "1–15 dagen" },
+                    { value: "lang", label: "Meer dan 15 dagen" },
+                  ]}
+                  defaultValue={sp.verzuim}
+                />
               </Field>
               <Field label="Categorie ongeval">
-                <Select
+                <MultiSelect
                   name="categorie"
                   options={choicesWithCurrent(reportChoices.accidentCategory, sp.categorie).map((c) => ({ value: c, label: c }))}
                   defaultValue={sp.categorie}
@@ -430,24 +434,20 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </>
           )}
           <Field label="Status">
-            <select name="status" defaultValue={sp.status ?? "lopend"} className="input">
-              <option value="lopend">Open (nieuw + in behandeling)</option>
-              {options(REPORT_STATUS_LABEL).map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-              <option value="alle">Alle</option>
-            </select>
+            <MultiSelect
+              name="status"
+              options={[{ value: "lopend", label: "Open (nieuw + in behandeling)" }, ...options(REPORT_STATUS_LABEL)]}
+              defaultValue={(sp.status ?? "lopend") === "alle" ? "" : (sp.status ?? "lopend")}
+            />
           </Field>
           <Field label="Herkomst">
-            <Select name="herkomst" options={options(REPORT_ORIGIN_LABEL)} defaultValue={sp.herkomst} placeholder="Alle" />
+            <MultiSelect name="herkomst" options={options(REPORT_ORIGIN_LABEL)} defaultValue={sp.herkomst} placeholder="Alle" />
           </Field>
           <Field label="Bedrijfsonderdeel">
-            <Select name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Vestiging">
-            <Select name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />
+            <MultiSelect name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />
           </Field>
           <Field label="Jaar">
             <input name="jaar" defaultValue={sp.jaar} inputMode="numeric" className="input w-24" placeholder="Alle" />

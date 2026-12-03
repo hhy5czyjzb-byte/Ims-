@@ -1,5 +1,6 @@
 import type { Applicability, ComplianceStatus, ImpactLevel, ImplementationStatus, LegalCategory, Prisma } from "@prisma/client";
 import { APPLICABILITY_LABEL, COMPLIANCE_STATUS_LABEL, IMPACT_LEVEL_LABEL, IMPLEMENTATION_STATUS_LABEL, LEGAL_CATEGORY_LABEL } from "@/lib/labels";
+import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
 export type LegalSearch = {
   q?: string;
@@ -19,7 +20,8 @@ export type LegalSearch = {
 
 /**
  * Filters van het register wet- en regelgeving (gedeeld door overzicht en export).
- * Elke filter is een aparte voorwaarde in AND, zodat filters op hetzelfde veld elkaar niet overschrijven.
+ * Elke filter is een aparte voorwaarde in AND, zodat filters op hetzelfde veld elkaar niet overschrijven. Een filter mag
+ * meerdere keuzes hebben ("|", zie filter-values.ts): dan geldt een van de keuzes.
  */
 export function legalWhere(sp: LegalSearch, userId: string, now = new Date()): Prisma.LegalRequirementWhereInput {
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -41,21 +43,40 @@ export function legalWhere(sp: LegalSearch, userId: string, now = new Date()): P
       ],
     });
   }
-  if (sp.status === "actie") and.push({ status: { in: ["NON_COMPLIANT", "PARTIAL"] } });
-  else if (sp.status && sp.status in COMPLIANCE_STATUS_LABEL) and.push({ status: sp.status as ComplianceStatus });
-  if (sp.categorie && sp.categorie in LEGAL_CATEGORY_LABEL) and.push({ category: sp.categorie as LegalCategory });
-  if (sp.thema) and.push({ theme: sp.thema });
-  if (sp.toepassing && sp.toepassing in APPLICABILITY_LABEL) and.push({ applicability: sp.toepassing as Applicability });
-  if (sp.geldtvoor) and.push({ norms: { some: { id: sp.geldtvoor } } });
-  if (sp.impact && sp.impact in IMPACT_LEVEL_LABEL) and.push({ impact: sp.impact as ImpactLevel });
-  if (sp.uitvoering && sp.uitvoering in IMPLEMENTATION_STATUS_LABEL) and.push({ implementationStatus: sp.uitvoering as ImplementationStatus });
-  if (sp.discipline) and.push({ disciplineId: sp.discipline });
-  if (sp.locatie) and.push({ locationId: sp.locatie });
-  if (sp.eigenaar === "mij") and.push({ ownerId: userId });
-  else if (sp.eigenaar) and.push({ ownerId: sp.eigenaar });
-  if (sp.toetsing === "verlopen") and.push({ nextReviewDate: { lt: today } }, { status: { not: "NOT_APPLICABLE" } });
-  else if (sp.toetsing === "30dagen") and.push({ nextReviewDate: { gte: today, lte: in30 } }, { status: { not: "NOT_APPLICABLE" } });
-  else if (sp.toetsing === "nooit") and.push({ lastReviewDate: null });
+  const statuses = filterValues(sp.status).flatMap((s): ComplianceStatus[] =>
+    s === "actie" ? ["NON_COMPLIANT", "PARTIAL"] : s in COMPLIANCE_STATUS_LABEL ? [s as ComplianceStatus] : [],
+  );
+  if (statuses.length) and.push({ status: { in: statuses } });
+  const categories = enumValues<LegalCategory>(sp.categorie, LEGAL_CATEGORY_LABEL);
+  if (categories.length) and.push({ category: { in: categories } });
+  const themes = filterValues(sp.thema);
+  if (themes.length) and.push({ theme: { in: themes } });
+  const applicability = enumValues<Applicability>(sp.toepassing, APPLICABILITY_LABEL);
+  if (applicability.length) and.push({ applicability: { in: applicability } });
+  const norms = filterValues(sp.geldtvoor);
+  if (norms.length) and.push({ norms: { some: { id: { in: norms } } } });
+  const impacts = enumValues<ImpactLevel>(sp.impact, IMPACT_LEVEL_LABEL);
+  if (impacts.length) and.push({ impact: { in: impacts } });
+  const implementation = enumValues<ImplementationStatus>(sp.uitvoering, IMPLEMENTATION_STATUS_LABEL);
+  if (implementation.length) and.push({ implementationStatus: { in: implementation } });
+  const disciplines = filterValues(sp.discipline);
+  if (disciplines.length) and.push({ disciplineId: { in: disciplines } });
+  const locations = filterValues(sp.locatie);
+  if (locations.length) and.push({ locationId: { in: locations } });
+  const owners = filterValues(sp.eigenaar).map((o) => (o === "mij" ? userId : o));
+  if (owners.length) and.push({ ownerId: { in: owners } });
+  const review = anyOf<Prisma.LegalRequirementWhereInput>(
+    filterValues(sp.toetsing).map((t) =>
+      t === "verlopen"
+        ? { nextReviewDate: { lt: today }, status: { not: "NOT_APPLICABLE" } }
+        : t === "30dagen"
+          ? { nextReviewDate: { gte: today, lte: in30 }, status: { not: "NOT_APPLICABLE" } }
+          : t === "nooit"
+            ? { lastReviewDate: null }
+            : null,
+    ),
+  );
+  if (review) and.push(review);
 
   return and.length ? { AND: and } : {};
 }

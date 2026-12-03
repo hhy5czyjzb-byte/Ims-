@@ -50,6 +50,7 @@ import {
 import { RichTextarea } from "@/components/rich-textarea";
 import { RichText } from "@/components/rich-text";
 import { shortText } from "@/lib/rich-text";
+import { MultiSelect } from "@/components/multi-select";
 
 const NEXT_STATUS: Record<AuditStatus, { status: AuditStatus; label: string }[]> = {
   PLANNED: [
@@ -350,24 +351,19 @@ export default async function AuditDetailPage({
                 </select>
               </Field>
               <Field label="Classificatie">
-                <select name="klasse" defaultValue={fsp.klasse ?? ""} className="input">
-                  <option value="">Alle</option>
-                  {(["MAJOR", "MINOR", "OBSERVATION"] as const).map((c) => (
-                    <option key={c} value={c}>
-                      {FINDING_CLASS_LABEL[c]}
-                    </option>
-                  ))}
-                </select>
+                <MultiSelect
+                  name="klasse"
+                  options={(["MAJOR", "MINOR", "OBSERVATION"] as const).map((c) => ({ value: c, label: FINDING_CLASS_LABEL[c] }))}
+                  defaultValue={fsp.klasse}
+                />
               </Field>
               <Field label="Normeis">
-                <select name="eis" defaultValue={fsp.eis ?? ""} className="input max-w-80">
-                  <option value="">Alle eisen</option>
-                  {findingReqs.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.norm.code} {r.clause} {shortText(r.title, 60)}
-                    </option>
-                  ))}
-                </select>
+                <MultiSelect
+                  name="eis"
+                  options={findingReqs.map((r) => ({ value: r.id, label: `${r.norm.code} ${r.clause} ${shortText(r.title, 60)}` }))}
+                  defaultValue={fsp.eis}
+                  placeholder="Alle eisen"
+                />
               </Field>
               <Field label="Zoeken">
                 <input name="q" defaultValue={fsp.q ?? ""} className="input" placeholder="Tekst of paragraaf" />

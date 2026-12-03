@@ -13,8 +13,17 @@ test("legalWhere: filters op hetzelfde veld blijven allebei gelden", () => {
   assert.deepEqual(w.AND, [
     { active: true },
     { status: { in: ["NON_COMPLIANT", "PARTIAL"] } },
-    { ownerId: "u1" },
-    { nextReviewDate: { lt: new Date("2026-06-15T00:00:00Z") } },
-    { status: { not: "NOT_APPLICABLE" } },
+    { ownerId: { in: ["u1"] } },
+    { nextReviewDate: { lt: new Date("2026-06-15T00:00:00Z") }, status: { not: "NOT_APPLICABLE" } },
+  ]);
+});
+
+test("legalWhere: meerdere keuzes per filter (een van de keuzes)", () => {
+  const now = new Date("2026-06-15T10:00:00Z");
+  const w = legalWhere({ status: "COMPLIANT|actie", thema: "Afval|Energie", toetsing: "verlopen|nooit", actief: "alle" }, "u1", now);
+  assert.deepEqual(w.AND, [
+    { status: { in: ["COMPLIANT", "NON_COMPLIANT", "PARTIAL"] } },
+    { theme: { in: ["Afval", "Energie"] } },
+    { OR: [{ nextReviewDate: { lt: new Date("2026-06-15T00:00:00Z") }, status: { not: "NOT_APPLICABLE" } }, { lastReviewDate: null }] },
   ]);
 });

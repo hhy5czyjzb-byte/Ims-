@@ -14,6 +14,9 @@ import { SupplierNav } from "../nav";
 import { SupplierFields } from "../supplier-fields";
 import { VERDICT_CLASS } from "../parts";
 import { addSuppliersFromList, createSupplier } from "../actions";
+import { enumValues } from "@/lib/filter-values";
+import type { SupplierStatus, SupplierType } from "@prisma/client";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Leveranciers" };
 
@@ -25,9 +28,13 @@ export default async function SupplierRegisterPage({ searchParams }: { searchPar
   const canManage = can(user.role, "suppliers.manage");
   const where: Prisma.SupplierWhereInput = {
     ...(sp.q ? { OR: [{ name: { contains: sp.q, mode: "insensitive" } }, { products: { contains: sp.q, mode: "insensitive" } }] } : {}),
-    ...(sp.soort === "SUPPLIER" || sp.soort === "SUBCONTRACTOR" ? { type: sp.soort } : {}),
+    ...(enumValues<SupplierType>(sp.soort, ["SUPPLIER", "SUBCONTRACTOR"]).length
+      ? { type: { in: enumValues<SupplierType>(sp.soort, ["SUPPLIER", "SUBCONTRACTOR"]) } }
+      : {}),
     ...(sp.kritisch === "ja" ? { critical: true } : sp.kritisch === "nee" ? { critical: false } : {}),
-    ...(sp.oordeel && ["NEW", "APPROVED", "CONDITIONAL", "REJECTED"].includes(sp.oordeel) ? { status: sp.oordeel as never } : {}),
+    ...(enumValues<SupplierStatus>(sp.oordeel, ["NEW", "APPROVED", "CONDITIONAL", "REJECTED"]).length
+      ? { status: { in: enumValues<SupplierStatus>(sp.oordeel, ["NEW", "APPROVED", "CONDITIONAL", "REJECTED"]) } }
+      : {}),
     ...(sp.actief === "alle" ? {} : sp.actief === "nee" ? { active: false } : { active: true }),
   };
   const [suppliersAll, disciplines] = await Promise.all([
@@ -89,7 +96,7 @@ export default async function SupplierRegisterPage({ searchParams }: { searchPar
             <input name="q" defaultValue={sp.q} className="input w-48" placeholder="Naam, product…" />
           </Field>
           <Field label="Soort">
-            <Select name="soort" options={options(SUPPLIER_TYPE_LABEL)} defaultValue={sp.soort} placeholder="Alle" />
+            <MultiSelect name="soort" options={options(SUPPLIER_TYPE_LABEL)} defaultValue={sp.soort} placeholder="Alle" />
           </Field>
           <Field label="Kritisch">
             <Select
@@ -103,7 +110,7 @@ export default async function SupplierRegisterPage({ searchParams }: { searchPar
             />
           </Field>
           <Field label="Laatste oordeel">
-            <Select name="oordeel" options={options(SUPPLIER_STATUS_LABEL)} defaultValue={sp.oordeel} placeholder="Alle" />
+            <MultiSelect name="oordeel" options={options(SUPPLIER_STATUS_LABEL)} defaultValue={sp.oordeel} placeholder="Alle" />
           </Field>
           <Field label="Certificaten">
             <Select

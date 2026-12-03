@@ -38,5 +38,5 @@ test("parseNumber, categorie en status uit tekst", () => {
 
 test("objectiveWhere: standaard alleen lopende doelstellingen", () => {
   assert.deepEqual(objectiveWhere({}), { AND: [{ active: true, status: { notIn: ["ACHIEVED", "NOT_ACHIEVED", "PARTIAL", "CANCELLED"] } }] });
-  assert.deepEqual(objectiveWhere({ status: "alle", categorie: "SAFETY" }), { AND: [{ category: "SAFETY" }] });
+  assert.deepEqual(objectiveWhere({ status: "alle", categorie: "SAFETY" }), { AND: [{ category: { in: ["SAFETY"] } }] });
 });

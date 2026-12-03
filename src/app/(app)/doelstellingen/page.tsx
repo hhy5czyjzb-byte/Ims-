@@ -9,13 +9,14 @@ import { OBJECTIVE_CATEGORY_CLASS, OBJECTIVE_CATEGORY_LABEL, OBJECTIVE_STATUS_CL
 import { smartCheck, BAD, FINAL_STATUSES, GOOD, STATUS_COLOR, STATUS_ORDER, WARN, objectiveDisplayCode, objectiveProgress } from "@/lib/objectives";
 import { objectiveWhere, type ObjectiveSearch } from "@/lib/objective-filters";
 import { getObjectiveLookups } from "@/lib/objective-data";
-import { Badge, Disclosure, EmptyState, Field, ProgressBar, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field, ProgressBar } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { ChartCard, SegmentBar } from "@/components/charts";
 import { ObjectiveForm } from "@/components/objective-form";
 import { SmartBadge } from "@/components/smart-badge";
 import { createObjective } from "./actions";
 import { Filters } from "@/components/mobile-filters";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Doelstellingen" };
 
@@ -164,23 +165,22 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
             <input name="q" defaultValue={sp.q} className="input w-48" placeholder="Doelstelling, indicator…" />
           </Field>
           <Field label="Categorie">
-            <Select name="categorie" options={options(OBJECTIVE_CATEGORY_LABEL)} defaultValue={sp.categorie} placeholder="Alle" />
+            <MultiSelect name="categorie" options={options(OBJECTIVE_CATEGORY_LABEL)} defaultValue={sp.categorie} placeholder="Alle" />
           </Field>
           <Field label="Status">
-            <select name="status" defaultValue={sp.status ?? "lopend"} className="input">
-              <option value="lopend">Lopend</option>
-              <option value="aandacht">Aandacht nodig of achter</option>
-              <option value="afgerond">Afgerond (behaald / deels / niet)</option>
-              {options(OBJECTIVE_STATUS_LABEL).map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-              <option value="alle">Alle</option>
-            </select>
+            <MultiSelect
+              name="status"
+              options={[
+                { value: "lopend", label: "Lopend" },
+                { value: "aandacht", label: "Aandacht nodig of achter" },
+                { value: "afgerond", label: "Afgerond (behaald / deels / niet)" },
+                ...options(OBJECTIVE_STATUS_LABEL),
+              ]}
+              defaultValue={(sp.status ?? "lopend") === "alle" ? "" : (sp.status ?? "lopend")}
+            />
           </Field>
           <Field label="Eigenaar">
-            <Select
+            <MultiSelect
               name="eigenaar"
               options={[{ value: "mij", label: "Mijn doelstellingen" }, ...lookups.users]}
               defaultValue={sp.eigenaar}
@@ -188,10 +188,10 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
             />
           </Field>
           <Field label="Bedrijfsonderdeel">
-            <Select name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Norm">
-            <Select name="norm" options={lookups.norms} defaultValue={sp.norm} placeholder="Alle" />
+            <MultiSelect name="norm" options={lookups.norms} defaultValue={sp.norm} placeholder="Alle" />
           </Field>
           <Field label="Deadline in jaar">
             <input name="jaar" defaultValue={sp.jaar} inputMode="numeric" className="input w-24" placeholder="Alle" />

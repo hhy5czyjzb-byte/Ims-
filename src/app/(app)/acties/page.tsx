@@ -9,13 +9,14 @@ import { formatDate, isOverdue } from "@/lib/format";
 import { actionOrigin } from "@/lib/action-origin";
 import { actionOriginInclude, actionWhere, type ActionSearch } from "@/lib/action-filters";
 import { ACTION_KIND_LABEL, ACTION_PRIORITY_LABEL, ACTION_SOURCE_LABEL, ACTION_STATUS_CLASS, ACTION_STATUS_LABEL, options } from "@/lib/labels";
-import { Badge, Disclosure, EmptyState, Field, Select } from "@/components/ui";
+import { Badge, Disclosure, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { FindingOverview } from "@/components/finding-overview";
 import { BarList, ChartCard, Columns, lastMonths, monthKey, SegmentBar } from "@/components/charts";
 import { ActionForm } from "@/components/action-form";
 import { createAction } from "./actions";
 import { Filters } from "@/components/mobile-filters";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Acties" };
 
@@ -168,29 +169,28 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
             <input name="q" defaultValue={sp.q} className="input w-48" placeholder="Actie, nr., eigenaar…" />
           </Field>
           <Field label="Status">
-            <select name="status" defaultValue={status} className="input">
-              <option value="lopend">Lopend (open + in uitvoering)</option>
-              <option value="verlopen">Deadline verstreken</option>
-              <option value="week">Deadline binnen 7 dagen</option>
-              {options(ACTION_STATUS_LABEL).map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-              <option value="alle">Alle</option>
-            </select>
+            <MultiSelect
+              name="status"
+              options={[
+                { value: "lopend", label: "Lopend (open + in uitvoering)" },
+                { value: "verlopen", label: "Deadline verstreken" },
+                { value: "week", label: "Deadline binnen 7 dagen" },
+                ...options(ACTION_STATUS_LABEL),
+              ]}
+              defaultValue={status === "alle" ? "" : status}
+            />
           </Field>
           <Field label="Bron">
-            <Select name="bron" options={options(ACTION_SOURCE_LABEL)} defaultValue={sp.bron} placeholder="Alle" />
+            <MultiSelect name="bron" options={options(ACTION_SOURCE_LABEL)} defaultValue={sp.bron} placeholder="Alle" />
           </Field>
           <Field label="Soort">
-            <Select name="soort" options={options(ACTION_KIND_LABEL)} defaultValue={sp.soort} placeholder="Alle" />
+            <MultiSelect name="soort" options={options(ACTION_KIND_LABEL)} defaultValue={sp.soort} placeholder="Alle" />
           </Field>
           <Field label="Prioriteit">
-            <Select name="prio" options={options(ACTION_PRIORITY_LABEL)} defaultValue={sp.prio} placeholder="Alle" />
+            <MultiSelect name="prio" options={options(ACTION_PRIORITY_LABEL)} defaultValue={sp.prio} placeholder="Alle" />
           </Field>
           <Field label="Eigenaar">
-            <Select
+            <MultiSelect
               name="eigenaar"
               options={[{ value: "mij", label: "Mijn acties" }, { value: "geen", label: "Zonder eigenaar" }, ...lookups.users]}
               defaultValue={sp.eigenaar}
@@ -198,10 +198,10 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
             />
           </Field>
           <Field label="Bedrijfsonderdeel">
-            <Select name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Vestiging">
-            <Select name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />
+            <MultiSelect name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />
           </Field>
           <button className="btn-secondary">Filteren</button>
           <Link href="/acties" className="btn-link self-center">

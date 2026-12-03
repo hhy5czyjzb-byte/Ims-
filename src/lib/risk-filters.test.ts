@@ -11,7 +11,12 @@ test("csvField: escapen en formule-injectie voorkomen", () => {
 });
 
 test("riskWhere: standaard zonder afgesloten items, onbekende waarden genegeerd", () => {
-  assert.deepEqual(riskWhere({}), { status: { not: "CLOSED" } });
+  assert.deepEqual(riskWhere({}), { AND: [{ status: { not: "CLOSED" } }] });
   assert.deepEqual(riskWhere({ status: "alle", soort: "x", categorie: "y" }), {});
-  assert.deepEqual(riskWhere({ status: "OPEN", soort: "RISK" }), { type: "RISK", status: "OPEN" });
+  assert.deepEqual(riskWhere({ status: "OPEN", soort: "RISK" }), { AND: [{ status: "OPEN" }], type: { in: ["RISK"] } });
+  // Meerdere keuzes: een van de keuzes.
+  assert.deepEqual(riskWhere({ status: "OPEN|CONTROLLED", discipline: "d1|d2" }), {
+    AND: [{ OR: [{ status: "OPEN" }, { status: "CONTROLLED" }] }],
+    disciplines: { some: { id: { in: ["d1", "d2"] } } },
+  });
 });

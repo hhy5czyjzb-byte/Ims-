@@ -7,9 +7,9 @@ test("aspectWhere: standaard actief, onbekende waarden genegeerd, filters gecomb
   assert.deepEqual(aspectWhere({ type: "x", prio: "y", significant: "z", actief: "alle" }, "u1"), {});
   assert.deepEqual(aspectWhere({ bu: "Beton", prio: "HIGH", werking: "ja", soort: "kans", eigenaar: "mij", co2: "ja" }, "u1").AND, [
     { active: true },
-    { businessUnit: "Beton" },
+    { businessUnit: { in: ["Beton"] } },
     { inOperation: true },
-    { priority: "HIGH" },
+    { priority: { in: ["HIGH"] } },
     { opportunity: true },
     { ownerId: "u1" },
     { co2Relevant: true },
@@ -22,6 +22,7 @@ test("aspectMatches: risiconiveau en signaal", () => {
   assert.equal(aspectMatches({}, a), true);
   assert.equal(aspectMatches({ niveau: "medium" }, a), true);
   assert.equal(aspectMatches({ niveau: "low" }, a), false);
+  assert.equal(aspectMatches({ niveau: "low|medium" }, a), true);
   assert.equal(aspectMatches({ niveau: "hoog+" }, a), false);
   assert.equal(aspectMatches({ signaal: "ja" }, a), true);
   assert.equal(aspectMatches({ signaal: "lower" }, a), true);

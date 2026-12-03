@@ -28,6 +28,7 @@ import { getSignificanceRule } from "@/lib/aspect-settings";
 import { describeSignificanceRule } from "@/lib/aspects";
 import { Filters } from "@/components/mobile-filters";
 import { richToPlain } from "@/lib/rich-text";
+import { MultiSelect } from "@/components/multi-select";
 
 export const metadata = { title: "Milieuaspecten" };
 
@@ -169,22 +170,22 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
             <input name="q" defaultValue={sp.q} className="input w-48" placeholder="Nr., aspect, maatregel…" />
           </Field>
           <Field label="Bedrijfsonderdeel">
-            <Select name="bu" options={list(suggestions.businessUnits)} defaultValue={sp.bu} placeholder="Alle" />
+            <MultiSelect name="bu" options={list(suggestions.businessUnits)} defaultValue={sp.bu} placeholder="Alle" />
           </Field>
           <Field label="Locatie">
-            <Select name="locatie" options={list(suggestions.locations)} defaultValue={sp.locatie} placeholder="Alle" className="max-w-56" />
+            <MultiSelect name="locatie" options={list(suggestions.locations)} defaultValue={sp.locatie} placeholder="Alle" className="max-w-56" />
           </Field>
           <Field label="Activiteit">
-            <Select name="activiteit" options={list(suggestions.activities)} defaultValue={sp.activiteit} placeholder="Alle" className="max-w-56" />
+            <MultiSelect name="activiteit" options={list(suggestions.activities)} defaultValue={sp.activiteit} placeholder="Alle" className="max-w-56" />
           </Field>
           <Field label="Thema">
-            <Select name="thema" options={list(suggestions.themes)} defaultValue={sp.thema} placeholder="Alle" />
+            <MultiSelect name="thema" options={list(suggestions.themes)} defaultValue={sp.thema} placeholder="Alle" />
           </Field>
           <Field label="Contextfactor">
-            <Select name="context" options={list(suggestions.contextFactors)} defaultValue={sp.context} placeholder="Alle" className="max-w-56" />
+            <MultiSelect name="context" options={list(suggestions.contextFactors)} defaultValue={sp.context} placeholder="Alle" className="max-w-56" />
           </Field>
           <Field label="Prio">
-            <Select
+            <MultiSelect
               name="prio"
               options={[...options(ASPECT_PRIORITY_LABEL), { value: "geen", label: "Nog geen prio" }]}
               defaultValue={sp.prio}
@@ -203,7 +204,7 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
             />
           </Field>
           <Field label="Risiconiveau">
-            <Select
+            <MultiSelect
               name="niveau"
               options={[
                 { value: "hoog+", label: "Hoog of zeer hoog" },
@@ -215,7 +216,7 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
             />
           </Field>
           <Field label="Signaal">
-            <Select
+            <MultiSelect
               name="signaal"
               options={[
                 { value: "ja", label: "Prio ≠ risico" },
@@ -238,7 +239,7 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
             />
           </Field>
           <Field label="Type">
-            <Select name="type" options={options(ASPECT_SITE_TYPE_LABEL)} defaultValue={sp.type} placeholder="Alle" />
+            <MultiSelect name="type" options={options(ASPECT_SITE_TYPE_LABEL)} defaultValue={sp.type} placeholder="Alle" />
           </Field>
           <Field label="Locatie in werking">
             <Select
@@ -252,7 +253,7 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
             />
           </Field>
           <Field label="Eigenaar">
-            <Select
+            <MultiSelect
               name="eigenaar"
               options={[{ value: "mij", label: "Mijn aspecten" }, ...list(suggestions.owners)]}
               defaultValue={sp.eigenaar}
@@ -260,10 +261,10 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
             />
           </Field>
           <Field label="Herkomst">
-            <Select name="herkomst" options={list(origins)} defaultValue={sp.herkomst} placeholder="Alle" />
+            <MultiSelect name="herkomst" options={list(origins)} defaultValue={sp.herkomst} placeholder="Alle" />
           </Field>
           <Field label="Proces">
-            <Select
+            <MultiSelect
               name="proces"
               options={processes.map((p) => ({ value: p.id, label: p.name }))}
               defaultValue={sp.proces}

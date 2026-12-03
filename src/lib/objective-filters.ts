@@ -1,5 +1,6 @@
 import type { ObjectiveCategory, ObjectiveStatus, Prisma } from "@prisma/client";
 import { OBJECTIVE_CATEGORY_LABEL, OBJECTIVE_STATUS_LABEL } from "@/lib/labels";
+import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
 export type ObjectiveSearch = {
   q?: string;
@@ -16,19 +17,38 @@ export type ObjectiveSearch = {
 /** Filters van de doelstellingen (gedeeld met de export); voorwaarden in AND. */
 export function objectiveWhere(sp: ObjectiveSearch, userId?: string, now = new Date()): Prisma.ObjectiveWhereInput {
   const and: Prisma.ObjectiveWhereInput[] = [];
-  const status = sp.status ?? "lopend";
-  if (status === "lopend") and.push({ active: true, status: { notIn: ["ACHIEVED", "NOT_ACHIEVED", "PARTIAL", "CANCELLED"] } });
-  else if (status === "afgerond") and.push({ status: { in: ["ACHIEVED", "NOT_ACHIEVED", "PARTIAL"] } });
-  else if (status === "aandacht") and.push({ active: true, status: { in: ["AT_RISK", "OFF_TRACK"] } });
-  else if (status in OBJECTIVE_STATUS_LABEL) and.push({ status: status as ObjectiveStatus });
-  if (sp.categorie && sp.categorie in OBJECTIVE_CATEGORY_LABEL) and.push({ category: sp.categorie as ObjectiveCategory });
-  if (sp.eigenaar === "mij" && userId) and.push({ ownerId: userId });
-  else if (sp.eigenaar) and.push({ ownerId: sp.eigenaar });
-  if (sp.discipline) and.push({ disciplineId: sp.discipline });
-  if (sp.norm) and.push({ norms: { some: { id: sp.norm } } });
-  const year = Number(sp.jaar);
-  if (Number.isInteger(year) && year > 2000 && year < 2100)
-    and.push({ deadline: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) } });
+  // Meerdere keuzes per filter ("|") = een van de keuzes.
+  const status = anyOf<Prisma.ObjectiveWhereInput>(
+    filterValues(sp.status ?? "lopend").map((s) =>
+      s === "lopend"
+        ? { active: true, status: { notIn: ["ACHIEVED", "NOT_ACHIEVED", "PARTIAL", "CANCELLED"] } }
+        : s === "afgerond"
+          ? { status: { in: ["ACHIEVED", "NOT_ACHIEVED", "PARTIAL"] } }
+          : s === "aandacht"
+            ? { active: true, status: { in: ["AT_RISK", "OFF_TRACK"] } }
+            : s in OBJECTIVE_STATUS_LABEL
+              ? { status: s as ObjectiveStatus }
+              : null,
+    ),
+  );
+  if (status) and.push(status);
+  const categories = enumValues<ObjectiveCategory>(sp.categorie, OBJECTIVE_CATEGORY_LABEL);
+  if (categories.length) and.push({ category: { in: categories } });
+  const owners = filterValues(sp.eigenaar)
+    .map((o) => (o === "mij" ? userId : o))
+    .filter((o): o is string => !!o);
+  if (owners.length) and.push({ ownerId: { in: owners } });
+  const disciplines = filterValues(sp.discipline);
+  if (disciplines.length) and.push({ disciplineId: { in: disciplines } });
+  const norms = filterValues(sp.norm);
+  if (norms.length) and.push({ norms: { some: { id: { in: norms } } } });
+  const years = anyOf<Prisma.ObjectiveWhereInput>(
+    filterValues(sp.jaar)
+      .map(Number)
+      .filter((y) => Number.isInteger(y) && y > 2000 && y < 2100)
+      .map((y) => ({ deadline: { gte: new Date(Date.UTC(y, 0, 1)), lt: new Date(Date.UTC(y + 1, 0, 1)) } })),
+  );
+  if (years) and.push(years);
   if (sp.toetsing === "verlopen")
     and.push({ active: true, nextReviewDate: { lt: now }, status: { notIn: ["ACHIEVED", "NOT_ACHIEVED", "PARTIAL", "CANCELLED"] } });
   if (sp.q) {
