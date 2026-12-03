@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { auditCode, cycleCell, cycleSummary, findingCode, type ChecklistHit } from "./audit-plan";
+import { auditCode, coveredHits, cycleCell, cycleSummary, findingCode, type ChecklistHit } from "./audit-plan";
 
 const hit = (status: ChecklistHit["audit"]["status"], date: string, result: ChecklistHit["result"] = "CONFORM", id = "a1"): ChecklistHit => ({
   result,
@@ -27,6 +27,37 @@ test("cycleCell: afgerond wint van gepland in hetzelfde jaar", () => {
     c.audits.map((a) => a.id),
     ["a1"],
   );
+});
+
+test("coveredHits: paragraaf uit het rapport telt als getoetst bij een afgeronde audit", () => {
+  const done = hit("COMPLETED", "2025-05-02").audit;
+  const future = { ...hit("PLANNED", "2027-05-01").audit, id: "a2" };
+  assert.equal(cycleCell(coveredHits([done]), 2025).state, "assessed");
+  assert.equal(cycleCell(coveredHits([future]), 2027).state, "planned");
+  assert.equal(cycleCell(coveredHits([done]), 2026).state, "none");
+});
+
+test("cycleCell: projectie (P) uit het auditprogramma telt als gepland", () => {
+  const marks = [
+    { code: "S", year: 2027, quarter: 2 },
+    { code: "P1", year: 2027, quarter: 1 },
+    { code: "S", year: 2027, quarter: 2 },
+    { code: "S", year: 2028, quarter: 2 },
+  ];
+  const c = cycleCell([], 2027, marks);
+  assert.equal(c.state, "planned");
+  assert.deepEqual(
+    c.marks.map((m) => `${m.code} Q${m.quarter}`),
+    ["P1 Q1", "S Q2"],
+  );
+  assert.equal(cycleCell([], 2029, marks).state, "none");
+  // een afgeronde audit in hetzelfde jaar wint van de projectie
+  assert.equal(cycleCell([hit("COMPLETED", "2027-03-01")], 2027, marks).state, "assessed");
+});
+
+test("cycleSummary telt projecties mee als gepland", () => {
+  const s = cycleSummary([[hit("COMPLETED", "2025-05-01")], [], []], 2025, [[], [{ code: "S", year: 2027, quarter: 2 }], []]);
+  assert.deepEqual({ ...s, pct: Math.round(s.pct) }, { total: 3, assessed: 1, planned: 1, uncovered: 1, pct: 33 });
 });
 
 test("cycleSummary telt per eis over 3 jaar", () => {

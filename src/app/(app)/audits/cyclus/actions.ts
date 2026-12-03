@@ -971,7 +971,15 @@ export async function importAuditProgramV2(input: unknown): Promise<{ error?: st
       }
       for (const [code, set] of auditReqs) {
         const auditId = await ensureAudit(code);
-        await prisma.audit.update({ where: { id: auditId }, data: { coveredRequirements: { connect: [...set].map((id) => ({ id })) } } });
+        // De audit hoort ook bij de normen van de getoetste paragrafen (zichtbaar bij de audit en in 'Audits in deze cyclus').
+        const auditNormIds = [...new Set([...set].map((id) => reqs.find((r) => r.id === id)?.normId).filter((x): x is string => !!x))];
+        await prisma.audit.update({
+          where: { id: auditId },
+          data: {
+            coveredRequirements: { connect: [...set].map((id) => ({ id })) },
+            norms: { connect: auditNormIds.map((id) => ({ id })) },
+          },
+        });
       }
       settings.coverage = { requirementIds: ids, notes };
     }
