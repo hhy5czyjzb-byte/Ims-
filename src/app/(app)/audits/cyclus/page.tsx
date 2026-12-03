@@ -15,6 +15,7 @@ import {
   quarterLabel,
   quarterMid,
   quarterOf,
+  openMarks,
   weakestUnit,
   type CycleStateKind,
   type Quarter,
@@ -120,11 +121,14 @@ export default async function AuditProgramPage({
     // Audit over meerdere onderdelen: de basis is het onderdeel dat het langst geleden is geaudit.
     const basis = weakestUnit(unitsOf(it.id));
     const basisAudit = basis ? [{ status: "COMPLETED" as const, plannedDate: quarterMid(basis.unit.last!), completedDate: quarterMid(basis.unit.last!) }] : [];
+    // Een geplande of uitgevoerde audit vervangt de P (projectie) in hetzelfde jaar.
+    const marks = openMarks(it.marks, it.audits.map(auditQuarter));
     return {
       ...it,
+      marks,
       label: it.code ? `${it.code} · ${it.name}` : it.name,
       basis,
-      state: cycleState(it.frequencyMonths, [...it.audits, ...basisAudit], it.marks, today),
+      state: cycleState(it.frequencyMonths, [...it.audits, ...basisAudit], marks, today),
     };
   });
   const count = (k: CycleStateKind[]) => rows.filter((r) => k.includes(r.state.kind)).length;
@@ -681,10 +685,12 @@ export default async function AuditProgramPage({
           )}
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton action={planProgramAudit.bind(null, cellItem.id, cell.year, cell.quarter)} label={`Audit inplannen in ${quarterLabel(cell)}`} />
-            <ActionButton
-              action={toggleProgramMark.bind(null, cellItem.id, cell.year, cell.quarter)}
-              label={cellMarked ? "Gepland (P) weghalen" : "Alleen als gepland (P) markeren"}
-            />
+            {cellAudits.length === 0 && (
+              <ActionButton
+                action={toggleProgramMark.bind(null, cellItem.id, cell.year, cell.quarter)}
+                label={cellMarked ? "Gepland (P) weghalen" : "Alleen als gepland (P) markeren"}
+              />
+            )}
           </div>
           {linkable.length > 0 && (
             <Form action={linkProgramAudit.bind(null, cellItem.id)} className="mt-3 flex flex-wrap items-end gap-2">
@@ -704,8 +710,8 @@ export default async function AuditProgramPage({
             </Form>
           )}
           <p className="mt-2 text-xs text-neutral-500">
-            Inplannen maakt een geplande audit aan voor dit onderdeel (titel, soort en uitvoerder overgenomen) en opent die, zodat je hem verder kunt invullen
-            of meer onderdelen kunt aanvinken.
+            Inplannen maakt een geplande audit aan (titel, soort en uitvoerder overgenomen) en opent die, zodat je hem verder kunt invullen of meer onderdelen
+            kunt aanvinken. Een geplande of uitgevoerde audit vervangt de P in hetzelfde jaar, ook als hij in een ander kwartaal valt.
           </p>
         </section>
       )}

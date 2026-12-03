@@ -312,3 +312,19 @@ export function weakestUnit<T extends { last: Quarter | null }>(units: T[]): { u
 
 /** Hoe vaak een audit met deze frequentie in een cyclus van 3 jaar voorkomt (zonder frequentie: 1×). */
 export const timesPerCycle = (months: number | null | undefined) => (months ? Math.max(1, Math.round(36 / months)) : 1);
+
+/**
+ * Geplande kwartalen (P/projecties) die nog open staan. Een audit van dit onderdeel (gepland of uitgevoerd) vervangt de
+ * dichtstbijzijnde P in hetzelfde jaar, ook als de audit in een ander kwartaal valt. Wordt de audit geannuleerd of
+ * losgekoppeld, dan staat de P er weer.
+ */
+export function openMarks<T extends Quarter>(marks: T[], audits: Quarter[]): T[] {
+  const left = [...marks];
+  for (const a of [...audits].sort((x, y) => qIndex(x) - qIndex(y))) {
+    const same = left.filter((m) => m.year === a.year);
+    if (!same.length) continue;
+    const best = same.reduce((b, m) => (Math.abs(qIndex(m) - qIndex(a)) < Math.abs(qIndex(b) - qIndex(a)) ? m : b));
+    left.splice(left.indexOf(best), 1);
+  }
+  return left;
+}
