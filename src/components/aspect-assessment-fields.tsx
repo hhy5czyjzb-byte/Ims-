@@ -16,6 +16,7 @@ import {
   prioritySignal,
   type SignificanceRule,
 } from "@/lib/aspects";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Prio = "HIGH" | "MEDIUM" | "LOW" | "";
 export type AssessmentDefaults = {
@@ -127,12 +128,12 @@ export function AspectAssessmentFields({
           <span className="mb-1 block text-xs text-neutral-600">
             Onderbouwing prio {signal && <span className="font-semibold text-amber-700">— {PRIORITY_SIGNAL_LABEL[signal].toLowerCase()}</span>}
           </span>
-          <textarea
+          <RichTextarea
             rows={1}
             name="priorityRationale"
             maxLength={5000}
             defaultValue={defaults?.priorityRationale ?? ""}
-            className="input"
+
             placeholder={signal ? "Waarom wijkt de prio af van het risiconiveau?" : ""}
           />
         </label>

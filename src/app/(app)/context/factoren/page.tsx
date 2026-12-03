@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { ContextNav } from "@/components/context-nav";
 import { ContextFactorForm } from "@/components/context-factor-form";
 import { createFactor } from "../actions";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Contextfactoren" };
 
@@ -78,7 +79,7 @@ export default async function ContextFactorsPage() {
                             )}
                           </td>
                           <td className="text-xs">{f.character ?? "—"}</td>
-                          <td className="text-xs">{f.ambition ?? "—"}</td>
+                          <RichText as="td" className="text-xs" text={f.ambition} empty="—" />
                           <td className="text-right tabular-nums">
                             <Link href={`/risicos?context=${encodeURIComponent(f.name)}&soort=RISK`}>{l.risks}</Link>
                             {l.strategic > 0 && <div className="text-xs text-neutral-500">{l.strategic} ★</div>}

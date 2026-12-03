@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { createProcess } from "./actions";
 import { Form } from "@/components/form";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export const metadata = { title: "Processen" };
 
@@ -59,7 +60,7 @@ export default async function ProcessesPage() {
                 <Select name="ownerId" options={lookups.users} placeholder="— Kies —" />
               </Field>
               <Field label="Doel van het proces" className="md:col-span-3">
-                <textarea name="purpose" rows={2} className="input" />
+                <RichTextarea name="purpose" rows={2} />
               </Field>
               <input type="hidden" name="sortOrder" value="0" />
               <div className="md:col-span-3">

@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { PLAN_GROUPS } from "@/lib/co2";
 import { ACTION_STATUS_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 const num = (v: unknown) => (v === null || v === undefined ? "" : String(v).replace(".", ","));
@@ -25,7 +26,7 @@ export function Co2MeasureForm({
   const c = action?.co2Measure;
   const t = (name: keyof ActionCo2, label: string, span = "md:col-span-2", rows = 2) => (
     <Field label={label} className={span}>
-      <textarea name={name} rows={rows} defaultValue={(c?.[name] as string | null) ?? ""} className="input" />
+      <RichTextarea name={name} rows={rows} defaultValue={(c?.[name] as string | null) ?? ""} />
     </Field>
   );
   return (
@@ -44,7 +45,7 @@ export function Co2MeasureForm({
         </select>
       </Field>
       <Field label="Toelichting maatregel" className="md:col-span-4">
-        <textarea name="description" rows={2} defaultValue={action?.description ?? ""} className="input" />
+        <RichTextarea name="description" rows={2} defaultValue={action?.description ?? ""} />
       </Field>
       <Field label="Reductie op de emissiestroom (%)" hint="Zoals in 'PVA - berekening doelstelling'; de app rekent de verwachte reductie in ton uit.">
         <input name="reductionPct" inputMode="decimal" defaultValue={num(c?.reductionPct)} className="input" placeholder="bijv. 1,8" />

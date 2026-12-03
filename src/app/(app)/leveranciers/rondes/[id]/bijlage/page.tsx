@@ -14,6 +14,8 @@ import { roundMatrix } from "@/lib/supplier-export";
 import { PageHeader } from "@/components/page-header";
 import { SupplierNav } from "../../../nav";
 import { VerdictBadge } from "../../../parts";
+import { RichText } from "@/components/rich-text";
+import { richToPlain } from "@/lib/rich-text";
 
 export const metadata = { title: "Bijlage leveranciersbeoordeling" };
 
@@ -122,7 +124,7 @@ export default async function RoundAppendixPage({ params }: { params: Promise<{ 
                         {r.proposed ? ` (voorstel: ${SUPPLIER_STATUS_LABEL[r.proposed].toLowerCase()})` : ""}
                       </span>
                     )}
-                    {r.verdictReason && <div className="text-neutral-500">Reden: {r.verdictReason}</div>}
+                    {r.verdictReason && <div className="text-neutral-500">Reden: {richToPlain(r.verdictReason)}</div>}
                   </td>
                 </tr>
               ))}
@@ -170,7 +172,7 @@ export default async function RoundAppendixPage({ params }: { params: Promise<{ 
                       {n.code} {n.description}
                     </td>
                     <td className={`text-center font-semibold ${CELL_CLASS[n.value] ?? ""}`}>{n.value}</td>
-                    <td className="whitespace-pre-line">{n.note}</td>
+                    <RichText as="td" text={n.note} />
                   </tr>
                 ))}
               </tbody>

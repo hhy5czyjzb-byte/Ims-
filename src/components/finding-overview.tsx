@@ -9,6 +9,7 @@ import { BarList, ChartCard, Columns, SegmentBar, lastMonths, monthKey } from "@
 import { Filters } from "@/components/mobile-filters";
 import { activeFindingFilters, findingWhere, type FindingSearch } from "@/lib/finding-filters";
 import { compareRequirementFlat } from "@/lib/lookups";
+import { shortText } from "@/lib/rich-text";
 
 const COLORS = { open: "#f2c12e", done: "#3fa34d", bad: "#e30613", none: "#a3a3a3" };
 
@@ -163,7 +164,7 @@ export async function FindingOverview({ search }: { search: FindingSearch }) {
               {reqOptions.map((r) => (
                 <option key={r.id} value={r.id}>
                   {search.norm ? "" : `${r.norm.code} `}
-                  {r.clause} {r.title.length > 60 ? `${r.title.slice(0, 60)}…` : r.title}
+                  {r.clause} {shortText(r.title, 60)}
                 </option>
               ))}
             </select>
@@ -210,7 +211,7 @@ export async function FindingOverview({ search }: { search: FindingSearch }) {
                     </td>
                     <td>
                       <Link href={href} className="font-medium">
-                        {f.description.length > 140 ? `${f.description.slice(0, 140)}…` : f.description}
+                        {shortText(f.description, 140)}
                       </Link>
                       <div className="text-xs text-neutral-500">
                         {AUDIT_TYPE_SHORT[f.audit.type]} · {f.audit.title} · {formatDate(f.audit.plannedDate)}

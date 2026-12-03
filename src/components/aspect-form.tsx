@@ -8,6 +8,7 @@ import { AspectAssessmentFields } from "@/components/aspect-assessment-fields";
 import { LIFECYCLE_PHASES, LIFECYCLE_SCORE_LABEL, type SignificanceRule } from "@/lib/aspects";
 import { ASPECT_SITE_TYPE_LABEL, SITUATION_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 export type AspectLinkOptions = { processes: Opt[]; risks: Opt[]; legal: Opt[]; requirementGroups: { norm: string; options: Opt[] }[] };
@@ -100,22 +101,22 @@ export function AspectForm({
         <input name="aspect" required maxLength={500} defaultValue={aspect?.aspect} className="input" />
       </Field>
       <Field label="Milieueffect" className="md:col-span-2">
-        <textarea
+        <RichTextarea
           rows={1}
           name="impact"
           maxLength={2000}
           defaultValue={aspect?.impact ?? ""}
-          className="input"
+
           placeholder="Bijv. hinder, bodemverontreiniging"
         />
       </Field>
       <Field label="MBA (Bal)" className="md:col-span-2">
-        <textarea
+        <RichTextarea
           rows={1}
           name="mba"
           maxLength={2000}
           defaultValue={aspect?.mba ?? ""}
-          className="input"
+
           placeholder="Milieubelastende activiteit, bijv. §3.5.11"
         />
       </Field>
@@ -123,18 +124,18 @@ export function AspectForm({
         <input name="contextFactor" list={`ctx-${p}`} maxLength={300} defaultValue={aspect?.contextFactor ?? ""} className="input" />
       </Field>
       <Field label="Wet- en regelgeving (omschrijving)" className="md:col-span-3">
-        <textarea rows={1} name="legalText" maxLength={5000} defaultValue={aspect?.legalText ?? ""} className="input" />
+        <RichTextarea rows={1} name="legalText" maxLength={5000} defaultValue={aspect?.legalText ?? ""} />
       </Field>
       <label className="flex items-center gap-2 self-end pb-2 text-sm">
         <input type="checkbox" name="legalApplies" defaultChecked={aspect?.legalApplies ?? false} /> Wettelijke eis van toepassing
       </label>
       <Field label="Stakeholders" className="md:col-span-3">
-        <textarea
+        <RichTextarea
           rows={1}
           name="stakeholders"
           maxLength={2000}
           defaultValue={aspect?.stakeholders ?? ""}
-          className="input"
+
           placeholder="Bijv. Gemeente, Provincie, Omgeving"
         />
       </Field>
@@ -142,7 +143,7 @@ export function AspectForm({
         <input type="checkbox" name="complaints" defaultChecked={aspect?.complaints ?? false} /> Klachten bekend
       </label>
       <Field label="Voorzieningen / beheersmaatregelen" className="md:col-span-4">
-        <textarea name="controls" rows={2} defaultValue={aspect?.controls ?? ""} className="input" />
+        <RichTextarea name="controls" rows={2} defaultValue={aspect?.controls ?? ""} />
       </Field>
 
       <AspectAssessmentFields
@@ -190,7 +191,7 @@ export function AspectForm({
       </fieldset>
 
       <Field label="Maatregel / doelstelling" className="md:col-span-4">
-        <textarea rows={1} name="measure" maxLength={5000} defaultValue={aspect?.measure ?? ""} className="input" />
+        <RichTextarea rows={1} name="measure" maxLength={5000} defaultValue={aspect?.measure ?? ""} />
       </Field>
       <Field label="Eigenaar (functie)">
         <input name="ownerText" list={`own-${p}`} maxLength={200} defaultValue={aspect?.ownerText ?? ""} className="input" />

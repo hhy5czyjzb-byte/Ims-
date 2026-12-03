@@ -1,6 +1,7 @@
 import type { Supplier } from "@prisma/client";
 import { Field } from "@/components/ui";
 import { SUPPLIER_TYPE_LABEL } from "@/lib/labels";
+import { RichTextarea } from "@/components/rich-textarea";
 
 /** Velden van een leverancier (toevoegen en wijzigen). */
 export function SupplierFields({ s, disciplines }: { s?: Supplier; disciplines: { id: string; name: string }[] }) {
@@ -44,7 +45,7 @@ export function SupplierFields({ s, disciplines }: { s?: Supplier; disciplines: 
         <input name="phone" maxLength={50} defaultValue={s?.phone ?? ""} className="input" />
       </Field>
       <Field label="Opmerkingen" className="md:col-span-2">
-        <textarea rows={1} name="notes" maxLength={2000} defaultValue={s?.notes ?? ""} className="input" />
+        <RichTextarea rows={1} name="notes" maxLength={2000} defaultValue={s?.notes ?? ""} />
       </Field>
     </div>
   );

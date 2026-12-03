@@ -31,6 +31,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { ReportForm } from "@/components/report-form";
 import { createReportAction, deleteReport, setReportStatus, updateReport } from "../actions";
 import { deviationProcessHref } from "@/lib/deviation-process-link";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -78,7 +80,11 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const Info = ({ label, children }: { label: string; children: React.ReactNode }) => (
     <div>
       <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">{label}</div>
-      <div className="mt-0.5 whitespace-pre-line">{children || <span className="text-neutral-400">—</span>}</div>
+      {typeof children === "string" && children.trim() ? (
+        <RichText className="mt-0.5" text={children} />
+      ) : (
+        <div className="mt-0.5 whitespace-pre-line">{children || <span className="text-neutral-400">—</span>}</div>
+      )}
     </div>
   );
 
@@ -194,7 +200,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         <section className="card text-sm">
           <h2 className="mb-2">Analyse en effectiviteit</h2>
           <Info label="Oorzaakanalyse">
-            {r.rootCause}
+            <RichText as="span" text={r.rootCause} />
             {r.rootCauseMethod && <span className="text-xs text-neutral-500"> ({r.rootCauseMethod})</span>}
           </Info>
           {r.causeCategory && <p className="mt-1 text-xs text-neutral-500">Categorie: {r.causeCategory}</p>}
@@ -202,7 +208,12 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             <Info label="Effectiviteit">
               {r.effective === null ? "Nog niet beoordeeld" : r.effective ? "Effectief" : "Niet effectief"}
               {r.effectivenessCheckedAt && ` (${formatDate(r.effectivenessCheckedAt)})`}
-              {r.effectivenessNote && ` — ${r.effectivenessNote}`}
+              {r.effectivenessNote && (
+                <>
+                  {" — "}
+                  <RichText as="span" text={r.effectivenessNote} />
+                </>
+              )}
             </Info>
           </div>
           {r.closingNote && (
@@ -223,7 +234,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
               <Disclosure compact summary="Afwijzen (niet terecht of dubbel)">
                 <Form action={setReportStatus.bind(null, id)} className="space-y-2">
                   <input type="hidden" name="status" value="REJECTED" />
-                  <textarea rows={1} name="closingNote" required maxLength={2000} className="input" placeholder="Waarom wordt de melding afgewezen?" />
+                  <RichTextarea rows={1} name="closingNote" required maxLength={2000} placeholder="Waarom wordt de melding afgewezen?" />
                   <SubmitButton variant="secondary">Afwijzen</SubmitButton>
                 </Form>
               </Disclosure>
@@ -297,10 +308,10 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 className="md:col-span-4"
                 hint={r.rootCause ? "Leeg laten = de oorzaakanalyse van de melding wordt overgenomen." : undefined}
               >
-                <textarea name="rootCause" rows={2} className="input" placeholder={r.rootCause ?? "Welke oorzaak neemt deze maatregel weg?"} />
+                <RichTextarea name="rootCause" rows={2} placeholder={r.rootCause ?? "Welke oorzaak neemt deze maatregel weg?"} />
               </Field>
               <Field label="Toelichting" className="md:col-span-3">
-                <textarea rows={1} name="description" maxLength={5000} className="input" />
+                <RichTextarea rows={1} name="description" maxLength={5000} />
               </Field>
               <div className="md:col-span-4">
                 <SubmitButton variant="secondary">Actie opslaan</SubmitButton>

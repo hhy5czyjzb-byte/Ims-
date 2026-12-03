@@ -25,6 +25,8 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { LegalNav } from "@/components/legal-nav";
 import { createLocationAuditAction, deleteLocationAudit, saveAnswers, setLocationAuditStatus, syncQuestions, updateLocationAudit } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Compliance-audit vestiging" };
 
@@ -126,7 +128,7 @@ export default async function LocationAuditPage({ params }: { params: Promise<{ 
             {audit.location.activities && (
               <>
                 <dt className="text-neutral-500">Activiteiten</dt>
-                <dd className="whitespace-pre-line">{audit.location.activities}</dd>
+                <RichText as="dd" text={audit.location.activities} />
               </>
             )}
             <dt className="text-neutral-500">Datum audit</dt>
@@ -136,7 +138,7 @@ export default async function LocationAuditPage({ params }: { params: Promise<{ 
             {audit.notes && (
               <>
                 <dt className="text-neutral-500">Opmerking</dt>
-                <dd className="whitespace-pre-line">{audit.notes}</dd>
+                <RichText as="dd" text={audit.notes} />
               </>
             )}
             <dt className="text-neutral-500">Vastgelegd</dt>
@@ -228,7 +230,7 @@ export default async function LocationAuditPage({ params }: { params: Promise<{ 
                 <input name="title" required maxLength={300} className="input" />
               </Field>
               <Field label="Toelichting" className="md:col-span-4">
-                <textarea name="description" rows={2} className="input" />
+                <RichTextarea name="description" rows={2} />
               </Field>
               <Field label="Eigenaar">
                 <Select name="ownerId" options={lookups.users} placeholder="— Kies —" />
@@ -260,7 +262,7 @@ export default async function LocationAuditPage({ params }: { params: Promise<{ 
               <input name="auditorText" maxLength={200} defaultValue={audit.auditorText ?? ""} className="input" />
             </Field>
             <Field label="Opmerking" className="md:col-span-3">
-              <textarea name="notes" rows={2} defaultValue={audit.notes ?? ""} className="input" />
+              <RichTextarea name="notes" rows={2} defaultValue={audit.notes ?? ""} />
             </Field>
             <div className="md:col-span-3">
               <SubmitButton>Opslaan</SubmitButton>
@@ -357,16 +359,16 @@ function Checklist({ groups, editable }: { groups: { theme: string; answers: Ans
                     </td>
                     <td>
                       {editable ? (
-                        <textarea
+                        <RichTextarea
                           name={`finding_${a.id}`}
                           defaultValue={a.finding ?? ""}
                           rows={1}
                           maxLength={5000}
-                          className="input py-1.5"
+                          className="py-1.5"
                           aria-label={`Bevinding vraag ${i + 1} ${g.theme}`}
                         />
                       ) : (
-                        <span className="whitespace-pre-line">{a.finding ?? "—"}</span>
+                        <RichText as="span" text={a.finding} empty="—" />
                       )}
                     </td>
                   </tr>

@@ -582,6 +582,7 @@ export default async function AuditProgramPage({
                     kind="textarea"
                     rows={1}
                     defaultValue={editItem.units ?? ""}
+                    plain
                     save={saveProgramItemField.bind(null, editItem.id, "units")}
                     ariaLabel="Onderdelen"
                   />
@@ -591,6 +592,7 @@ export default async function AuditProgramPage({
                     kind="textarea"
                     rows={1}
                     defaultValue={editItem.lastDone ?? ""}
+                    plain
                     save={saveProgramItemField.bind(null, editItem.id, "lastDone")}
                     ariaLabel="Laatst uitgevoerd"
                   />
@@ -600,6 +602,7 @@ export default async function AuditProgramPage({
                     kind="textarea"
                     rows={1}
                     defaultValue={editItem.focus ?? ""}
+                    plain
                     save={saveProgramItemField.bind(null, editItem.id, "focus")}
                     ariaLabel="Aandachtspunten"
                   />
@@ -1024,6 +1027,7 @@ export default async function AuditProgramPage({
                             kind="textarea"
                             rows={1}
                             defaultValue={r.focus ?? ""}
+                            plain
                             save={saveProgramItemField.bind(null, r.id, "focus")}
                             className="py-1 text-sm"
                             ariaLabel="Aandachtspunten"

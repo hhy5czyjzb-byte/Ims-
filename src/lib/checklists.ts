@@ -1,4 +1,5 @@
 import type { FindingClass, QuestionAnswer } from "@prisma/client";
+import { shortText } from "@/lib/rich-text";
 
 /**
  * Eigen checklists (vragenlijsten) voor audits: pure hulpfuncties (getest in checklists.test.ts).
@@ -113,7 +114,7 @@ export function questionOptionGroups(list: { id: string; section: string | null;
     label: g.section ?? "Vragen",
     options: g.items.map((q) => ({
       value: q.id,
-      label: `${q.clause ? `${q.clause} ` : ""}${q.question.length > 140 ? `${q.question.slice(0, 140)}…` : q.question}`,
+      label: `${q.clause ? `${q.clause} ` : ""}${shortText(q.question, 140)}`,
     })),
   }));
 }

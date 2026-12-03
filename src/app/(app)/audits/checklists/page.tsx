@@ -8,6 +8,8 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
 import { copyTemplate, createTemplate, deleteTemplate } from "./actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Checklists" };
 
@@ -58,7 +60,7 @@ export default async function ChecklistsPage() {
                     <Link href={`/audits/checklists/${t.id}`} className="font-medium">
                       {t.name}
                     </Link>
-                    {t.description && <div className="text-xs text-neutral-500">{t.description}</div>}
+                    <RichText className="text-xs text-neutral-500" text={t.description} />
                   </td>
                   <td>{t.norm?.code ?? "—"}</td>
                   <td className="text-right tabular-nums">{t._count.questions}</td>
@@ -97,7 +99,7 @@ export default async function ChecklistsPage() {
               <Select name="normId" options={norms.map((n) => ({ value: n.id, label: n.code }))} placeholder="— Geen —" />
             </Field>
             <Field label="Omschrijving (optioneel)" className="md:col-span-3">
-              <textarea name="description" rows={1} className="input" />
+              <RichTextarea name="description" rows={1} />
             </Field>
             <Field
               label="Vragen (optioneel, je kunt ze ook later toevoegen)"

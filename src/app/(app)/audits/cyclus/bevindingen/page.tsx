@@ -9,6 +9,7 @@ import { Badge, EmptyState, Field, Select } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { CycleNav } from "@/components/cycle-nav";
 import { Filters } from "@/components/mobile-filters";
+import { shortText } from "@/lib/rich-text";
 
 export const metadata = { title: "Terugkerende bevindingen" };
 
@@ -177,7 +178,7 @@ export default async function RecurringFindingsPage({ searchParams }: { searchPa
                               {formatDate(f.auditDate)} · {FINDING_CLASS_SHORT[f.classification]} · {FINDING_STATUS_LABEL[f.status]}
                               {f.audit.title ? ` · ${f.audit.title}` : ` · ${auditCode(f.audit.number)}`}
                             </span>
-                            <div className="text-xs text-neutral-700">{f.description.length > 160 ? `${f.description.slice(0, 160)}…` : f.description}</div>
+                            <div className="text-xs text-neutral-700">{shortText(f.description, 160)}</div>
                           </li>
                         ))}
                       </ul>

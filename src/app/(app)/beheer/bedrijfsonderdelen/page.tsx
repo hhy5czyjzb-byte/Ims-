@@ -9,6 +9,7 @@ import { Form } from "@/components/form";
 import { createMasterData } from "../actions";
 import { BeheerNav } from "../beheer-nav";
 import { DisciplineFields } from "../discipline-fields";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Bedrijfsonderdelen" };
 
@@ -46,7 +47,7 @@ export default async function DisciplinesPage() {
                     {d.name}
                   </Link>
                   {!d.active && <Badge className="ml-2 bg-neutral-100 text-neutral-500">niet actief</Badge>}
-                  {d.description && <span className="block text-xs text-neutral-500">{d.description}</span>}
+                  <RichText as="span" className="block text-xs text-neutral-500" text={d.description} />
                 </td>
                 <td>{d.managerText ?? "—"}</td>
                 <td className="text-xs text-neutral-600">{d.aliases.join(", ") || "—"}</td>

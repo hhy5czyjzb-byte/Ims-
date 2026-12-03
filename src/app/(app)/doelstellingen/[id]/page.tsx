@@ -24,6 +24,8 @@ import { ObjectiveForm } from "@/components/objective-form";
 import { SmartBadge } from "@/components/smart-badge";
 import { createObjectiveAction, deleteObjective, reviewObjective, updateObjective } from "../actions";
 import type { ObjectiveStatus } from "@prisma/client";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Doelstelling" };
 
@@ -92,7 +94,7 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
           <div className="mb-4">
             <SmartBadge o={o} showMissing />
           </div>
-          {o.description && <p className="mb-4 text-sm whitespace-pre-line text-neutral-700">{o.description}</p>}
+          <RichText as="p" className="mb-4 text-sm text-neutral-700" text={o.description} />
           <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-neutral-500">Indicator</dt>
             <dd>{o.indicator ?? "—"}</dd>
@@ -115,7 +117,7 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
             <dt className="text-neutral-500">Afgestemd met</dt>
             <dd>{o.acceptance ?? "—"}</dd>
             <dt className="text-neutral-500">Realistisch omdat</dt>
-            <dd className="whitespace-pre-line">{o.feasibility ?? "—"}</dd>
+            <RichText as="dd" text={o.feasibility} empty="—" />
             <dt className="text-neutral-500">Termijn</dt>
             <dd>
               {o.startDate && `${formatDate(o.startDate)} – `}
@@ -185,7 +187,7 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
                   <input name="date" type="date" className="input" defaultValue={toDateInput(new Date())} max={toDateInput(new Date())} />
                 </Field>
                 <Field label="Toelichting (oorzaak en vervolg)" hint="Verplicht bij aandacht nodig, achter op schema of niet behaald.">
-                  <textarea name="explanation" rows={3} className="input" />
+                  <RichTextarea name="explanation" rows={3} />
                 </Field>
                 <SubmitButton>Beoordeling vastleggen</SubmitButton>
               </Form>
@@ -225,7 +227,7 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
                     <td className="whitespace-nowrap">
                       {r.currentValue !== null ? fmt(n(r.currentValue), o.unit) : r.progressPct !== null ? `${r.progressPct}%` : "—"}
                     </td>
-                    <td className="text-sm whitespace-pre-line">{r.explanation ?? ""}</td>
+                    <RichText as="td" className="text-sm" text={r.explanation} />
                     <td className="text-xs">{r.user?.name ?? "—"}</td>
                   </tr>
                 ))}

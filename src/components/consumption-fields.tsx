@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Carrier = { id: string; name: string; unit: string; defaultScope: number };
 type Equip = { id: string; label: string; defaultCarrierId: string | null };
@@ -145,7 +146,7 @@ export function ConsumptionFields({
       </label>
       <label className="block">
         <span className="label">Omschrijving / factuur</span>
-        <textarea rows={1} name="description" maxLength={1000} defaultValue={defaults?.description ?? ""} className="input" />
+        <RichTextarea rows={1} name="description" maxLength={1000} defaultValue={defaults?.description ?? ""} />
       </label>
     </>
   );

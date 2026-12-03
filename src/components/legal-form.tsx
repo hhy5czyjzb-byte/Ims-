@@ -6,6 +6,7 @@ import { CheckboxPicker } from "@/components/checkbox-picker";
 import { SubmitButton } from "@/components/submit-button";
 import { APPLICABILITY_LABEL, IMPACT_LEVEL_LABEL, IMPLEMENTATION_STATUS_LABEL, LEGAL_CATEGORY_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 
@@ -78,13 +79,13 @@ export function LegalForm({
         <input name="externalRef" maxLength={100} defaultValue={req?.externalRef ?? ""} className="input" />
       </Field>
       <Field label="De eis (wat moet je doen?)" className="md:col-span-4">
-        <textarea name="description" rows={3} defaultValue={req?.description ?? ""} className="input" />
+        <RichTextarea name="description" rows={3} defaultValue={req?.description ?? ""} />
       </Field>
       <Field label="Bewijslast" className="md:col-span-2">
-        <textarea rows={1} name="evidence" maxLength={5000} defaultValue={req?.evidence ?? ""} className="input" placeholder="bijv. metingen, registraties" />
+        <RichTextarea rows={1} name="evidence" maxLength={5000} defaultValue={req?.evidence ?? ""} placeholder="bijv. metingen, registraties" />
       </Field>
       <Field label="Volgende stap" className="md:col-span-2">
-        <textarea rows={1} name="nextStep" maxLength={5000} defaultValue={req?.nextStep ?? ""} className="input" />
+        <RichTextarea rows={1} name="nextStep" maxLength={5000} defaultValue={req?.nextStep ?? ""} />
       </Field>
       <Field label="Eigenaar en frequentie (functie)" className="md:col-span-2">
         <input name="ownerText" maxLength={200} defaultValue={req?.ownerText ?? ""} className="input" placeholder="bijv. BU-directeur Afval, jaarlijks" />

@@ -7,6 +7,7 @@ import { loadCalculation } from "@/lib/co2-calculation";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/page-header";
 import { Co2Nav } from "@/components/co2-nav";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Berekening CO2-footprint" };
 
@@ -303,7 +304,7 @@ export default async function CalculationPage({ searchParams }: { searchParams: 
                           </td>
                           <td className="text-xs">
                             {r.source}
-                            {r.description && <div className="text-neutral-500">{r.description}</div>}
+                            <RichText className="text-neutral-500" text={r.description} />
                             {r.location && <div className="text-neutral-500">{r.location}</div>}
                           </td>
                           <td className="text-xs whitespace-nowrap">

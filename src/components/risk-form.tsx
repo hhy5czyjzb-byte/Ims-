@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { RiskAssessmentFields } from "@/components/risk-assessment-fields";
 import { RISK_CATEGORY_LABEL, RISK_STATUS_LABEL, TREATMENT_STATUS_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 
@@ -70,16 +71,16 @@ export function RiskForm({
         }
       />
       <Field label="Omschrijving" className="md:col-span-4">
-        <textarea name="description" rows={2} defaultValue={risk?.description ?? ""} className="input" />
+        <RichTextarea name="description" rows={2} defaultValue={risk?.description ?? ""} />
       </Field>
       <Field label="Oorzaak" className="md:col-span-2">
-        <textarea name="cause" rows={2} defaultValue={risk?.cause ?? ""} className="input" />
+        <RichTextarea name="cause" rows={2} defaultValue={risk?.cause ?? ""} />
       </Field>
       <Field label="Gevolg" className="md:col-span-2">
-        <textarea name="consequence" rows={2} defaultValue={risk?.consequence ?? ""} className="input" />
+        <RichTextarea name="consequence" rows={2} defaultValue={risk?.consequence ?? ""} />
       </Field>
       <Field label="Beheersmaatregelen (bestaand en gepland)" className="md:col-span-4">
-        <textarea name="measures" rows={3} defaultValue={risk?.measures ?? ""} className="input" />
+        <RichTextarea name="measures" rows={3} defaultValue={risk?.measures ?? ""} />
       </Field>
       <Field label="Eigenaar (functie)" hint="bijv. QHSE, BU-directeur Beton">
         <input name="ownerText" maxLength={200} defaultValue={risk?.ownerText ?? ""} className="input" />
@@ -109,7 +110,7 @@ export function RiskForm({
         <input name="reviewDate" type="date" defaultValue={toDateInput(risk?.reviewDate)} className="input" />
       </Field>
       <Field label="Opmerking" className="md:col-span-2">
-        <textarea rows={1} name="notes" maxLength={2000} defaultValue={risk?.notes ?? ""} className="input" />
+        <RichTextarea rows={1} name="notes" maxLength={2000} defaultValue={risk?.notes ?? ""} />
       </Field>
       <Field label="BU's (leeg = groep / bedrijfsbreed)" className="md:col-span-2" group>
         <CheckboxPicker

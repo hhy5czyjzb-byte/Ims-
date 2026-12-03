@@ -20,6 +20,7 @@ import {
   saveAuditQuestionsAsTemplate,
   updateAuditQuestion,
 } from "../checklists/actions";
+import { RichText } from "@/components/rich-text";
 
 type Q = AuditQuestion & { findings: { id: string; number: number; classification: FindingClass }[] };
 
@@ -96,10 +97,10 @@ export function QuestionList({
                     <tr key={q.id} id={`vraag-${q.id}`} className="scroll-mt-4 align-top">
                       <td className="font-medium tabular-nums">{q.clause ?? ""}</td>
                       <td>
-                        <div className="whitespace-pre-line">{q.question}</div>
+                        <RichText text={q.question} />
                         {q.guidance && (
                           <div className="mt-1.5 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-950">
-                            <span className="font-semibold">Bewijslast:</span> <span className="whitespace-pre-line">{q.guidance}</span>
+                            <span className="font-semibold">Bewijslast:</span> <RichText as="span" text={q.guidance} />
                           </div>
                         )}
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -156,7 +157,7 @@ export function QuestionList({
                             ariaLabel={`Auditbewijs / bevinding ${q.clause ?? ""}`}
                           />
                         ) : (
-                          <span className="text-sm whitespace-pre-line">{q.notes ?? "—"}</span>
+                          <RichText as="span" className="text-sm" text={q.notes} empty="—" />
                         )}
                       </td>
                       <td>
@@ -169,7 +170,7 @@ export function QuestionList({
                             ariaLabel={`Advies / maatregel ${q.clause ?? ""}`}
                           />
                         ) : (
-                          <span className="text-sm whitespace-pre-line">{q.advice ?? ""}</span>
+                          <RichText as="span" className="text-sm" text={q.advice} />
                         )}
                       </td>
                     </tr>

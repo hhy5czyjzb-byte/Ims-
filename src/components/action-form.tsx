@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ACTION_KIND_LABEL, ACTION_PRIORITY_LABEL, ACTION_SOURCE_LABEL, ACTION_STATUS_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
 import { Form } from "@/components/form";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 
@@ -28,7 +29,7 @@ export function ActionForm({
         <input name="title" required maxLength={300} defaultValue={action?.title} className="input" />
       </Field>
       <Field label="Omschrijving" className="md:col-span-4">
-        <textarea name="description" rows={3} defaultValue={action?.description ?? ""} className="input" />
+        <RichTextarea name="description" rows={3} defaultValue={action?.description ?? ""} />
       </Field>
       <Field label="Eigenaar (gebruiker)">
         <Select name="ownerId" options={lookups.users} defaultValue={action?.ownerId} placeholder="— Kies —" />
@@ -47,7 +48,7 @@ export function ActionForm({
         className="md:col-span-4"
         hint="Bij een corrigerende maatregel: welke oorzaak neemt deze maatregel weg? Mag later; nodig om hem op Gereed te zetten. Bij een correctie, taak of verbetering niet nodig."
       >
-        <textarea name="rootCause" rows={2} defaultValue={action?.rootCause ?? ""} className="input" />
+        <RichTextarea name="rootCause" rows={2} defaultValue={action?.rootCause ?? ""} />
       </Field>
       <Field label="Prioriteit">
         <Select name="priority" options={options(ACTION_PRIORITY_LABEL)} defaultValue={action?.priority ?? "MEDIUM"} />
@@ -67,18 +68,18 @@ export function ActionForm({
             <Select name="status" options={options(ACTION_STATUS_LABEL)} defaultValue={action.status} />
           </Field>
           <Field label="Resultaat / evaluatie" className="md:col-span-4">
-            <textarea name="result" rows={3} defaultValue={action.result ?? ""} className="input" />
+            <RichTextarea name="result" rows={3} defaultValue={action.result ?? ""} />
           </Field>
           <Field label="Effectiviteit gecontroleerd op">
             <input name="verifiedAt" type="date" defaultValue={toDateInput(action.verifiedAt)} className="input" />
           </Field>
           <Field label="Uitkomst controle effectiviteit" className="md:col-span-3">
-            <textarea
+            <RichTextarea
               rows={1}
               name="verificationNote"
               maxLength={2000}
               defaultValue={action.verificationNote ?? ""}
-              className="input"
+
               placeholder="Heeft de maatregel gewerkt?"
             />
           </Field>

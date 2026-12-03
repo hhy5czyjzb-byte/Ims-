@@ -9,6 +9,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ContextNav } from "@/components/context-nav";
 import { ObligationFields } from "@/components/stakeholder-forms";
 import { deleteObligation, updateObligation } from "../../../actions";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Verplichting wijzigen" };
 
@@ -37,7 +38,7 @@ export default async function EditObligationPage({ params }: { params: Promise<{
           { href: "/context/stakeholders#verplichtingen", label: "Verplichtingen" },
         ]}
         title={o.stakeholderText}
-        description={o.obligation}
+        description={<RichText text={o.obligation} />}
       />
       <ContextNav />
       <section className="card max-w-5xl">

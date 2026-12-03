@@ -9,6 +9,7 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { LegalNav } from "@/components/legal-nav";
 import { createQuestion, deleteQuestion, updateQuestion } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export const metadata = { title: "Auditvragen" };
 
@@ -158,7 +159,7 @@ function QuestionFields({
         <textarea name="question" required rows={2} maxLength={1000} defaultValue={question?.question} className="input" />
       </Field>
       <Field label="Bewijs om te bekijken" className="md:col-span-2">
-        <textarea rows={1} name="evidenceHint" maxLength={1000} defaultValue={question?.evidenceHint ?? ""} className="input" />
+        <RichTextarea rows={1} name="evidenceHint" maxLength={1000} defaultValue={question?.evidenceHint ?? ""} />
       </Field>
       <Field label="Wettelijke eis" className="md:col-span-2">
         <Select name="legalRequirementId" options={legalOptions} defaultValue={question?.legalRequirementId} placeholder="— Geen —" />

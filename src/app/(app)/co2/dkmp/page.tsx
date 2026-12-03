@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { Co2Nav } from "@/components/co2-nav";
 import { DkmpForm } from "@/components/dkmp-form";
 import { createDkmpItem } from "./actions";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "DKMP" };
 
@@ -75,8 +76,8 @@ export default async function DkmpPage() {
                         {i.requestPeriod ?? "—"} / {i.analysisPeriod ?? "—"}
                         {i.lastCheckedAt && <div className="text-neutral-500">gecontroleerd {formatDate(i.lastCheckedAt)}</div>}
                       </td>
-                      <td className="max-w-64 text-xs">{i.uncertainty ?? "—"}</td>
-                      <td className="max-w-64 text-xs">{i.improvement ?? "—"}</td>
+                      <RichText as="td" className="max-w-64 text-xs" text={i.uncertainty} empty="—" />
+                      <RichText as="td" className="max-w-64 text-xs" text={i.improvement} empty="—" />
                     </tr>
                   ))}
               </tbody>

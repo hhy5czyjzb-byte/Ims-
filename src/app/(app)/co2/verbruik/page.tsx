@@ -14,6 +14,7 @@ import { Co2Nav } from "@/components/co2-nav";
 import { ConsumptionFields } from "@/components/consumption-fields";
 import { createConsumption } from "../actions";
 import { Filters } from "@/components/mobile-filters";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Energieverbruik" };
 
@@ -137,7 +138,7 @@ export default async function ConsumptionPage({ searchParams }: { searchParams: 
                       {r.equipment && <> · {r.equipment.code ?? r.equipment.name}</>}
                     </td>
                     <td className="text-xs text-neutral-600">
-                      {r.description}
+                      <RichText text={r.description} />
                       {r.createdBy && <div className="text-neutral-400">{r.createdBy.name}</div>}
                     </td>
                     <td>

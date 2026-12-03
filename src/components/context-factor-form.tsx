@@ -4,6 +4,7 @@ import { Field, Select } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { CONTEXT_FACTOR_KIND_LABEL, options } from "@/lib/labels";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export function ContextFactorForm({
   factor,
@@ -42,7 +43,7 @@ export function ContextFactorForm({
         </label>
       )}
       <Field label="Wat we ermee willen" className="md:col-span-4">
-        <textarea name="ambition" rows={2} maxLength={2000} defaultValue={factor?.ambition ?? ""} className="input" />
+        <RichTextarea name="ambition" rows={2} maxLength={2000} defaultValue={factor?.ambition ?? ""} />
       </Field>
       <div className="md:col-span-4">
         <SubmitButton>{submitLabel}</SubmitButton>

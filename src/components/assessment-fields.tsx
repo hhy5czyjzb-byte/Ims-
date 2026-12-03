@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { ComplianceStatus } from "@prisma/client";
 import { COMPLIANCE_STATUS_LABEL } from "@/lib/labels";
 import { addMonths } from "@/lib/compliance";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 const CHOICES: ComplianceStatus[] = ["COMPLIANT", "PARTIAL", "NON_COMPLIANT", "NOT_APPLICABLE"];
@@ -59,7 +60,7 @@ export function AssessmentFields({
       </fieldset>
       <label className="block md:col-span-3">
         <span className="label">Toelichting / bewijs</span>
-        <textarea name="explanation" rows={2} className="input" placeholder="Waarop is het oordeel gebaseerd? (meting, vergunning, rapport, waarneming)" />
+        <RichTextarea name="explanation" rows={2} placeholder="Waarop is het oordeel gebaseerd? (meting, vergunning, rapport, waarneming)" />
       </label>
       <label className="block">
         <span className="label">Volgende toetsing</span>

@@ -23,6 +23,8 @@ import {
   saveTemplateQuestionField,
   updateTemplate,
 } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Checklist" };
 
@@ -54,7 +56,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
           <>
             {t.questions.length} vragen{t.norm ? ` · hoort bij ${t.norm.code}` : ""}
             {!t.active && " · niet actief"}
-            {t.description && <span className="mt-1 block">{t.description}</span>}
+            <RichText as="span" className="mt-1 block" text={t.description} />
           </>
         }
         actions={
@@ -164,8 +166,8 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
                       ) : (
                         <tr key={q.id} className="align-top">
                           <td className="tabular-nums">{q.clause ?? ""}</td>
-                          <td className="whitespace-pre-line">{q.question}</td>
-                          <td className="text-sm whitespace-pre-line text-neutral-700">{q.guidance ?? ""}</td>
+                          <RichText as="td" text={q.question} />
+                          <RichText as="td" className="text-sm text-neutral-700" text={q.guidance} />
                         </tr>
                       );
                     })}
@@ -214,7 +216,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
                 <Select name="normId" options={norms.map((n) => ({ value: n.id, label: n.code }))} defaultValue={t.normId} placeholder="— Geen —" />
               </Field>
               <Field label="Omschrijving" className="md:col-span-3">
-                <textarea name="description" rows={1} defaultValue={t.description ?? ""} className="input" />
+                <RichTextarea name="description" rows={1} defaultValue={t.description ?? ""} />
               </Field>
               <label className="flex items-center gap-2 text-sm md:col-span-3">
                 <input type="checkbox" name="active" defaultChecked={t.active} /> In gebruik (te kiezen bij een audit)

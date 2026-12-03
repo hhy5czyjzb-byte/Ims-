@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
 import { OBJECTIVE_CATEGORY_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 function Letter({ l, title }: { l: string; title: string }) {
@@ -45,11 +46,11 @@ export function ObjectiveForm({
         <Select name="category" options={options(OBJECTIVE_CATEGORY_LABEL)} defaultValue={o?.category ?? "QUALITY"} />
       </Field>
       <Field label="Toelichting: wat willen we bereiken en waarom?" className="md:col-span-4">
-        <textarea
+        <RichTextarea
           name="description"
           rows={2}
           defaultValue={o?.description ?? ""}
-          className="input"
+
           placeholder="Bijv. Het aantal ongevallen met verzuim terugdringen door betere WPI's en toolboxen."
         />
       </Field>
@@ -96,11 +97,11 @@ export function ObjectiveForm({
 
       <Letter l="R" title="Realistisch — waarom is het haalbaar, met welke middelen?" />
       <Field label="Onderbouwing haalbaarheid en middelen" className="md:col-span-4">
-        <textarea
+        <RichTextarea
           name="feasibility"
           rows={2}
           defaultValue={o?.feasibility ?? ""}
-          className="input"
+
           placeholder="Bijv. 2025 was al 2,24; budget voor training opgenomen; WPI-planning per BU."
         />
       </Field>

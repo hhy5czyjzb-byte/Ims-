@@ -21,6 +21,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
 import { deleteAction, setActionRootCause, setActionStatus, updateAction } from "../actions";
 import { Form } from "@/components/form";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 const NEXT_STATUS: Partial<Record<ActionStatus, { status: ActionStatus; label: string }[]>> = {
   OPEN: [
@@ -96,21 +98,21 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card text-sm lg:col-span-2">
           <h2 className="mb-2">Omschrijving</h2>
-          <p className="whitespace-pre-line">{action.description || <span className="text-neutral-500">Geen omschrijving.</span>}</p>
+          <RichText as="p" text={action.description} empty={<span className="text-neutral-500">Geen omschrijving.</span>} />
           {(action.rootCause || action.kind === "CORRECTIVE") && (
             <>
               <h2 className="mt-5 mb-2">Oorzaak (root cause)</h2>
               {action.rootCause ? (
-                <p className="whitespace-pre-line">{action.rootCause}</p>
+                <RichText as="p" text={action.rootCause} />
               ) : editable ? (
                 <Form action={setActionRootCause.bind(null, action.id)} className="space-y-2 print:hidden">
                   <p className="text-sm font-medium text-brand-red">Nog niet vastgelegd — nodig om deze corrigerende maatregel op Gereed te zetten.</p>
-                  <textarea
+                  <RichTextarea
                     name="rootCause"
                     required
                     rows={3}
                     maxLength={10000}
-                    className="input"
+
                     placeholder="Waarom is het gebeurd? Welke oorzaak neemt deze maatregel weg? (bijv. 5× waarom)"
                   />
                   <SubmitButton>Oorzaak opslaan</SubmitButton>
@@ -123,7 +125,7 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
           {action.result && (
             <>
               <h2 className="mt-5 mb-2">Resultaat / evaluatie</h2>
-              <p className="whitespace-pre-line">{action.result}</p>
+              <RichText as="p" text={action.result} />
             </>
           )}
           {action.requirements.length > 0 && (
@@ -150,7 +152,7 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
               <>
                 <dt className="text-neutral-500">Effectiviteit</dt>
                 <dd>
-                  {action.verificationNote ?? "Gecontroleerd"}
+                  <RichText as="span" text={action.verificationNote} empty="Gecontroleerd" />
                   {action.verifiedAt && ` (${formatDate(action.verifiedAt)})`}
                 </dd>
               </>

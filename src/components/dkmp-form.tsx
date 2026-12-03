@@ -4,6 +4,7 @@ import { Field, Select } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { toDateInput } from "@/lib/format";
+import { RichTextarea } from "@/components/rich-textarea";
 
 /** Regel in het datakwaliteitsmanagementplan (DKMP). */
 export function DkmpForm({
@@ -61,13 +62,13 @@ export function DkmpForm({
         <input name="lastCheckedAt" type="date" defaultValue={toDateInput(item?.lastCheckedAt)} className="input" />
       </Field>
       <Field label="Afwijking + oplossing" className="md:col-span-4">
-        <textarea name="deviation" rows={2} defaultValue={v("deviation")} className="input" />
+        <RichTextarea name="deviation" rows={2} defaultValue={v("deviation")} />
       </Field>
       <Field label="Onzekerheden en impact" className="md:col-span-2">
-        <textarea name="uncertainty" rows={3} defaultValue={v("uncertainty")} className="input" />
+        <RichTextarea name="uncertainty" rows={3} defaultValue={v("uncertainty")} />
       </Field>
       <Field label="Verbeterplan datakwaliteit" className="md:col-span-2">
-        <textarea name="improvement" rows={3} defaultValue={v("improvement")} className="input" />
+        <RichTextarea name="improvement" rows={3} defaultValue={v("improvement")} />
       </Field>
       <div className="md:col-span-4">
         <SubmitButton>{submitLabel}</SubmitButton>

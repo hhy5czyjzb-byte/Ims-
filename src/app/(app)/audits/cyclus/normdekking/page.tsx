@@ -25,6 +25,7 @@ import {
   setRequirementNotApplicable,
 } from "../actions";
 import { notApplicableReason, notApplicableSet } from "@/lib/applicability";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export const metadata = { title: "Normdekking" };
 
@@ -355,12 +356,12 @@ export default async function NormCoveragePage({
                         )}
                         {canEditNorms && sp.nvt === r.req.id && !r.na && (
                           <Form action={setRequirementNotApplicable.bind(null, r.req.id)} className="mb-1 space-y-1 print:hidden">
-                            <textarea
+                            <RichTextarea
                               name="reason"
                               rows={2}
                               required
                               maxLength={1000}
-                              className="input text-xs"
+                              className="text-xs"
                               placeholder="Reden, bijv. Uitgesloten in het toepassingsgebied: geen ontwerp en ontwikkeling"
                             />
                             <div className="flex items-center gap-2">

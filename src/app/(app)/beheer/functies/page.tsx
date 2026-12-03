@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Form } from "@/components/form";
 import { createMasterData } from "../actions";
 import { BeheerNav } from "../beheer-nav";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Functies" };
 
@@ -37,7 +38,7 @@ export default async function FunctionsPage() {
                     {f.name}
                   </Link>
                 </td>
-                <td className="text-neutral-600">{f.description ?? "—"}</td>
+                <RichText as="td" className="text-neutral-600" text={f.description} empty="—" />
                 <td className="text-right tabular-nums">{f._count.raciAssignments}</td>
                 <td className="text-right tabular-nums">{f._count.users}</td>
               </tr>

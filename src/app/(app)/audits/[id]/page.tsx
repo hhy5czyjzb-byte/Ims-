@@ -47,6 +47,9 @@ import {
   updateAudit,
   updateChecklistRequirement,
 } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
+import { shortText } from "@/lib/rich-text";
 
 const NEXT_STATUS: Record<AuditStatus, { status: AuditStatus; label: string }[]> = {
   PLANNED: [
@@ -273,13 +276,13 @@ export default async function AuditDetailPage({
           {audit.scope && (
             <div className="mt-4">
               <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Scope</div>
-              <p className="mt-0.5 whitespace-pre-line">{audit.scope}</p>
+              <RichText as="p" className="mt-0.5" text={audit.scope} />
             </div>
           )}
           {audit.conclusion && (
             <div className="mt-4">
               <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Conclusie</div>
-              <p className="mt-0.5 whitespace-pre-line">{audit.conclusion}</p>
+              <RichText as="p" className="mt-0.5" text={audit.conclusion} />
             </div>
           )}
         </section>
@@ -361,7 +364,7 @@ export default async function AuditDetailPage({
                   <option value="">Alle eisen</option>
                   {findingReqs.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.norm.code} {r.clause} {r.title.length > 60 ? `${r.title.slice(0, 60)}…` : r.title}
+                      {r.norm.code} {r.clause} {shortText(r.title, 60)}
                     </option>
                   ))}
                 </select>
@@ -411,7 +414,7 @@ export default async function AuditDetailPage({
                       <Badge className={FINDING_CLASS_CLASS[f.classification]}>{FINDING_CLASS_SHORT[f.classification]}</Badge>
                     </td>
                     <td>
-                      <Link href={`/audits/${id}/bevindingen/${f.id}`}>{f.description.length > 140 ? `${f.description.slice(0, 140)}…` : f.description}</Link>
+                      <Link href={`/audits/${id}/bevindingen/${f.id}`}>{shortText(f.description, 140)}</Link>
                     </td>
                     <td className="text-xs whitespace-nowrap">
                       {f.requirement
@@ -459,7 +462,7 @@ export default async function AuditDetailPage({
                 <input name="dueDate" type="date" className="input" />
               </Field>
               <Field label="Bevinding" className="md:col-span-4">
-                <textarea
+                <RichTextarea
                   name="description"
                   required
                   rows={3}
@@ -468,7 +471,7 @@ export default async function AuditDetailPage({
                       ? `${findingQuestion.answer === "PARTLY" ? "Verbeterkans: " : ""}${findingQuestion.notes ?? ""}${findingQuestion.advice ? `\nAdvies: ${findingQuestion.advice}` : ""}`
                       : undefined
                   }
-                  className="input"
+
                   placeholder="Wat is er vastgesteld, met objectief bewijs"
                 />
               </Field>
@@ -521,7 +524,7 @@ export default async function AuditDetailPage({
                     <textarea name="title" required maxLength={300} rows={1} defaultValue={textItem.requirement.title} className="input" />
                   </Field>
                   <Field label="Omschrijving / auditvraag">
-                    <textarea name="description" rows={4} defaultValue={textItem.requirement.description ?? ""} className="input" />
+                    <RichTextarea name="description" rows={4} defaultValue={textItem.requirement.description ?? ""} />
                   </Field>
                   <p className="text-xs text-neutral-500">
                     Dit is de tekst van de norm: hij verandert in elke audit waarin deze eis staat. Het resultaat en de toelichting van deze audit wijzig je in
@@ -694,7 +697,7 @@ function ChecklistTable({
                         {item.requirement.description && item.requirement.description !== item.requirement.title && (
                           <details className="mt-0.5 text-xs text-neutral-600">
                             <summary className="cursor-pointer text-neutral-500 select-none">Omschrijving / auditvraag</summary>
-                            <p className="mt-1 whitespace-pre-line">{item.requirement.description}</p>
+                            <RichText as="p" className="mt-1" text={item.requirement.description} />
                           </details>
                         )}
                         {canEditText && (
@@ -735,7 +738,7 @@ function ChecklistTable({
                             ariaLabel={`Toelichting ${item.requirement.clause}`}
                           />
                         ) : (
-                          <span className="whitespace-pre-line">{item.notes ?? "—"}</span>
+                          <RichText as="span" text={item.notes} empty="—" />
                         )}
                       </td>
                     </tr>

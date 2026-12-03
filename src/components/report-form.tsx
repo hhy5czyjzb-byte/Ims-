@@ -7,6 +7,7 @@ import { CheckboxPicker } from "@/components/checkbox-picker";
 import { REPORT_ORIGIN_LABEL, REPORT_SEVERITY_LABEL, REPORT_TYPE_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
 import { choicesWithCurrent } from "@/lib/choice-lists";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 
@@ -66,7 +67,7 @@ export function ReportForm({
         <input name="title" required maxLength={300} defaultValue={report?.title} className="input" />
       </Field>
       <Field label="Toelichting" className="md:col-span-4">
-        <textarea name="description" rows={3} defaultValue={report?.description ?? ""} className="input" />
+        <RichTextarea name="description" rows={3} defaultValue={report?.description ?? ""} />
       </Field>
       <Field label="Vestiging">
         <Select name="locationId" options={lookups.locations} defaultValue={report?.locationId} placeholder="—" />
@@ -119,12 +120,12 @@ export function ReportForm({
         </p>
       </fieldset>
       <Field label="Directe maatregel / correctie" className="md:col-span-3">
-        <textarea
+        <RichTextarea
           rows={1}
           name="immediateAction"
           maxLength={5000}
           defaultValue={report?.immediateAction ?? ""}
-          className="input"
+
           placeholder="Wat is er meteen gedaan?"
         />
       </Field>
@@ -161,7 +162,7 @@ export function ReportForm({
             <input name="costs" inputMode="decimal" defaultValue={report?.costs ? String(report.costs).replace(".", ",") : ""} className="input" />
           </Field>
           <Field label="Oorzaakanalyse" className="md:col-span-4">
-            <textarea name="rootCause" rows={3} defaultValue={report?.rootCause ?? ""} className="input" placeholder="Wat is de onderliggende oorzaak?" />
+            <RichTextarea name="rootCause" rows={3} defaultValue={report?.rootCause ?? ""} placeholder="Wat is de onderliggende oorzaak?" />
           </Field>
           <Field label="Methode">
             <input name="rootCauseMethod" list="rc-methods" maxLength={100} defaultValue={report?.rootCauseMethod ?? ""} className="input" />
@@ -191,7 +192,7 @@ export function ReportForm({
             <input name="effectivenessCheckedAt" type="date" defaultValue={toDateInput(report?.effectivenessCheckedAt)} className="input" />
           </Field>
           <Field label="Toelichting effectiviteit" className="md:col-span-2">
-            <textarea rows={1} name="effectivenessNote" maxLength={2000} defaultValue={report?.effectivenessNote ?? ""} className="input" />
+            <RichTextarea rows={1} name="effectivenessNote" maxLength={2000} defaultValue={report?.effectivenessNote ?? ""} />
           </Field>
           {requirementGroups && (
             <Field label="Normeisen (bijv. ISO 9001 / 14001 §10.2)" className="md:col-span-4" group>

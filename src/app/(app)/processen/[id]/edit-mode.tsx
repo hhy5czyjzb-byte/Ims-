@@ -19,6 +19,7 @@ import {
   setStepLinks,
   updateProcess,
 } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
 
 const RACI_ORDER: RaciType[] = ["R", "A", "C", "I"];
 const KIND_CHOICES: { value: ProcessStepType; label: string; hint: string }[] = [
@@ -248,16 +249,16 @@ export function ProcessEditMode({
             <Select name="ownerId" options={lookups.users} defaultValue={process.ownerId} placeholder="— Kies —" />
           </Field>
           <Field label="Doel" className="sm:col-span-4">
-            <textarea name="purpose" rows={2} defaultValue={process.purpose ?? ""} className="input" />
+            <RichTextarea name="purpose" rows={2} defaultValue={process.purpose ?? ""} />
           </Field>
           <Field label="Omschrijving" className="sm:col-span-4">
-            <textarea name="description" rows={4} defaultValue={process.description ?? ""} className="input" />
+            <RichTextarea name="description" rows={4} defaultValue={process.description ?? ""} />
           </Field>
           <Field label="Input" className="sm:col-span-2">
-            <textarea name="input" rows={2} defaultValue={process.input ?? ""} className="input" />
+            <RichTextarea name="input" rows={2} defaultValue={process.input ?? ""} />
           </Field>
           <Field label="Output" className="sm:col-span-2">
-            <textarea name="output" rows={2} defaultValue={process.output ?? ""} className="input" />
+            <RichTextarea name="output" rows={2} defaultValue={process.output ?? ""} />
           </Field>
           <div className="sm:col-span-4">
             <SubmitButton>Procesgegevens opslaan</SubmitButton>
@@ -450,7 +451,7 @@ function StepEditor({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Wat gebeurt er? (omschrijving)">
-            <textarea name="description" rows={4} defaultValue={s.description ?? ""} className="input" />
+            <RichTextarea name="description" rows={4} defaultValue={s.description ?? ""} />
           </Field>
           <Field label="Termijn" hint="De eerste regel staat in het schema.">
             <textarea name="term" rows={4} defaultValue={s.term ?? ""} className="input" placeholder="Bijv. binnen 2 werkdagen" />

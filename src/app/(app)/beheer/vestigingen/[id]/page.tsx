@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Form } from "@/components/form";
 import { deleteLocation, updateLocation } from "../../actions";
 import { LocationFields } from "../../location-fields";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Vestiging" };
 
@@ -83,7 +84,7 @@ export default async function LocationPage({ params }: { params: Promise<{ id: s
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt className="font-medium">{k}</dt>
-                  <dd className="whitespace-pre-line text-neutral-700">{v || "—"}</dd>
+                  <RichText as="dd" className="text-neutral-700" text={typeof v === "string" ? v : null} empty={v || "—"} />
                 </div>
               ))}
             </dl>

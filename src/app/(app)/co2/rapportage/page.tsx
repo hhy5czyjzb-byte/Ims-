@@ -20,6 +20,9 @@ import { PageHeader } from "@/components/page-header";
 import { ChartCard } from "@/components/charts";
 import { Co2Nav } from "@/components/co2-nav";
 import { FleetFigure, FuelPerYear, GroupDonut } from "@/components/co2-charts";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
+import { richToPlain } from "@/lib/rich-text";
 
 export const metadata = { title: "CO2-jaarverslag" };
 
@@ -148,7 +151,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
               {formatDate(viewed.approvedAt)} door {viewed.approvedByText}.
             </strong>{" "}
             Deze versie is bevroren: cijfers, grafieken, teksten en foto&apos;s blijven zoals bij de vaststelling (bewijs) en kunnen niet meer worden gewijzigd.
-            {viewed.note && <div className="mt-1 text-xs">Opmerking: {viewed.note}</div>}
+            {viewed.note && <div className="mt-1 text-xs">Opmerking: {richToPlain(viewed.note)}</div>}
             {can(user.role, "co2.manage") && (
               <div className="mt-2">
                 <Link href={`/co2/rapportage?jaar=${year}&concept=1`} className="btn-secondary">
@@ -182,7 +185,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                   <input name="approvedByText" required defaultValue="Directie" maxLength={200} className="input w-64" />
                 </Field>
                 <Field label="Opmerking (optioneel)">
-                  <textarea rows={1} name="note" maxLength={2000} className="input w-72" />
+                  <RichTextarea rows={1} name="note" maxLength={2000} className="w-72" />
                 </Field>
                 <SubmitButton>Vaststellen</SubmitButton>
               </Form>
@@ -679,7 +682,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                       −{t1(r.kg)} t CO2 ({pc(r.totalPct, 2)} van het totaal)
                     </span>
                   </div>
-                  {a.description && <p className="text-sm text-neutral-700">{a.description}</p>}
+                  <RichText as="p" className="text-sm text-neutral-700" text={a.description} />
                 </div>
               </li>
             ))}
