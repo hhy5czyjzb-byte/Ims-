@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compareClause, coverageTotals, descendantMap } from "./program-coverage";
-import { timesPerCycle, weakestUnit } from "./audit-program";
+import { openMarks, timesPerCycle, weakestUnit } from "./audit-program";
 
 test("descendantMap: eis zelf plus alle onderliggende", () => {
   const m = descendantMap([
@@ -39,4 +39,14 @@ test("timesPerCycle en weakestUnit", () => {
     { name: "b", last: { year: 2023, quarter: 2 } },
   ]);
   assert.equal(w?.unit.name, "b");
+});
+
+test("openMarks: een audit vervangt de dichtstbijzijnde P in hetzelfde jaar", () => {
+  const p = (year: number, quarter: number) => ({ year, quarter });
+  // Gepland in Q2 terwijl de P in Q1 stond: P weg
+  assert.deepEqual(openMarks([p(2027, 1), p(2028, 2)], [p(2027, 2)]), [p(2028, 2)]);
+  // Twee P's in één jaar, één audit: alleen de dichtstbijzijnde vervalt
+  assert.deepEqual(openMarks([p(2027, 1), p(2027, 4)], [p(2027, 3)]), [p(2027, 1)]);
+  // Audit in een ander jaar: P blijft
+  assert.deepEqual(openMarks([p(2027, 2)], [p(2026, 4)]), [p(2027, 2)]);
 });
