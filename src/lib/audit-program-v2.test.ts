@@ -151,8 +151,8 @@ test("leest onderdelen, normdekking en uitgevoerde audits", () => {
   assert.equal(p.units[1].last, null);
   assert.equal(p.units[1].lastAudit, null);
   assert.deepEqual(p.coverage, [
-    { norm: "ISO 9001", clause: "4.3", title: "Toepassingsgebied", note: "Nieuw", audits: [], items: ["S"] },
-    { norm: "VCA**", clause: "1.5", title: "Interne audits", note: null, audits: ["AUD-26-12"], items: ["V"] },
+    { norm: "ISO 9001", clause: "4.3", title: "Toepassingsgebied", note: "Nieuw", audits: [], items: ["S"], edition: "2026" },
+    { norm: "VCA**", clause: "1.5", title: "Interne audits", note: null, audits: ["AUD-26-12"], items: ["V"], edition: null },
   ]);
   assert.deepEqual(
     p.executed.map((e) => [e.code, e.month]),

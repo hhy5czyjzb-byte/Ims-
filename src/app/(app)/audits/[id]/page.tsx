@@ -33,8 +33,12 @@ import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
 import { AuditForm } from "@/components/audit-form";
 import { programItemGroups } from "@/lib/audit-program-options";
+import { cycleGaps } from "@/lib/audit-gaps";
+import { auditorChecks } from "@/lib/auditor-checks";
+import { getProgramSettings } from "@/lib/audit-program-data";
 import {
   addAllRequirements,
+  addCoverageGaps,
   createFinding,
   deleteAudit,
   saveChecklistItemField,
@@ -43,6 +47,9 @@ import {
   updateAudit,
   updateChecklistRequirement,
 } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
+import { shortText } from "@/lib/rich-text";
 
 const NEXT_STATUS: Record<AuditStatus, { status: AuditStatus; label: string }[]> = {
   PLANNED: [
@@ -68,7 +75,7 @@ export default async function AuditDetailPage({
     where: { id },
     include: {
       norms: { orderBy: { sortOrder: "asc" } },
-      programItems: { select: { id: true, name: true, group: true }, orderBy: { sortOrder: "asc" } },
+      programItems: { select: { id: true, name: true, group: true, code: true }, orderBy: { sortOrder: "asc" } },
       location: true,
       discipline: true,
       checklist: { include: { requirement: { include: { norm: { select: { id: true, code: true, sortOrder: true } } } } } },
@@ -123,6 +130,24 @@ export default async function AuditDetailPage({
   const findingsByReq = new Map<string, typeof audit.findings>();
   for (const f of audit.findings) if (f.requirementId) findingsByReq.set(f.requirementId, [...(findingsByReq.get(f.requirementId) ?? []), f]);
 
+  // Onafhankelijkheid en competentie van de auditor (signaal, blokkeert niets).
+  const checks =
+    audit.type === "INTERNAL"
+      ? auditorChecks({
+          type: audit.type,
+          auditor: audit.auditor,
+          auditee: audit.auditee,
+          title: audit.title,
+          scope: audit.scope,
+          normCodes: audit.norms.map((n) => n.code),
+          programCodes: audit.programItems.map((p) => p.code),
+          team: (await getProgramSettings()).team,
+          qhseNames: (await prisma.user.findMany({ where: { role: "QHSE", active: true }, select: { name: true } })).map((u) => u.name),
+        })
+      : [];
+  const gapYear = (audit.completedDate ?? audit.plannedDate).getUTCFullYear();
+  const onChecklist = new Set(audit.checklist.map((c) => c.requirementId));
+  const gaps = canEdit ? (await cycleGaps(normIds, gapYear, id)).filter((g) => !onChecklist.has(g.id)) : [];
   const [lookups, scopeRequirements] = canEdit
     ? await Promise.all([
         getLookups(),
@@ -194,6 +219,20 @@ export default async function AuditDetailPage({
         }
       />
 
+      {checks.length > 0 && (
+        <section
+          className={`mb-4 rounded-md border p-3 text-sm ${checks.some((c) => c.level === "warning") ? "border-amber-300 bg-amber-50" : "border-sky-200 bg-sky-50"}`}
+          aria-label="Onafhankelijkheid en competentie auditor"
+        >
+          <h2 className="mb-1 text-sm font-semibold">Onafhankelijkheid en competentie van de auditor</h2>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {checks.map((c, i) => (
+              <li key={i}>{c.text}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
           <dl className="grid grid-cols-[10rem_1fr] gap-y-1.5">
@@ -237,13 +276,13 @@ export default async function AuditDetailPage({
           {audit.scope && (
             <div className="mt-4">
               <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Scope</div>
-              <p className="mt-0.5 whitespace-pre-line">{audit.scope}</p>
+              <RichText as="p" className="mt-0.5" text={audit.scope} />
             </div>
           )}
           {audit.conclusion && (
             <div className="mt-4">
               <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Conclusie</div>
-              <p className="mt-0.5 whitespace-pre-line">{audit.conclusion}</p>
+              <RichText as="p" className="mt-0.5" text={audit.conclusion} />
             </div>
           )}
         </section>
@@ -325,7 +364,7 @@ export default async function AuditDetailPage({
                   <option value="">Alle eisen</option>
                   {findingReqs.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.norm.code} {r.clause} {r.title.length > 60 ? `${r.title.slice(0, 60)}…` : r.title}
+                      {r.norm.code} {r.clause} {shortText(r.title, 60)}
                     </option>
                   ))}
                 </select>
@@ -375,7 +414,7 @@ export default async function AuditDetailPage({
                       <Badge className={FINDING_CLASS_CLASS[f.classification]}>{FINDING_CLASS_SHORT[f.classification]}</Badge>
                     </td>
                     <td>
-                      <Link href={`/audits/${id}/bevindingen/${f.id}`}>{f.description.length > 140 ? `${f.description.slice(0, 140)}…` : f.description}</Link>
+                      <Link href={`/audits/${id}/bevindingen/${f.id}`}>{shortText(f.description, 140)}</Link>
                     </td>
                     <td className="text-xs whitespace-nowrap">
                       {f.requirement
@@ -423,7 +462,7 @@ export default async function AuditDetailPage({
                 <input name="dueDate" type="date" className="input" />
               </Field>
               <Field label="Bevinding" className="md:col-span-4">
-                <textarea
+                <RichTextarea
                   name="description"
                   required
                   rows={3}
@@ -432,7 +471,7 @@ export default async function AuditDetailPage({
                       ? `${findingQuestion.answer === "PARTLY" ? "Verbeterkans: " : ""}${findingQuestion.notes ?? ""}${findingQuestion.advice ? `\nAdvies: ${findingQuestion.advice}` : ""}`
                       : undefined
                   }
-                  className="input"
+
                   placeholder="Wat is er vastgesteld, met objectief bewijs"
                 />
               </Field>
@@ -485,7 +524,7 @@ export default async function AuditDetailPage({
                     <textarea name="title" required maxLength={300} rows={1} defaultValue={textItem.requirement.title} className="input" />
                   </Field>
                   <Field label="Omschrijving / auditvraag">
-                    <textarea name="description" rows={4} defaultValue={textItem.requirement.description ?? ""} className="input" />
+                    <RichTextarea name="description" rows={4} defaultValue={textItem.requirement.description ?? ""} />
                   </Field>
                   <p className="text-xs text-neutral-500">
                     Dit is de tekst van de norm: hij verandert in elke audit waarin deze eis staat. Het resultaat en de toelichting van deze audit wijzig je in
@@ -516,6 +555,35 @@ export default async function AuditDetailPage({
                 <SubmitButton>Checklist bijwerken</SubmitButton>
               </Form>
             </Disclosure>
+            <div className="card lg:col-span-2" id="gaten">
+              <h3 className="mb-1 text-sm font-semibold">
+                Gaten in de cyclus {gapYear - 2}–{gapYear}
+              </h3>
+              {gaps.length === 0 ? (
+                <p className="text-sm text-neutral-600">
+                  {normIds.length
+                    ? "Geen gaten: alle eisen van deze normen zijn in deze cyclus al getoetst, gepland in een andere audit of staan al op deze checklist."
+                    : "Kies eerst de normen van deze audit."}
+                </p>
+              ) : (
+                <>
+                  <p className="mb-2 text-sm text-neutral-600">
+                    {gaps.length} {gaps.length === 1 ? "eis is" : "eisen zijn"} in deze cyclus nog nergens getoetst en ook niet in een andere audit gepland. Zet
+                    ze op de checklist van deze audit, dan is de cyclus rond. Eisen die niet van toepassing zijn tellen niet mee.
+                  </p>
+                  <p className="mb-3 text-xs text-neutral-500">
+                    {gaps
+                      .slice(0, 40)
+                      .map((g) => `${g.normCode} ${g.clause}`)
+                      .join(" · ")}
+                    {gaps.length > 40 && ` · … (+${gaps.length - 40})`}
+                  </p>
+                  <Form action={addCoverageGaps.bind(null, id)}>
+                    <SubmitButton>Checklist vullen met de gaten ({gaps.length})</SubmitButton>
+                  </Form>
+                </>
+              )}
+            </div>
             <div className="card">
               <p className="mb-3 text-sm text-neutral-600">
                 Alle eisen (zonder hoofdstukken) van {audit.norms.map((n) => n.code).join(", ")} op de checklist zetten. Bestaande regels blijven staan.
@@ -629,7 +697,7 @@ function ChecklistTable({
                         {item.requirement.description && item.requirement.description !== item.requirement.title && (
                           <details className="mt-0.5 text-xs text-neutral-600">
                             <summary className="cursor-pointer text-neutral-500 select-none">Omschrijving / auditvraag</summary>
-                            <p className="mt-1 whitespace-pre-line">{item.requirement.description}</p>
+                            <RichText as="p" className="mt-1" text={item.requirement.description} />
                           </details>
                         )}
                         {canEditText && (
@@ -670,7 +738,7 @@ function ChecklistTable({
                             ariaLabel={`Toelichting ${item.requirement.clause}`}
                           />
                         ) : (
-                          <span className="whitespace-pre-line">{item.notes ?? "—"}</span>
+                          <RichText as="span" text={item.notes} empty="—" />
                         )}
                       </td>
                     </tr>

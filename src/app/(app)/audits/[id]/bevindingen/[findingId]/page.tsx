@@ -26,6 +26,9 @@ import { questionOptionGroups } from "@/lib/checklists";
 import { SubmitButton } from "@/components/submit-button";
 import { createFindingAction, deleteFinding, setFindingStatus, updateFinding } from "../../../actions";
 import { deviationProcessHref } from "@/lib/deviation-process-link";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
+import { richToPlain } from "@/lib/rich-text";
 
 export default async function FindingPage({
   params,
@@ -128,27 +131,27 @@ export default async function FindingPage({
                       {q.clause && <b>{q.clause} </b>}
                       {q.question}
                     </Link>
-                    {q.advice && <span className="block text-xs text-neutral-600">Advies: {q.advice}</span>}
+                    {q.advice && <span className="block text-xs text-neutral-600">Advies: {richToPlain(q.advice)}</span>}
                   </li>
                 ))}
               </ul>
             </div>
           )}
           <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Bevinding</div>
-          <p className="mt-1 whitespace-pre-line">{finding.description}</p>
+          <RichText as="p" className="mt-1" text={finding.description} />
           <div className="mt-4 text-xs font-semibold tracking-wide text-neutral-500 uppercase">Oorzaak (uit de corrigerende maatregelen)</div>
           {causes.length ? (
             <ul className="mt-1 space-y-1">
               {correctiveWithCause.map((a) => (
-                <li key={a.id} className="whitespace-pre-line">
-                  {a.rootCause}{" "}
+                <li key={a.id}>
+                  <RichText as="span" text={a.rootCause} />{" "}
                   <Link href={`/acties/${a.id}`} className="text-xs">
                     (actie #{a.number})
                   </Link>
                 </li>
               ))}
               {finding.rootCause?.trim() && !correctiveWithCause.some((a) => a.rootCause?.trim() === finding.rootCause?.trim()) && (
-                <li className="whitespace-pre-line">{finding.rootCause}</li>
+                <RichText as="li" text={finding.rootCause} />
               )}
             </ul>
           ) : (
@@ -212,7 +215,7 @@ export default async function FindingPage({
                     <Link href={`/acties/${a.id}`}>
                       #{a.number} {a.title}
                     </Link>
-                    {a.rootCause && <div className="text-xs text-neutral-500">Oorzaak: {a.rootCause}</div>}
+                    {a.rootCause && <div className="text-xs text-neutral-500">Oorzaak: {richToPlain(a.rootCause)}</div>}
                   </td>
                   <td>
                     <Badge
@@ -273,11 +276,11 @@ export default async function FindingPage({
             </Field>
             <SubmitButton variant="secondary">Actie toevoegen</SubmitButton>
             <Field label="Omschrijving (optioneel)" className="md:col-span-6">
-              <textarea
+              <RichTextarea
                 name="description"
                 rows={2}
                 maxLength={5000}
-                className="input"
+
                 placeholder="Wat houdt de maatregel in? De oorzaak vul je later bij de actie in."
               />
             </Field>
@@ -299,7 +302,7 @@ export default async function FindingPage({
                 <input name="dueDate" type="date" defaultValue={toDateInput(finding.dueDate)} className="input" />
               </Field>
               <Field label="Bevinding" className="md:col-span-4">
-                <textarea name="description" required rows={3} defaultValue={finding.description} className="input" />
+                <RichTextarea name="description" required rows={3} defaultValue={finding.description} />
               </Field>
               {auditQuestions.length > 0 && (
                 <Field label="Hoort bij vraag / vragen uit de vragenlijst" className="md:col-span-4" group>
@@ -313,7 +316,7 @@ export default async function FindingPage({
               )}
               {finding.rootCause && (
                 <Field label="Oorzaak (oud veld)" className="md:col-span-4" hint="Vul de oorzaak voortaan in bij de corrigerende maatregel. Leegmaken mag.">
-                  <textarea name="rootCause" rows={2} defaultValue={finding.rootCause} className="input" />
+                  <RichTextarea name="rootCause" rows={2} defaultValue={finding.rootCause} />
                 </Field>
               )}
               <div className="md:col-span-4">

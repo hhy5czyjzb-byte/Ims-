@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cycleState, isPlaceholder, ownCode, parseAuditProgramWorkbook, parseFrequency, quarterMid, timelineSegments } from "@/lib/audit-program";
+import { cycleState, isPlaceholder, nextOwnCode, ownCode, parseAuditProgramWorkbook, parseFrequency, quarterMid, timelineSegments } from "@/lib/audit-program";
 import type { ReadCell, ReadSheet } from "@/lib/xlsx-read";
 
 test("frequentie, eigen auditnummer en planningsdatum", () => {
@@ -139,4 +139,11 @@ test("tijdlijn: afgedekt, bijna verlopen, te laat en nog open", () => {
     { start: q(2026, 4), end: q(2027, 1), kind: "open" },
   ]);
   assert.deepEqual(timelineSegments(null, [{ at: q(2026, 1), kind: "done" }], q(2026, 4), q(2026, 1), q(2027, 1)), []);
+});
+
+test("nextOwnCode: volgende vrije nummer per jaar", () => {
+  const titles = ["AUD-27-01 – Interne audit S", "AUD-27-07 Projecten", "AUD-26-12 VCA", "Interne audit zonder nummer", "AUD-27-xx projectie"];
+  assert.equal(nextOwnCode(titles, 2027), "AUD-27-08");
+  assert.equal(nextOwnCode(titles, 2028), "AUD-28-01");
+  assert.equal(nextOwnCode([], 2026), "AUD-26-01");
 });

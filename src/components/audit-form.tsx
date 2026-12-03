@@ -6,6 +6,7 @@ import { CheckboxPicker } from "@/components/checkbox-picker";
 import { SubmitButton } from "@/components/submit-button";
 import { AUDIT_STATUS_LABEL, AUDIT_TYPE_LABEL, options } from "@/lib/labels";
 import { toDateInput } from "@/lib/format";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 
@@ -32,7 +33,15 @@ export function AuditForm({
       <Field label="Soort audit">
         <Select name="type" options={options(AUDIT_TYPE_LABEL)} defaultValue={audit?.type ?? "INTERNAL"} />
       </Field>
-      <Field label="Titel" className="md:col-span-3">
+      <Field
+        label="Titel"
+        className="md:col-span-3"
+        hint={
+          audit
+            ? undefined
+            : "Begint de titel niet met een eigen nummer (bijv. AUD-27-03), dan krijgt de audit automatisch het volgende vrije nummer van dat jaar."
+        }
+      >
         <input name="title" required maxLength={300} defaultValue={audit?.title} className="input" placeholder="Bijv. Interne audit ISO 9001 productie beton" />
       </Field>
       <Field label="Geplande datum">
@@ -57,7 +66,7 @@ export function AuditForm({
         <input name="reportUrl" type="url" pattern="https://.*" defaultValue={audit?.reportUrl ?? ""} className="input" placeholder="https://…" />
       </Field>
       <Field label="Scope / onderwerpen" className="md:col-span-4">
-        <textarea name="scope" rows={2} defaultValue={audit?.scope ?? ""} className="input" />
+        <RichTextarea name="scope" rows={2} defaultValue={audit?.scope ?? ""} />
       </Field>
       {programGroups.length > 0 && (
         <Field label="Onderdelen uit het auditprogramma (welke dekt deze audit af?)" className="md:col-span-4" group>
@@ -77,7 +86,7 @@ export function AuditForm({
             <input name="completedDate" type="date" defaultValue={toDateInput(audit.completedDate)} className="input" />
           </Field>
           <Field label="Conclusie / samenvatting" className="md:col-span-2">
-            <textarea name="conclusion" rows={4} defaultValue={audit.conclusion ?? ""} className="input" />
+            <RichTextarea name="conclusion" rows={4} defaultValue={audit.conclusion ?? ""} />
           </Field>
         </div>
       ) : (

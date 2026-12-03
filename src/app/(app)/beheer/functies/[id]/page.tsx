@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { Form } from "@/components/form";
 import { deleteJobFunction, updateJobFunction } from "../../actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Functie" };
 
@@ -38,12 +40,12 @@ export default async function FunctionPage({ params }: { params: Promise<{ id: s
                 <input name="name" required defaultValue={f.name} className="input" />
               </Field>
               <Field label="Omschrijving">
-                <textarea name="description" rows={3} defaultValue={f.description ?? ""} className="input" />
+                <RichTextarea name="description" rows={3} defaultValue={f.description ?? ""} />
               </Field>
               <SubmitButton>Opslaan</SubmitButton>
             </Form>
           ) : (
-            <p className="text-sm">{f.description ?? "Geen omschrijving."}</p>
+            <RichText as="p" className="text-sm" text={f.description} empty="Geen omschrijving." />
           )}
         </section>
         <aside className="space-y-4">

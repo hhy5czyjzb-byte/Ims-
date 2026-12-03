@@ -15,6 +15,8 @@ import { Co2Nav } from "@/components/co2-nav";
 import { Co2MeasureForm } from "@/components/co2-measure-form";
 import { PlanTabs } from "./plan-tabs";
 import { createCo2Measure, savePvaDocument } from "./actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Plan van aanpak" };
 
@@ -187,10 +189,14 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
       <section className="card mb-4">
         <h2>Energiebeoordeling</h2>
-        <p className="mt-1 text-sm whitespace-pre-line text-neutral-700">
-          {pva.doc?.intro ??
-            "Beschrijf welke maatregelen zijn opgenomen in dit PVA voor scope 1, 2 en BT en welke maatregelen nog niet zijn opgenomen, maar wel interessante mogelijkheden bieden voor CO2-reductie."}
-        </p>
+        <RichText
+          as="p"
+          className="mt-1 text-sm text-neutral-700"
+          text={
+            pva.doc?.intro ??
+            "Beschrijf welke maatregelen zijn opgenomen in dit PVA voor scope 1, 2 en BT en welke maatregelen nog niet zijn opgenomen, maar wel interessante mogelijkheden bieden voor CO2-reductie."
+          }
+        />
       </section>
       {PLAN_SECTIONS.map((s) => {
         const list = byGroup(s);
@@ -199,7 +205,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <section key={s} className="mb-4">
             <h3 className="mb-1 text-sm font-semibold">{s}</h3>
             {text ? (
-              <p className="mb-2 text-sm whitespace-pre-line text-neutral-700">{text}</p>
+              <RichText as="p" className="mb-2 text-sm text-neutral-700" text={text} />
             ) : (
               !list.length && <p className="mb-2 text-sm text-neutral-400">—</p>
             )}
@@ -227,13 +233,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             <Form key={pva.importedAt ?? "leeg"} action={savePvaDocument} className="mt-3 space-y-3">
               <label className="block">
                 <span className="label">Energiebeoordeling (inleiding)</span>
-                <textarea name="intro" rows={3} className="input" defaultValue={pva.doc?.intro ?? ""} />
+                <RichTextarea name="intro" rows={3} defaultValue={pva.doc?.intro ?? ""} />
               </label>
               {PLAN_SECTIONS.map((s, i) => (
                 <label key={s} className="block">
                   <span className="label">{s}</span>
                   <input type="hidden" name={`title_${i}`} value={s} />
-                  <textarea name={`text_${i}`} rows={2} className="input" defaultValue={sectionText(s) ?? ""} />
+                  <RichTextarea name={`text_${i}`} rows={2} defaultValue={sectionText(s) ?? ""} />
                 </label>
               ))}
               <SubmitButton>Opslaan</SubmitButton>

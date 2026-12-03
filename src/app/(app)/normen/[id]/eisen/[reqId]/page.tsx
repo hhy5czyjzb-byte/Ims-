@@ -24,6 +24,8 @@ import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { deleteRequirement, updateRequirement } from "../../../actions";
 import { Form } from "@/components/form";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export default async function RequirementPage({ params }: { params: Promise<{ id: string; reqId: string }> }) {
   const { id, reqId } = await params;
@@ -69,7 +71,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
           { href: `/normen/${id}`, label: req.norm.code },
         ]}
         title={`${req.clause} ${req.title}`}
-        description={req.description ?? undefined}
+        description={req.description ? <RichText text={req.description} /> : undefined}
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -188,7 +190,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
                 <input name="sortOrder" type="number" defaultValue={req.sortOrder} className="input" />
               </Field>
               <Field label="Toelichting / eistekst" className="sm:col-span-4">
-                <textarea name="description" rows={4} defaultValue={req.description ?? ""} className="input" />
+                <RichTextarea name="description" rows={4} defaultValue={req.description ?? ""} />
               </Field>
               <div className="sm:col-span-4">
                 <SubmitButton>Opslaan</SubmitButton>

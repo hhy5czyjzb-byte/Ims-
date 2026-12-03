@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Form } from "@/components/form";
 import { deleteDiscipline, updateDiscipline } from "../../actions";
 import { DisciplineFields } from "../../discipline-fields";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Bedrijfsonderdeel" };
 
@@ -56,7 +57,7 @@ export default async function DisciplinePage({ params }: { params: Promise<{ id:
     <>
       <PageHeader
         title={d.name}
-        description={d.description ?? undefined}
+        description={d.description ? <RichText text={d.description} /> : undefined}
         breadcrumb={[
           { href: "/beheer", label: "Stamgegevens" },
           { href: "/beheer/bedrijfsonderdelen", label: "Bedrijfsonderdelen" },

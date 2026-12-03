@@ -5,6 +5,7 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { EURO_CLASSES, FUEL_TYPES, VEHICLE_TYPES, euroLabel } from "@/lib/fleet";
 import { toDateInput } from "@/lib/format";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 
@@ -71,7 +72,7 @@ export function VehicleForm({
         <Select name="locationId" options={lookups.locations} defaultValue={v?.locationId} placeholder="—" />
       </Field>
       <Field label="Opmerkingen">
-        <textarea rows={1} name="notes" maxLength={1000} defaultValue={v?.notes ?? ""} className="input" />
+        <RichTextarea rows={1} name="notes" maxLength={1000} defaultValue={v?.notes ?? ""} />
       </Field>
       {v && (
         <label className="flex items-center gap-2 text-sm md:col-span-4">

@@ -312,6 +312,7 @@ async function main() {
   await seedChoiceLists();
   await seedSupplierCriteria();
   await seedContextNormLinks();
+  await seedNotApplicable();
   await seedDeviationProcess();
   if (await migrateReportPhotos()) console.log("Seed: foto's van het CO2-jaarverslag naar de teksten verplaatst.");
   console.log("Seed klaar.");
@@ -387,6 +388,23 @@ async function seedContextNormLinks() {
     const reqs = await prisma.normRequirement.findMany({ where: { clause: { in: ["4.1", "4.2"] }, norm: { active: true } }, select: { id: true } });
     if (reqs.length) await prisma.contextNormLink.createMany({ data: reqs.map((r) => ({ requirementId: r.id })), skipDuplicates: true });
   }
+  await prisma.appSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
+}
+
+/**
+ * ISO 9001 8.3 (ontwerp en ontwikkeling) is bij Rouwmaat niet van toepassing: uitgesloten in het toepassingsgebied en in het
+ * management statement. Eén keer zetten (marker); daarna beheert QHSE dit in de app (Normdekking → n.v.t. / Van toepassing).
+ */
+async function seedNotApplicable() {
+  const key = "norms.notapplicable.seeded";
+  if (await prisma.appSetting.findUnique({ where: { key } })) return;
+  await prisma.normRequirement.updateMany({
+    where: { clause: "8.3", norm: { code: "ISO 9001" }, notApplicable: false },
+    data: {
+      notApplicable: true,
+      notApplicableReason: "Geen ontwerp en ontwikkeling: uitgesloten in het toepassingsgebied (management statement).",
+    },
+  });
   await prisma.appSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
 }
 

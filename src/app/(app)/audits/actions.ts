@@ -13,6 +13,9 @@ import { auditCode, findingCode } from "@/lib/audit-plan";
 import { optionalDate, optionalId, optionalText, optionalUrl, parseForm, requiredText } from "@/lib/forms";
 import { AUDIT_STATUS_LABEL, FINDING_CLASS_SHORT } from "@/lib/labels";
 import { copyTemplateIntoAudit } from "@/lib/checklist-data";
+import { notApplicableSet } from "@/lib/applicability";
+import { cycleGaps, titlesWithCodes } from "@/lib/audit-gaps";
+import { nextOwnCode, ownCode } from "@/lib/audit-program";
 
 const requiredDate = z
   .string()
@@ -48,13 +51,14 @@ function revalidateAudits(id?: string) {
   revalidatePath("/normen", "layout");
 }
 
-/** Alle 'blad'-eisen (zonder onderliggende eisen) van de opgegeven normen. */
+/** Alle 'blad'-eisen (zonder onderliggende eisen) van de opgegeven normen, zonder de eisen die niet van toepassing zijn. */
 async function leafRequirementIds(normIds: string[]) {
   const reqs = await prisma.normRequirement.findMany({
-    where: { normId: { in: normIds }, children: { none: {} } },
-    select: { id: true },
+    where: { normId: { in: normIds } },
+    select: { id: true, parentId: true, notApplicable: true, _count: { select: { children: true } } },
   });
-  return reqs.map((r) => r.id);
+  const na = notApplicableSet(reqs);
+  return reqs.filter((r) => r._count.children === 0 && !na.has(r.id)).map((r) => r.id);
 }
 
 async function loadAudit(id: string) {
@@ -80,6 +84,11 @@ export async function createAudit(formData: FormData): Promise<ActionResult> {
     if (normIds.length === 0 && !templateId && programItemIds.length === 0)
       throw new UserError("Kies minstens één norm, een eigen checklist of een onderdeel uit het auditprogramma.");
     const reqIds = fillChecklist ? await leafRequirementIds(normIds) : [];
+    // Elke audit een eigen nummer (AUD-JJ-NN): staat er nog geen in de titel, dan krijgt hij het volgende vrije nummer.
+    if (!ownCode(data.title)) {
+      const year = data.plannedDate.getUTCFullYear();
+      data.title = `${nextOwnCode(await titlesWithCodes(year), year)} – ${data.title}`.slice(0, 300);
+    }
     const audit = await prisma.audit.create({
       data: {
         ...data,
@@ -193,6 +202,34 @@ export async function addAllRequirements(auditId: string): Promise<ActionResult>
     const ids = await leafRequirementIds(audit.norms.map((n) => n.id));
     const added = await prisma.auditChecklistItem.createMany({ data: ids.map((requirementId) => ({ auditId, requirementId })), skipDuplicates: true });
     await logAudit({ user, action: "UPDATE", entityType: "Audit", entityId: auditId, summary: `Checklist: alle eisen toegevoegd (${added.count} nieuw)` });
+    revalidateAudits(auditId);
+  });
+}
+
+/**
+ * De gaten in de cyclus op de checklist zetten: eisen van de normen van deze audit die in de 3 jaar t/m het jaar van de
+ * audit nergens zijn getoetst en ook niet in een andere audit gepland staan (niet-toepasselijke eisen blijven buiten).
+ */
+export async function addCoverageGaps(auditId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const audit = await loadAudit(auditId);
+    const normIds = audit.norms.map((n) => n.id);
+    if (!normIds.length) throw new UserError("Deze audit heeft nog geen normen. Kies eerst de normen bij 'Audit wijzigen'.");
+    const year = (audit.completedDate ?? audit.plannedDate).getUTCFullYear();
+    const gaps = await cycleGaps(normIds, year, auditId);
+    if (!gaps.length) throw new UserError("Er zijn geen gaten: alle eisen zijn in deze cyclus al getoetst of elders gepland.");
+    const added = await prisma.auditChecklistItem.createMany({ data: gaps.map((g) => ({ auditId, requirementId: g.id })), skipDuplicates: true });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Audit",
+      entityId: auditId,
+      summary: `Checklist: ${added.count} gaten uit de cyclus ${year - 2}–${year} toegevoegd (${gaps
+        .slice(0, 20)
+        .map((g) => `${g.normCode} ${g.clause}`)
+        .join(", ")}${gaps.length > 20 ? " …" : ""})`,
+    });
     revalidateAudits(auditId);
   });
 }

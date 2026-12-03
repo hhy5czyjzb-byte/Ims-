@@ -12,6 +12,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
 import { SupplierNav } from "../nav";
 import { closeRound, openRound, reopenRound, updateRound } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export const metadata = { title: "Beoordelingsrondes" };
 
@@ -54,7 +55,7 @@ export default async function RoundsPage() {
                 </select>
               </Field>
               <Field label="Opmerking">
-                <textarea rows={1} name="notes" maxLength={1000} className="input" />
+                <RichTextarea rows={1} name="notes" maxLength={1000} />
               </Field>
               <div className="sm:col-span-4">
                 <SubmitButton>Ronde openen ({criticalCount} kritische leveranciers)</SubmitButton>
@@ -112,7 +113,7 @@ export default async function RoundsPage() {
                               <input name="dueDate" type="date" defaultValue={toDateInput(r.dueDate)} className="input" />
                             </Field>
                             <Field label="Opmerking">
-                              <textarea rows={1} name="notes" defaultValue={r.notes ?? ""} maxLength={1000} className="input" />
+                              <RichTextarea rows={1} name="notes" defaultValue={r.notes ?? ""} maxLength={1000} />
                             </Field>
                             <SubmitButton variant="secondary">Opslaan</SubmitButton>
                           </Form>

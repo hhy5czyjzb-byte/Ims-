@@ -16,6 +16,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Co2Nav } from "@/components/co2-nav";
 import { TargetForm } from "@/components/target-form";
 import { createMeasure, deleteTarget, updateTarget } from "../../actions";
+import { RichText } from "@/components/rich-text";
 
 export default async function TargetDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -40,7 +41,7 @@ export default async function TargetDetailPage({ params }: { params: Promise<{ i
           { href: "/co2/doelstellingen", label: "Doelstellingen" },
         ]}
         title={t.title}
-        description={t.description ?? undefined}
+        description={t.description ? <RichText text={t.description} /> : undefined}
       />
       <Co2Nav />
 

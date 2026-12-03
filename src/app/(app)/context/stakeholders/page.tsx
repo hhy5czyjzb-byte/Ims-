@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { ObligationFields, StakeholderFields } from "@/components/stakeholder-forms";
 import { ContextNav } from "@/components/context-nav";
 import { createObligation, createStakeholder } from "../actions";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Stakeholders" };
 
@@ -95,9 +96,9 @@ export default async function StakeholdersPage() {
                       </Link>
                     )}
                   </td>
-                  <td className="text-sm">{s.expectations ?? "—"}</td>
+                  <RichText as="td" className="text-sm" text={s.expectations} empty="—" />
                   <td>{s.influenceLevel && <Badge className={influenceClass(s.influenceLevel)}>{s.influenceLevel}</Badge>}</td>
-                  <td className="text-sm">{s.howAddressed ?? "—"}</td>
+                  <RichText as="td" className="text-sm" text={s.howAddressed} empty="—" />
                 </tr>
               ))}
             </tbody>

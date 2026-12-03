@@ -27,6 +27,7 @@ import { createAspect } from "./actions";
 import { getSignificanceRule } from "@/lib/aspect-settings";
 import { describeSignificanceRule } from "@/lib/aspects";
 import { Filters } from "@/components/mobile-filters";
+import { richToPlain } from "@/lib/rich-text";
 
 export const metadata = { title: "Milieuaspecten" };
 
@@ -334,7 +335,7 @@ export default async function AspectsPage({ searchParams }: { searchParams: Prom
                       <Link href={`/milieuaspecten/${a.id}`} className="font-medium">
                         {a.aspect}
                       </Link>
-                      {a.impact && <span className="text-xs text-neutral-600"> → {a.impact}</span>}
+                      {a.impact && <span className="text-xs text-neutral-600"> → {richToPlain(a.impact)}</span>}
                       <div className="mt-0.5 flex flex-wrap gap-1">
                         {a.opportunity && <Badge className="bg-green-100 text-green-800">Kans</Badge>}
                         {a.co2Relevant && <Badge className="bg-sky-100 text-sky-800">CO2</Badge>}

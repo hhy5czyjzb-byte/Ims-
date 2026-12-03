@@ -16,6 +16,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ContextNav } from "@/components/context-nav";
 import { ContextFactorForm } from "@/components/context-factor-form";
 import { deleteFactor, updateFactor } from "../../actions";
+import { RichText } from "@/components/rich-text";
 
 export default async function ContextFactorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -72,7 +73,7 @@ export default async function ContextFactorPage({ params }: { params: Promise<{ 
       {f.ambition && (
         <section className="card mb-4 text-sm">
           <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Wat we ermee willen</div>
-          <p className="mt-1">{f.ambition}</p>
+          <RichText as="p" className="mt-1" text={f.ambition} />
         </section>
       )}
 

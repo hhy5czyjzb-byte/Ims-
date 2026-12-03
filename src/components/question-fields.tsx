@@ -1,4 +1,5 @@
 import { Field } from "@/components/ui";
+import { RichTextarea } from "@/components/rich-textarea";
 
 /** Invulvelden van een vraag (kopje, nr., vraag, bewijslast); gebruikt bij checklists en de vragenlijst van een audit. */
 export function QuestionFields({
@@ -26,14 +27,14 @@ export function QuestionFields({
         <input name="clause" maxLength={40} defaultValue={q.clause ?? ""} className="input" placeholder="2.1.3" />
       </Field>
       <Field label="Vraag" className={span(2)}>
-        <textarea name="question" required rows={2} defaultValue={q.question ?? ""} className="input" />
+        <RichTextarea name="question" required rows={2} defaultValue={q.question ?? ""} />
       </Field>
       <Field label="Bewijslast (wat bekijken, optioneel)" className={span(2)}>
-        <textarea
+        <RichTextarea
           name="guidance"
           rows={2}
           defaultValue={q.guidance ?? ""}
-          className="input"
+
           placeholder="Bijv. procedure, registraties, steekproef projectdossier"
         />
       </Field>

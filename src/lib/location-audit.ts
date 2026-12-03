@@ -1,6 +1,7 @@
 import type { AuditStatus, ComplianceStatus, Role } from "@prisma/client";
 import { can } from "@/lib/rbac";
 import { normText, type ImportField } from "@/lib/spreadsheet-import";
+import { richToPlain } from "@/lib/rich-text";
 
 /** Code van een compliance-audit per vestiging: CA-001. */
 export function locationAuditCode(number: number): string {
@@ -75,7 +76,7 @@ export function completionProblems(answers: { verdict: ComplianceStatus; actionC
 
 /** Sleutel om dezelfde auditvraag te herkennen (nummer wettelijke eis + vraagtekst). */
 export function questionKey(ref: string | null | undefined, question: string): string {
-  return `${normText(ref ?? "")}|${normText(question)}`;
+  return `${normText(ref ?? "")}|${normText(richToPlain(question))}`;
 }
 
 /** Import van het tabblad "Compliance-audit" (vragen, en eventueel ingevulde oordelen per vestiging). */

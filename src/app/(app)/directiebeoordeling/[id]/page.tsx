@@ -27,6 +27,7 @@ import {
   toggleSlideHidden,
   updateReviewMeta,
 } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export const metadata = { title: "Directiebeoordeling" };
 
@@ -140,7 +141,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 <input name="footerText" className="input" defaultValue={review.footerText ?? ""} />
               </Field>
               <Field label="Notities (alleen in de app)" className="sm:col-span-4">
-                <textarea name="notes" rows={2} className="input" defaultValue={review.notes ?? ""} />
+                <RichTextarea name="notes" rows={2} defaultValue={review.notes ?? ""} />
               </Field>
               <div className="flex gap-3">
                 <SubmitButton>Opslaan</SubmitButton>

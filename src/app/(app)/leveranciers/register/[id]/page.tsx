@@ -26,6 +26,7 @@ import { SupplierNav } from "../../nav";
 import { SupplierFields } from "../../supplier-fields";
 import { CertDate, EvalStatusBadge, VERDICT_CLASS, VerdictBadge } from "../../parts";
 import { addCertificate, deleteCertificate, deleteSupplier, updateCertificate, updateSupplier } from "../../actions";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Leverancier" };
 
@@ -115,7 +116,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
             {s.notes && (
               <>
                 <dt className="text-neutral-500">Opmerkingen</dt>
-                <dd className="whitespace-pre-line">{s.notes}</dd>
+                <RichText as="dd" text={s.notes} />
               </>
             )}
           </dl>

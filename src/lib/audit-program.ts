@@ -42,6 +42,20 @@ export function ownCode(title: string): string | null {
   return /\b((?:AUDI?|RIK)-\d{2}-\d{1,3})\b/i.exec(title)?.[1]?.toUpperCase() ?? null;
 }
 
+/**
+ * Volgend eigen auditnummer voor een jaar, bijv. AUD-27-03 als AUD-27-01 en AUD-27-02 al in een titel staan. Zo krijgt elke
+ * audit een uniek nummer (geen dubbele of verschoven nummers zoals in de oude Excel-planning).
+ */
+export function nextOwnCode(titles: string[], year: number, prefix = "AUD"): string {
+  const yy = String(year % 100).padStart(2, "0");
+  let max = 0;
+  for (const t of titles) {
+    const m = new RegExp(`^${prefix}-${yy}-(\\d{1,3})$`, "i").exec(ownCode(t) ?? "");
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}-${yy}-${String(max + 1).padStart(2, "0")}`;
+}
+
 export type ProgramAudit = { status: AuditStatus; plannedDate: Date; completedDate: Date | null };
 export type CycleStateKind = "periodic" | "never" | "ok" | "planned" | "due-soon" | "overdue" | "planned-late";
 export type CycleState = { kind: CycleStateKind; label: string; lastDone: Quarter | null; nextDue: Quarter | null; upcoming: Quarter | null };

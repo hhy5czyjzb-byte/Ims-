@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { csvResponse, toCsv } from "@/lib/csv";
 import { buildXlsx, registerSheet, type SheetInput } from "@/lib/xlsx-writer";
+import { richToPlain } from "@/lib/rich-text";
 
 /** Logo voor Excel op de server: uit de map public, anders via de eigen site (online staat public niet altijd bij de functie). */
 export async function serverLogo(request: Request) {
@@ -47,6 +48,8 @@ export async function registerResponse(
 ): Promise<Response> {
   const date = new Date().toISOString().slice(0, 10);
   if (!wantsXlsx(request)) return csvResponse(toCsv([p.header, ...p.rows]), `${p.fileBase}-${date}.csv`);
-  const sheet = registerSheet({ name: p.sheetName, title: p.title, subtitle: subtitleFor(p.userName), header: p.header, rows: p.rows, notes: p.notes });
+  // CSV houdt de opmaaktekens (herimport behoudt de opmaak); Excel toont de tekst zonder **, * en ###.
+  const rows = p.rows.map((r) => r.map((c) => (typeof c === "string" ? richToPlain(c) : c)));
+  const sheet = registerSheet({ name: p.sheetName, title: p.title, subtitle: subtitleFor(p.userName), header: p.header, rows, notes: p.notes });
   return xlsxResponse(request, [sheet], `${p.fileBase}-${date}.xlsx`);
 }

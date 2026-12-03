@@ -6,6 +6,8 @@ import { Field } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { releaseProcess } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 /**
  * Versie en vrijgave van een proces: status, vrijgeven (alleen QHSE; eerste keer 1.0, daarna kleine of grote wijziging met
@@ -78,12 +80,12 @@ export function ReleaseCard({
                 <input type="hidden" name="kind" value="minor" />
               )}
               <Field label={version ? "Wat is er gewijzigd? (verplicht)" : "Toelichting (optioneel)"}>
-                <textarea
+                <RichTextarea
                   name="note"
                   rows={2}
                   required={!!version}
                   maxLength={1000}
-                  className="input"
+
                   placeholder={version ? "Bijv. stap 'Externe melding' toegevoegd, termijnen aangepast" : "Eerste vrijgave"}
                 />
               </Field>
@@ -121,7 +123,7 @@ export function ReleaseCard({
                   </td>
                   <td className="whitespace-nowrap">{formatDate(v.releasedAt)}</td>
                   <td>{v.releasedByName}</td>
-                  <td className="whitespace-pre-line">{v.note}</td>
+                  <RichText as="td" text={v.note} />
                   <td className="text-right print:hidden">
                     {v.id === shownId ? (
                       <span className="text-xs text-neutral-500">getoond</span>

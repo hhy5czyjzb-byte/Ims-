@@ -28,6 +28,7 @@ import { RiskForm } from "@/components/risk-form";
 import { LegalLinkItems, legalLinkSelect } from "@/components/legal-links";
 import { AspectLinkItems, aspectLinkSelect } from "@/components/aspect-links";
 import { createRiskAction, deleteRisk, updateRisk } from "../actions";
+import { RichText } from "@/components/rich-text";
 
 export default async function RiskDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -91,7 +92,7 @@ export default async function RiskDetailPage({ params }: { params: Promise<{ id:
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
-          {risk.description && <p className="mb-4 whitespace-pre-line">{risk.description}</p>}
+          <RichText as="p" className="mb-4" text={risk.description} />
           <div className="grid gap-4 md:grid-cols-2">
             <Info label={risk.type === "OPPORTUNITY" ? "Aanleiding" : "Oorzaak / context"}>{risk.cause}</Info>
             <Info label={risk.type === "OPPORTUNITY" ? "Opbrengst" : "Gevolg"}>{risk.consequence}</Info>
@@ -310,7 +311,11 @@ function Info({ label, children, className }: { label: string; children: React.R
   return (
     <div className={className}>
       <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">{label}</div>
-      <div className="mt-0.5 whitespace-pre-line">{children || <span className="text-neutral-400">—</span>}</div>
+      {typeof children === "string" && children.trim() ? (
+        <RichText className="mt-0.5" text={children} />
+      ) : (
+        <div className="mt-0.5 whitespace-pre-line">{children || <span className="text-neutral-400">—</span>}</div>
+      )}
     </div>
   );
 }

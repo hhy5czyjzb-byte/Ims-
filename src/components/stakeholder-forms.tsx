@@ -5,6 +5,7 @@ import { Field, Select } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export function StakeholderFields({
   stakeholder,
@@ -37,10 +38,10 @@ export function StakeholderFields({
         </datalist>
       </Field>
       <Field label="Wat zij van ons verwachten" className="md:col-span-2">
-        <textarea name="expectations" rows={2} maxLength={2000} defaultValue={stakeholder?.expectations ?? ""} className="input" />
+        <RichTextarea name="expectations" rows={2} maxLength={2000} defaultValue={stakeholder?.expectations ?? ""} />
       </Field>
       <Field label="Hoe we hierop inspelen" className="md:col-span-2">
-        <textarea name="howAddressed" rows={2} maxLength={2000} defaultValue={stakeholder?.howAddressed ?? ""} className="input" />
+        <RichTextarea name="howAddressed" rows={2} maxLength={2000} defaultValue={stakeholder?.howAddressed ?? ""} />
       </Field>
       <Field label="Volgorde">
         <input name="sortOrder" type="number" min={0} defaultValue={stakeholder?.sortOrder ?? ""} className="input" />
@@ -86,7 +87,7 @@ export function ObligationFields({
       </Field>
       <div />
       <Field label="Verplichting" className="md:col-span-4">
-        <textarea name="obligation" required rows={2} maxLength={2000} defaultValue={obligation?.obligation} className="input" />
+        <RichTextarea name="obligation" required rows={2} maxLength={2000} defaultValue={obligation?.obligation} />
       </Field>
       <Field label="Stakeholders" className="md:col-span-2" group>
         <CheckboxPicker

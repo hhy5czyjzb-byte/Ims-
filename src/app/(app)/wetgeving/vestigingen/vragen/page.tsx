@@ -9,6 +9,8 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { LegalNav } from "@/components/legal-nav";
 import { createQuestion, deleteQuestion, updateQuestion } from "../actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Auditvragen" };
 
@@ -86,7 +88,7 @@ export default async function QuestionsPage({ searchParams }: { searchParams: Pr
                     </td>
                     <td>
                       <div>
-                        {q.question} {!q.active && <Badge className="bg-neutral-100 text-neutral-600">Niet actief</Badge>}
+                        <RichText as="span" text={q.question} /> {!q.active && <Badge className="bg-neutral-100 text-neutral-600">Niet actief</Badge>}
                       </div>
                       {q.evidenceHint && <div className="text-xs text-neutral-500">Bewijs: {q.evidenceHint}</div>}
                       {canEdit && wijzig !== q.id && (
@@ -155,10 +157,10 @@ function QuestionFields({
   return (
     <Form action={formAction} resetOnSuccess={reset} className="grid gap-3 md:grid-cols-4">
       <Field label="Auditvraag" className="md:col-span-4">
-        <textarea name="question" required rows={2} maxLength={1000} defaultValue={question?.question} className="input" />
+        <RichTextarea name="question" required rows={2} maxLength={1000} defaultValue={question?.question} />
       </Field>
       <Field label="Bewijs om te bekijken" className="md:col-span-2">
-        <textarea rows={1} name="evidenceHint" maxLength={1000} defaultValue={question?.evidenceHint ?? ""} className="input" />
+        <RichTextarea rows={1} name="evidenceHint" maxLength={1000} defaultValue={question?.evidenceHint ?? ""} />
       </Field>
       <Field label="Wettelijke eis" className="md:col-span-2">
         <Select name="legalRequirementId" options={legalOptions} defaultValue={question?.legalRequirementId} placeholder="— Geen —" />

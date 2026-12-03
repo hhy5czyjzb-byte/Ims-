@@ -4,6 +4,7 @@ import { useState } from "react";
 import { savePageText } from "@/app/(app)/page-text-actions";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
+import { RichTextarea } from "@/components/rich-textarea";
 
 /** Knop "Tekst wijzigen" bij de toelichting onder de paginatitel (alleen QHSE). */
 export function PageTextEditor({ pattern, text, isCustom }: { pattern: string; text: string; isCustom: boolean }) {
@@ -25,7 +26,7 @@ export function PageTextEditor({ pattern, text, isCustom }: { pattern: string; t
       <Form action={action} onSuccess={() => setOpen(false)} className="space-y-2">
         <label className="block">
           <span className="label">Tekst onder de titel van deze pagina</span>
-          <textarea name="text" rows={3} defaultValue={text} maxLength={4000} className="input text-sm" />
+          <RichTextarea name="text" rows={3} defaultValue={text} maxLength={4000} className="text-sm" />
         </label>
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton>Opslaan</SubmitButton>

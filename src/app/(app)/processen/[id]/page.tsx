@@ -19,6 +19,7 @@ import { ProcessEditMode } from "./edit-mode";
 import { ReleaseCard } from "./release-card";
 import { parseSnapshot, snapshotSteps } from "@/lib/process-version";
 import { formatDate } from "@/lib/format";
+import { RichText } from "@/components/rich-text";
 
 const RACI_ORDER: RaciType[] = ["R", "A", "C", "I"];
 
@@ -274,7 +275,7 @@ export default async function ProcessDetailPage({
                           {STEP_KIND_LABEL[s.type]}
                         </Badge>
                       )}
-                      {s.description && <div className="mt-0.5 text-xs whitespace-pre-line text-neutral-600">{s.description}</div>}
+                      <RichText className="mt-0.5 text-xs text-neutral-600" text={s.description} />
                     </td>
                     <td className="text-xs">
                       {RACI_ORDER.map((t) =>
@@ -286,7 +287,7 @@ export default async function ProcessDetailPage({
                       )}
                       {!s.raci.length && <span className="text-neutral-400">—</span>}
                     </td>
-                    <td className="text-xs whitespace-pre-line">{s.term ?? <span className="text-neutral-400">—</span>}</td>
+                    <RichText as="td" className="text-xs" text={s.term} empty={<span className="text-neutral-400">—</span>} />
                     <td className="text-xs">
                       {s.transitionsOut.length ? (
                         s.transitionsOut.map((t) => (
@@ -345,10 +346,10 @@ export default async function ProcessDetailPage({
             <div>
               <div className="text-xs font-semibold text-brand-red uppercase">Stap {process.steps.indexOf(selected) + 1}</div>
               <h2 className="text-xl">{selected.name}</h2>
-              {selected.description && <p className="mt-1 text-sm whitespace-pre-line text-neutral-600">{selected.description}</p>}
+              <RichText as="p" className="mt-1 text-sm text-neutral-600" text={selected.description} />
               {selected.term && (
                 <p className="mt-2 text-sm">
-                  <span className="font-semibold">Termijn:</span> <span className="whitespace-pre-line">{selected.term}</span>
+                  <span className="font-semibold">Termijn:</span> <RichText as="span" text={selected.term} />
                 </p>
               )}
               {selected.imsLink && (
@@ -512,7 +513,7 @@ function Info({ label, children, className }: { label: string; children: React.R
   return (
     <div className={className}>
       <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">{label}</div>
-      <div className="mt-0.5 whitespace-pre-line">{children}</div>
+      {typeof children === "string" ? <RichText className="mt-0.5" text={children} /> : <div className="mt-0.5 whitespace-pre-line">{children}</div>}
     </div>
   );
 }

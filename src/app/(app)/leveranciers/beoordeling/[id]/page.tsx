@@ -46,6 +46,8 @@ import {
   saveScores,
   submitEvaluation,
 } from "../../actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export const metadata = { title: "Leveranciersbeoordeling" };
 
@@ -276,12 +278,12 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                           </label>
                         </div>
                         <div className="min-w-60 flex-1">
-                          <textarea
+                          <RichTextarea
                             name={`n_${s.id}`}
                             rows={2}
                             defaultValue={s.note ?? ""}
                             maxLength={2000}
-                            className="input"
+
                             placeholder="Toelichting (verplicht bij M of S)"
                             aria-label={`Toelichting bij ${s.description}`}
                           />
@@ -379,12 +381,12 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                   <input name="date" type="date" defaultValue={toDateInput(e.date)} className="input" />
                 </Field>
                 <Field label="Samenvatting" className="sm:col-span-3">
-                  <textarea
+                  <RichTextarea
                     name="summary"
                     rows={3}
                     defaultValue={e.summary ?? ""}
                     maxLength={4000}
-                    className="input"
+
                     placeholder="Algemene indruk, afspraken"
                   />
                 </Field>
@@ -395,7 +397,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
             ) : (
               <div className="text-sm">
                 <p>Datum: {formatDate(e.date)}</p>
-                {e.summary && <p className="mt-1 whitespace-pre-line">{e.summary}</p>}
+                <RichText as="p" className="mt-1" text={e.summary} />
               </div>
             )}
 
@@ -430,7 +432,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                     </select>
                   </Field>
                   <Field label="Reden (verplicht als je afwijkt van het voorstel)" className="sm:col-span-2">
-                    <textarea rows={1} name="verdictReason" maxLength={1000} className="input" />
+                    <RichTextarea rows={1} name="verdictReason" maxLength={1000} />
                   </Field>
                   <div className="sm:col-span-3">
                     <SubmitButton confirm="Vrijgeven? Daarna is de beoordeling alleen-lezen.">Vrijgeven</SubmitButton>
@@ -439,7 +441,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
                 {e.status === "SUBMITTED" && (
                   <Form action={returnEvaluation.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2 border-t border-neutral-100 pt-3">
                     <Field label="Terug naar de beoordelaar (reden)">
-                      <textarea rows={1} name="reason" required maxLength={1000} className="input w-80" />
+                      <RichTextarea rows={1} name="reason" required maxLength={1000} className="w-80" />
                     </Field>
                     <SubmitButton variant="secondary">Terug naar concept</SubmitButton>
                   </Form>
@@ -544,7 +546,7 @@ function ScoreTable({ rows }: { rows: { id: string; description: string; value: 
               <td>
                 {s.value ? <Badge className={VALUE_CLASS[s.value]}>{SCORE_LABEL[s.value as ScoreValue]}</Badge> : <span className="text-neutral-400">—</span>}
               </td>
-              <td className="text-sm whitespace-pre-line">{s.note}</td>
+              <RichText as="td" className="text-sm" text={s.note} />
             </tr>
           ))}
         </tbody>

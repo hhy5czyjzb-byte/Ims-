@@ -42,6 +42,8 @@ import { AspectForm } from "@/components/aspect-form";
 import { AspectNav } from "@/components/aspect-nav";
 import { LegalLinkItems, legalLinkSelect } from "@/components/legal-links";
 import { createAspectAction, deleteAspect, updateAspect } from "../actions";
+import { RichText } from "@/components/rich-text";
+import { richToPlain } from "@/lib/rich-text";
 
 const fmt = (n: number | null) => (n === null ? "—" : n.toLocaleString("nl-NL", { maximumFractionDigits: 2 }));
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(String(v)));
@@ -142,16 +144,16 @@ export default async function AspectDetailPage({ params }: { params: Promise<{ i
             <dt className="text-neutral-500">Milieuthema</dt>
             <dd>{a.theme ?? "—"}</dd>
             <dt className="text-neutral-500">MBA (Bal)</dt>
-            <dd>{a.mba ?? "—"}</dd>
+            <RichText as="dd" text={a.mba} empty="—" />
             <dt className="text-neutral-500">Contextfactor</dt>
             <dd>{a.contextFactor ?? "—"}</dd>
             <dt className="text-neutral-500">Wettelijke eis</dt>
             <dd>
               {a.legalApplies ? "Ja" : "Nee"}
-              {a.legalText && <span className="text-neutral-600"> — {a.legalText}</span>}
+              {a.legalText && <span className="text-neutral-600"> — {richToPlain(a.legalText)}</span>}
             </dd>
             <dt className="text-neutral-500">Stakeholders</dt>
-            <dd>{a.stakeholders ?? "—"}</dd>
+            <RichText as="dd" text={a.stakeholders} empty="—" />
             <dt className="text-neutral-500">Klachten</dt>
             <dd>{a.complaints ? "Ja" : "Nee"}</dd>
             <dt className="text-neutral-500">Eigenaar</dt>
@@ -197,10 +199,14 @@ export default async function AspectDetailPage({ params }: { params: Promise<{ i
           {signal && (
             <p className="mt-2 rounded-md bg-amber-50 p-2 text-amber-800">
               ⚠ {PRIORITY_SIGNAL_LABEL[signal]}.{" "}
-              {a.priorityRationale ? <>Onderbouwing: {a.priorityRationale}</> : "Beoordeel of de prio klopt of leg vast waarom de afwijking terecht is."}
+              {a.priorityRationale ? (
+                <>Onderbouwing: {richToPlain(a.priorityRationale)}</>
+              ) : (
+                "Beoordeel of de prio klopt of leg vast waarom de afwijking terecht is."
+              )}
             </p>
           )}
-          {!signal && a.priorityRationale && <p className="mt-2 text-neutral-600">Onderbouwing prio: {a.priorityRationale}</p>}
+          {!signal && a.priorityRationale && <p className="mt-2 text-neutral-600">Onderbouwing prio: {richToPlain(a.priorityRationale)}</p>}
           <p className="mt-3 text-xs text-neutral-500">
             Risico = E × B × W. Niveaus: ≤ 20 laag, 21–70 middel, 71–200 hoog, &gt; 200 zeer hoog. Significant bij {describeSignificanceRule(rule)}.
           </p>
@@ -360,7 +366,11 @@ function Info({ label, children, className }: { label: string; children: React.R
   return (
     <div className={className}>
       <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">{label}</div>
-      <div className="mt-0.5 whitespace-pre-line">{children || <span className="text-neutral-400">—</span>}</div>
+      {typeof children === "string" && children.trim() ? (
+        <RichText className="mt-0.5" text={children} />
+      ) : (
+        <div className="mt-0.5 whitespace-pre-line">{children || <span className="text-neutral-400">—</span>}</div>
+      )}
     </div>
   );
 }

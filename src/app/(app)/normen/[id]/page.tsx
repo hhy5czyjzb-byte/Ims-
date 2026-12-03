@@ -12,6 +12,8 @@ import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { createRequirement, deleteNorm, updateNorm } from "../actions";
 import { Form } from "@/components/form";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
 
 export default async function NormDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -54,7 +56,7 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
         description={
           <>
             {norm.name} · <Badge>{NORM_CATEGORY_LABEL[norm.category]}</Badge>
-            {norm.description && <span className="mt-1 block">{norm.description}</span>}
+            <RichText as="span" className="mt-1 block" text={norm.description} />
           </>
         }
       />
@@ -73,7 +75,7 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
                 <Select name="parentId" options={parentOptions} placeholder="— Hoofdniveau —" />
               </Field>
               <Field label="Toelichting / eistekst" className="sm:col-span-4">
-                <textarea name="description" rows={2} className="input" />
+                <RichTextarea name="description" rows={2} />
               </Field>
               <input type="hidden" name="sortOrder" value="0" />
               <div className="sm:col-span-4">
@@ -96,7 +98,7 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
                 <Select name="category" options={options(NORM_CATEGORY_LABEL)} defaultValue={norm.category} />
               </Field>
               <Field label="Omschrijving" className="sm:col-span-2">
-                <textarea name="description" rows={2} defaultValue={norm.description ?? ""} className="input" />
+                <RichTextarea name="description" rows={2} defaultValue={norm.description ?? ""} />
               </Field>
               <Field label="Volgorde">
                 <input name="sortOrder" type="number" defaultValue={norm.sortOrder} className="input" />

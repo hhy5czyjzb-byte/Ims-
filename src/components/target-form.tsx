@@ -3,6 +3,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { Field, Select } from "@/components/ui";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Opt = { value: string; label: string };
 
@@ -75,7 +76,7 @@ export function TargetForm({
         </label>
       )}
       <Field label="Toelichting" className="md:col-span-4">
-        <textarea name="description" rows={2} defaultValue={target?.description ?? ""} className="input" />
+        <RichTextarea name="description" rows={2} defaultValue={target?.description ?? ""} />
       </Field>
       <div className="md:col-span-4">
         <SubmitButton>{submitLabel}</SubmitButton>

@@ -1,5 +1,6 @@
 import type { Location } from "@prisma/client";
 import { Field } from "@/components/ui";
+import { RichTextarea } from "@/components/rich-textarea";
 
 /** Velden van een vestiging (toevoegen en wijzigen). */
 export function LocationFields({ l, kinds }: { l?: Location; kinds: string[] }) {
@@ -43,13 +44,13 @@ export function LocationFields({ l, kinds }: { l?: Location; kinds: string[] }) 
         </select>
       </Field>
       <Field label="Activiteiten op de locatie" className="md:col-span-6">
-        <textarea name="activities" rows={2} defaultValue={l?.activities ?? ""} className="input" />
+        <RichTextarea name="activities" rows={2} defaultValue={l?.activities ?? ""} />
       </Field>
       <Field label="Vergunningen en meldingen" hint="Bijv. omgevingsvergunning (nummer, datum), meldingen Activiteitenbesluit/Bal." className="md:col-span-6">
-        <textarea name="permitInfo" rows={2} defaultValue={l?.permitInfo ?? ""} className="input" />
+        <RichTextarea name="permitInfo" rows={2} defaultValue={l?.permitInfo ?? ""} />
       </Field>
       <Field label="Opmerkingen" className="md:col-span-6">
-        <textarea name="notes" rows={2} defaultValue={l?.notes ?? ""} className="input" />
+        <RichTextarea name="notes" rows={2} defaultValue={l?.notes ?? ""} />
       </Field>
     </div>
   );

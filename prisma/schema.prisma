@@ -183,6 +183,10 @@ model NormRequirement {
   title       String
   description String?
   sortOrder   Int               @default(0)
+  /// Niet van toepassing (bijv. ISO 9001 8.3 zonder ontwerp en ontwikkeling, uitgesloten in het toepassingsgebied): telt
+  /// niet mee in de dekking, de auditplanning, de gaten en bij het vullen van checklists. Geldt ook voor onderliggende eisen.
+  notApplicable       Boolean @default(false)
+  notApplicableReason String?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 

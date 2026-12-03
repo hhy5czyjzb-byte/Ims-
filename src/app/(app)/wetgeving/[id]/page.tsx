@@ -31,6 +31,8 @@ import { LegalForm } from "@/components/legal-form";
 import { AspectLinkItems, aspectLinkSelect } from "@/components/aspect-links";
 import { AssessmentFields } from "@/components/assessment-fields";
 import { createLegalAction, deleteLegal, recordAssessment, updateLegal } from "../actions";
+import { RichText } from "@/components/rich-text";
+import { richToPlain } from "@/lib/rich-text";
 
 export default async function LegalDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -118,25 +120,25 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
           {req.subject && <div className="mb-1 text-xs font-semibold tracking-wide text-neutral-500 uppercase">{req.subject}</div>}
-          <p className="whitespace-pre-line">{req.description || <span className="text-neutral-400">Geen omschrijving van de eis.</span>}</p>
+          <RichText as="p" text={req.description} empty={<span className="text-neutral-400">Geen omschrijving van de eis.</span>} />
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {req.evidence && (
               <div>
                 <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Bewijslast</div>
-                <p className="mt-0.5 whitespace-pre-line">{req.evidence}</p>
+                <RichText as="p" className="mt-0.5" text={req.evidence} />
               </div>
             )}
             {req.nextStep && (
               <div>
                 <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Volgende stap</div>
-                <p className="mt-0.5 whitespace-pre-line">{req.nextStep}</p>
+                <RichText as="p" className="mt-0.5" text={req.nextStep} />
               </div>
             )}
           </div>
           {req.explanation && (
             <div className="mt-4 rounded-md bg-neutral-50 p-3">
               <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Toelichting bij de status</div>
-              <p className="mt-0.5 whitespace-pre-line">{req.explanation}</p>
+              <RichText as="p" className="mt-0.5" text={req.explanation} />
             </div>
           )}
         </section>
@@ -212,7 +214,7 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
                       <Badge className={COMPLIANCE_STATUS_CLASS[a.status]}>{COMPLIANCE_STATUS_LABEL[a.status]}</Badge>
                     </td>
                     <td className="text-sm">
-                      {a.explanation && <div className="whitespace-pre-line">{a.explanation}</div>}
+                      <RichText text={a.explanation} />
                       <div className="text-xs text-neutral-500">{a.assessedBy?.name ?? "—"}</div>
                     </td>
                   </tr>
@@ -306,7 +308,7 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
                         {a.verdict === "NOT_ASSESSED" ? "Nog niet beoordeeld" : COMPLIANCE_STATUS_LABEL[a.verdict]}
                       </Badge>
                     </td>
-                    <td className="text-xs whitespace-pre-line">{a.finding ?? "—"}</td>
+                    <RichText as="td" className="text-xs" text={a.finding} empty="—" />
                   </tr>
                 )),
               )}
@@ -343,7 +345,7 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
               {req.stakeholderObligations.map((o) => (
                 <li key={o.id}>
                   <Link href="/context/stakeholders#verplichtingen">{o.stakeholderText}</Link>
-                  <div className="text-xs text-neutral-500">{o.obligation}</div>
+                  <div className="text-xs text-neutral-500">{richToPlain(o.obligation)}</div>
                 </li>
               ))}
             </LinkList>

@@ -33,6 +33,8 @@ import { CriteriaEditor } from "@/components/criteria-editor";
 import { SectionEditor } from "@/components/question-editor";
 import { ProgramTimeline, TimelineLegend, type TimelineRow } from "@/components/program-timeline";
 import { ChartCard, Columns, SegmentBar } from "@/components/charts";
+import { ProposalCard } from "./proposal-card";
+import { yearCounts } from "@/lib/program-year-counts";
 import {
   addTeamEntry,
   createProgramItem,
@@ -51,6 +53,9 @@ import {
   toggleTeamSkill,
   unlinkProgramAudit,
 } from "./actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
+import { inlineHtml, richHtml, richToPlain } from "@/lib/rich-text";
 
 export const metadata = { title: "Auditprogramma" };
 
@@ -70,7 +75,7 @@ const AUDIT_CELL_CLASS: Record<AuditStatus, string> = {
 export default async function AuditProgramPage({
   searchParams,
 }: {
-  searchParams: Promise<{ van?: string; cel?: string; weergave?: string; onderdeel?: string; kopje?: string; locatie?: string }>;
+  searchParams: Promise<{ van?: string; cel?: string; weergave?: string; onderdeel?: string; kopje?: string; locatie?: string; voorstel?: string }>;
 }) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -80,6 +85,15 @@ export default async function AuditProgramPage({
   const from = Number(sp.van) >= 2000 && Number(sp.van) <= 2100 ? Number(sp.van) : thisYear - 1;
   const years = Array.from({ length: YEARS_SHOWN }, (_, i) => from + i);
   const nowQ = qIndex(quarterOf(today));
+  // Planningsvoorstel (alleen QHSE): ?voorstel=<startjaar>; in Q4 standaard het volgende jaar.
+  const proposalYear =
+    canEdit && sp.voorstel !== undefined
+      ? Number(sp.voorstel) >= 2000 && Number(sp.voorstel) <= 2100
+        ? Number(sp.voorstel)
+        : today.getUTCMonth() >= 9
+          ? thisYear + 1
+          : thisYear
+      : null;
   const view = sp.weergave === "raster" ? "raster" : sp.weergave === "onderdelen" ? "onderdelen" : "tijdlijn";
 
   const [items, settings, units] = await Promise.all([
@@ -203,10 +217,10 @@ export default async function AuditProgramPage({
     id: r.id,
     name: r.label,
     group: r.group ?? null,
-    focus: [r.units && `Onderdelen: ${r.units}`, r.norms && `Normen: ${r.norms}`, r.focus].filter(Boolean).join("\n") || null,
+    focus: richToPlain([r.units && `Onderdelen: ${r.units}`, r.norms && `Normen: ${r.norms}`, r.focus].filter(Boolean).join("\n")) || null,
     months: r.frequencyMonths,
     meta: [frequencyLabel(r.frequencyMonths), r.auditor, r.kind !== "INTERNAL" ? AUDIT_TYPE_LABEL[r.kind].toLowerCase() : null].filter(Boolean).join(" · "),
-    detail: r.units,
+    detail: r.units ? richToPlain(r.units) : null,
     points: [
       ...(r.basis
         ? [
@@ -296,15 +310,55 @@ export default async function AuditProgramPage({
   const unitCount = (k: CycleStateKind[]) => unitRows.filter((u) => k.includes(u.state.kind)).length;
 
   // Aantal audits per jaar per blok (zoals onderaan het programma in Excel): uitgevoerd/gepland + geplande kwartalen (P).
-  const perYear = groups.map((g) => ({
-    group: g.group ?? "Zonder kopje",
-    counts: years.map((y) => {
-      const ids = new Set(g.rows.flatMap((r) => r.audits.filter((a) => auditQuarter(a).year === y).map((a) => a.id)));
-      const marksN = g.rows.reduce((n, r) => n + r.marks.filter((m) => m.year === y).length, 0);
-      const doneN = new Set(g.rows.flatMap((r) => r.audits.filter((a) => a.status === "COMPLETED" && auditQuarter(a).year === y).map((a) => a.id))).size;
-      return { total: ids.size + marksN, done: doneN };
-    }),
-  }));
+  // Ook uitgevoerde audits die niet aan een regel hangen tellen mee (via het auditnummer bij een onderdeel of 'laatst
+  // uitgevoerd', anders via de normen), bijv. de proces-/locatieaudits van 2025.
+  const codesOf = (it: (typeof items)[number]) => [
+    ...unitsOf(it.id)
+      .map((u) => u.lastAudit)
+      .filter((c): c is string => !!c),
+    ...((it.lastDone ?? "").match(/AUD-\d{2}-\d{1,3}/gi) ?? []).map((c) => c.toUpperCase()),
+  ];
+  const yearAudits = await prisma.audit.findMany({
+    where: {
+      status: { not: "CANCELLED" },
+      OR: [
+        { completedDate: { gte: new Date(Date.UTC(years[0], 0, 1)), lt: new Date(Date.UTC(years[years.length - 1] + 1, 0, 1)) } },
+        { completedDate: null, plannedDate: { gte: new Date(Date.UTC(years[0], 0, 1)), lt: new Date(Date.UTC(years[years.length - 1] + 1, 0, 1)) } },
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      status: true,
+      plannedDate: true,
+      completedDate: true,
+      norms: { select: { code: true } },
+      programItems: { select: { id: true } },
+    },
+  });
+  const perYear = yearCounts(
+    groups.flatMap((g) =>
+      g.rows.map((r) => ({
+        id: r.id,
+        group: g.group ?? "Zonder kopje",
+        kind: r.kind,
+        norms: r.norms,
+        marks: items.find((i) => i.id === r.id)!.marks,
+        codes: codesOf(r),
+      })),
+    ),
+    yearAudits.map((a) => ({
+      id: a.id,
+      code: ownCode(a.title),
+      type: a.type,
+      status: a.status,
+      quarter: quarterOf(a.status === "COMPLETED" ? (a.completedDate ?? a.plannedDate) : a.plannedDate),
+      normCodes: a.norms.map((n) => n.code),
+      itemIds: a.programItems.map((p) => p.id),
+    })),
+    years,
+  );
   const periodQs = Array.from({ length: quarterCount }, (_, k) => firstQ + k);
   const uniqueAudits = [...new Map(rows.flatMap((r) => r.audits).map((a) => [a.id, a])).values()];
   const perQuarter = (pred: (a: ProgAudit) => boolean) => periodQs.map((qi) => uniqueAudits.filter((a) => pred(a) && qIndex(auditQuarter(a)) === qi).length);
@@ -328,7 +382,10 @@ export default async function AuditProgramPage({
         actions={
           canEdit && (
             <>
-              <Link href={`${href({ onderdeel: "nieuw" })}#onderdeel`} className="btn no-underline">
+              <Link href="/audits/cyclus?voorstel=#voorstel" className="btn no-underline">
+                Planning voorstellen
+              </Link>
+              <Link href={`${href({ onderdeel: "nieuw" })}#onderdeel`} className="btn-secondary no-underline">
                 + Audit toevoegen
               </Link>
               <Link href={`${href({ locatie: "nieuw" })}#locatie`} className="btn-secondary no-underline">
@@ -342,6 +399,8 @@ export default async function AuditProgramPage({
         }
       />
       <CycleNav />
+
+      {proposalYear !== null && <ProposalCard startYear={proposalYear} thisYear={thisYear} />}
 
       <section className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <Tile n={rows.length} label="audits in het programma" />
@@ -651,7 +710,7 @@ export default async function AuditProgramPage({
                 <input name="auditor" className="input" placeholder="Bijv. Intern, Normec NCK" />
               </Field>
               <Field label="Aandachtspunten (optioneel)" className="md:col-span-2">
-                <textarea name="focus" rows={1} className="input" placeholder="Bijv. ISO 9001: 8.4, 8.5" />
+                <RichTextarea name="focus" rows={1} placeholder="Bijv. ISO 9001: 8.4, 8.5" />
               </Field>
               <div className="md:col-span-6">
                 <SubmitButton>Audit toevoegen</SubmitButton>
@@ -830,7 +889,7 @@ export default async function AuditProgramPage({
                                 {r.label} <span className="text-xs text-neutral-400 print:hidden">✎</span>
                               </Link>
                             ) : (
-                              <span className="font-medium" title={r.focus ?? undefined}>
+                              <span className="font-medium" title={r.focus ? richToPlain(r.focus) : undefined}>
                                 {r.label}
                               </span>
                             )}
@@ -1060,7 +1119,7 @@ export default async function AuditProgramPage({
                 <input name="auditor" className="input" placeholder="Bijv. Intern, Normec NCK" />
               </Field>
               <Field label="Aandachtspunten (optioneel)" className="md:col-span-2">
-                <textarea name="focus" rows={1} className="input" placeholder="Bijv. ISO 9001: 8.4, 8.5" />
+                <RichTextarea name="focus" rows={1} placeholder="Bijv. ISO 9001: 8.4, 8.5" />
               </Field>
               <div className="md:col-span-6">
                 <SubmitButton>Audit toevoegen</SubmitButton>
@@ -1207,7 +1266,10 @@ function Legend() {
   );
 }
 
-/** Opmaak van de criteria: lege regel = alinea, korte regel zonder punt = kopje, "Label: tekst" = vet label. */
+/**
+ * Opmaak van de criteria: lege regel = alinea, korte regel zonder punt = kopje, "Label: tekst" = vet label; daarnaast de
+ * gewone opmaak uit het tekstvak (vet, cursief, links, lijsten, kopjes).
+ */
 function RationaleText({ text }: { text: string }) {
   const blocks = text
     .split(/\n\s*\n/)
@@ -1216,24 +1278,18 @@ function RationaleText({ text }: { text: string }) {
   return (
     <div className="max-w-none space-y-2 text-sm text-neutral-700 lg:columns-2 lg:gap-8">
       {blocks.map((b, i) => {
-        if (b.length <= 70 && !/[.:;]$/.test(b) && !b.includes("\n"))
+        if (b.length <= 70 && !/[.:;]$/.test(b) && !b.includes("\n") && !/^\s*([-•*]|\d{1,3}[.)])\s/.test(b))
           return (
-            <h3 key={i} className="pt-1 font-semibold text-neutral-900 break-after-avoid">
-              {b}
-            </h3>
+            <h3
+              key={i}
+              className="pt-1 font-semibold text-neutral-900 break-after-avoid"
+              dangerouslySetInnerHTML={{ __html: inlineHtml(b.replace(/^#{1,6}\s+/, "")) }}
+            />
           );
+        if (richHtml(b).block) return <RichText key={i} text={b} className="break-inside-avoid" />;
         const m = /^([^:\n]{3,45}):\s+([\s\S]+)$/.exec(b);
-        return (
-          <p key={i} className="whitespace-pre-line break-inside-avoid">
-            {m ? (
-              <>
-                <b>{m[1]}:</b> {m[2]}
-              </>
-            ) : (
-              b
-            )}
-          </p>
-        );
+        const html = m ? `<b>${inlineHtml(m[1])}:</b> ${richHtml(m[2]).html}` : richHtml(b).html;
+        return <p key={i} className="whitespace-pre-line break-inside-avoid" dangerouslySetInnerHTML={{ __html: html }} />;
       })}
     </div>
   );

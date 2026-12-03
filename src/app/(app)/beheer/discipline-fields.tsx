@@ -1,5 +1,6 @@
 import type { Discipline } from "@prisma/client";
 import { Field } from "@/components/ui";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export function DisciplineFields({ d }: { d?: Discipline }) {
   return (
@@ -14,7 +15,7 @@ export function DisciplineFields({ d }: { d?: Discipline }) {
         <input name="managerText" defaultValue={d?.managerText ?? ""} className="input" />
       </Field>
       <Field label="Omschrijving" className="md:col-span-6">
-        <textarea name="description" rows={2} defaultValue={d?.description ?? ""} className="input" />
+        <RichTextarea name="description" rows={2} defaultValue={d?.description ?? ""} />
       </Field>
       <Field
         label="Andere namen (voor import)"

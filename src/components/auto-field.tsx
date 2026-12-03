@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/action-result";
+import { RichTextarea } from "@/components/rich-textarea";
 
 type Status = "idle" | "saving" | "saved" | "error";
 
@@ -19,8 +20,11 @@ export function AutoField({
   rows = 2,
   placeholder,
   maxLength,
+  plain = false,
 }: {
   kind: "select" | "textarea" | "input";
+  /** Tekstvak zonder opmaak (voor gegevens die het IMS zelf leest, zoals paragraafnummers of kwartalen). */
+  plain?: boolean;
   defaultValue: string;
   options?: { value: string; label: string }[];
   save: (value: string) => Promise<ActionResult>;
@@ -80,6 +84,17 @@ export function AutoField({
             </option>
           ))}
         </select>
+      ) : kind === "textarea" && !plain ? (
+        <RichTextarea
+          aria-label={ariaLabel}
+          className={className}
+          placeholder={placeholder}
+          defaultValue={defaultValue}
+          rows={rows}
+          maxLength={maxLength}
+          onChange={later}
+          onBlur={commit}
+        />
       ) : kind === "textarea" ? (
         <textarea
           {...common}

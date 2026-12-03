@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { createNorm } from "./actions";
 import { Form } from "@/components/form";
+import { RichTextarea } from "@/components/rich-textarea";
 
 export const metadata = { title: "Normenbeheer" };
 
@@ -43,7 +44,7 @@ export default async function NormsPage() {
                 <Select name="category" options={options(NORM_CATEGORY_LABEL)} defaultValue={NormCategory.OTHER} />
               </Field>
               <Field label="Omschrijving" className="md:col-span-2">
-                <textarea name="description" rows={2} className="input" />
+                <RichTextarea name="description" rows={2} />
               </Field>
               <input type="hidden" name="sortOrder" value={norms.length * 10 + 10} />
               <div className="md:col-span-2">
