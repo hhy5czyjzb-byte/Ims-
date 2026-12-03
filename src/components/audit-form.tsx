@@ -32,7 +32,15 @@ export function AuditForm({
       <Field label="Soort audit">
         <Select name="type" options={options(AUDIT_TYPE_LABEL)} defaultValue={audit?.type ?? "INTERNAL"} />
       </Field>
-      <Field label="Titel" className="md:col-span-3">
+      <Field
+        label="Titel"
+        className="md:col-span-3"
+        hint={
+          audit
+            ? undefined
+            : "Begint de titel niet met een eigen nummer (bijv. AUD-27-03), dan krijgt de audit automatisch het volgende vrije nummer van dat jaar."
+        }
+      >
         <input name="title" required maxLength={300} defaultValue={audit?.title} className="input" placeholder="Bijv. Interne audit ISO 9001 productie beton" />
       </Field>
       <Field label="Geplande datum">

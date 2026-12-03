@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { auditCode, coveredHits, cycleCell, cycleSummary, findingCode, type ChecklistHit } from "./audit-plan";
+import { auditCode, coverageGaps, coveredHits, cycleCell, cycleSummary, findingCode, type ChecklistHit } from "./audit-plan";
 
 const hit = (status: ChecklistHit["audit"]["status"], date: string, result: ChecklistHit["result"] = "CONFORM", id = "a1"): ChecklistHit => ({
   result,
@@ -63,4 +63,15 @@ test("cycleSummary telt projecties mee als gepland", () => {
 test("cycleSummary telt per eis over 3 jaar", () => {
   const s = cycleSummary([[hit("COMPLETED", "2027-05-01")], [hit("PLANNED", "2028-05-01", "NOT_ASSESSED")], [], [hit("COMPLETED", "2029-05-01")]], 2026);
   assert.deepEqual({ ...s, pct: Math.round(s.pct) }, { total: 4, assessed: 1, planned: 1, uncovered: 2, pct: 25 });
+});
+
+test("coverageGaps: eisen die in de cyclus nergens getoetst of elders gepland zijn", () => {
+  const leaves = [
+    { id: "getoetst", hits: [hit("COMPLETED", "2025-05-01", "CONFORM", "x")] },
+    { id: "elders-gepland", hits: [hit("PLANNED", "2027-05-01", "NOT_ASSESSED", "y")] },
+    { id: "alleen-in-deze-audit", hits: [hit("PLANNED", "2027-05-01", "NOT_ASSESSED", "eigen")] },
+    { id: "te-oud", hits: [hit("COMPLETED", "2023-05-01", "CONFORM", "z")] },
+    { id: "nooit", hits: [] },
+  ];
+  assert.deepEqual(coverageGaps(leaves, [2025, 2026, 2027], "eigen"), ["alleen-in-deze-audit", "te-oud", "nooit"]);
 });

@@ -7,6 +7,7 @@ const TABS = [
   { href: "/audits/cyclus", label: "Auditprogramma" },
   { href: "/audits/cyclus/normdekking", label: "Normdekking" },
   { href: "/audits/cyclus/normeisen", label: "Per normeis per jaar" },
+  { href: "/audits/cyclus/bevindingen", label: "Terugkerende bevindingen" },
 ];
 
 /** Tabbladen binnen de auditplanning. */

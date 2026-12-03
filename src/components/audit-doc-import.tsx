@@ -14,6 +14,8 @@ export function AuditDocImport() {
   const [parsed, setParsed] = useState<ParsedAuditDoc | null>(null);
   const [name, setName] = useState("");
   const [withAudit, setWithAudit] = useState(true);
+  const [saveChecklist, setSaveChecklist] = useState(true);
+  const [attach, setAttach] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ auditId?: string; templateId?: string; summary: string } | null>(null);
@@ -36,6 +38,9 @@ export function AuditDocImport() {
       if (p.questions.length === 0) return setError(p.warnings[0] ?? "Geen auditvragen gevonden.");
       setParsed(p);
       setName(p.normHint ? `BRL ${p.normHint} interne audit` : p.title.replace(/\s*\(.*\)$/, ""));
+      // Rapport met referentiekolommen (ISO/VCA): standaard geen eigen checklist, wel de getoetste paragrafen.
+      setSaveChecklist(p.coverage.length === 0);
+      setAttach(true);
     } catch {
       setError("Dit bestand kon niet worden gelezen. Is het een Word-bestand (.docx)?");
     } finally {
@@ -47,7 +52,7 @@ export function AuditDocImport() {
     if (!parsed) return;
     setBusy(true);
     setError(null);
-    const r = await importAuditDocument({ ...parsed, checklistName: name.trim(), createAudit: withAudit });
+    const r = await importAuditDocument({ ...parsed, checklistName: name.trim(), saveChecklist, createAudit: withAudit, attachToExisting: attach });
     setBusy(false);
     if (r.error) return setError(r.error);
     setDone({ auditId: r.auditId, templateId: r.templateId, summary: r.summary ?? "Ingelezen." });
@@ -67,7 +72,9 @@ export function AuditDocImport() {
         </label>
         <p className="text-xs text-neutral-500">
           Het bestand wordt in je browser gelezen. Herkend worden tabellen met de kolommen Artikel, Auditvraag, Auditbewijs/Bevinding, Conclusie en
-          Advies/Maatregel (de kop erboven wordt het kopje), het auditplan, de auditor, scope, doelstelling en conclusie.
+          Advies/Maatregel (de kop erboven wordt het kopje), het auditplan, de auditor, scope, doelstelling en conclusie. Bij de rapporten van de interne audits
+          ISO 9001/14001/VCA (Onderwerp | Auditbewijs | Referentie 9 / 14 / VCA | Conclusie | Advies) worden de paragrafen uit de referentiekolommen de
+          getoetste paragrafen van de audit.
         </p>
         {busy && <p className="text-sm text-neutral-600">Bezig…</p>}
         {error && (
@@ -93,6 +100,25 @@ export function AuditDocImport() {
             <dd>{parsed.auditor ?? "—"}</dd>
             <dt className="text-neutral-500">Auditee(s)</dt>
             <dd>{parsed.auditee ?? "—"}</dd>
+            {parsed.coverage.length > 0 && (
+              <>
+                <dt className="text-neutral-500">Getoetste paragrafen</dt>
+                <dd>
+                  {(["ISO 9001", "ISO 14001", "VCA"] as const).map((n) => {
+                    const list = parsed.coverage.filter((c) => c.norm === n).map((c) => (c.clause.includes(".") ? c.clause : `H${c.clause}`));
+                    return list.length ? (
+                      <div key={n}>
+                        <span className="font-medium">{n}:</span> {list.join(", ")}
+                      </div>
+                    ) : null;
+                  })}
+                  <span className="block text-xs text-neutral-500">
+                    Uit de referentiekolommen (9 / 14 / VCA). Een hoofdstuk (H10) of paragraaf met onderliggende eisen (7.1) telt voor alle onderliggende eisen.
+                    Ze worden de getoetste paragrafen van de audit (Normdekking en Per normeis per jaar).
+                  </span>
+                </dd>
+              </>
+            )}
             <dt className="text-neutral-500">Conclusies</dt>
             <dd>
               {stats.yes} {QUESTION_ANSWER_LABEL.YES.toLowerCase()}, {stats.partly} deels, {stats.no} niet, {stats.na} n.v.t.
@@ -100,7 +126,23 @@ export function AuditDocImport() {
             </dd>
           </dl>
 
-          <label className="block">
+          {parsed.code && (
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={attach} onChange={(e) => setAttach(e.target.checked)} className="mt-1" />
+              <span>
+                Bestaat audit {parsed.code} al (bijv. ingelezen uit het auditprogramma)? Dan die aanvullen
+                <span className="block text-xs text-neutral-500">
+                  De getoetste paragrafen en normen worden toegevoegd; vragen en bevindingen alleen als de audit die nog niet heeft. Zo ontstaat er geen dubbele
+                  audit.
+                </span>
+              </span>
+            </label>
+          )}
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={saveChecklist} onChange={(e) => setSaveChecklist(e.target.checked)} className="mt-1" />
+            <span>De vragen ook bewaren als eigen checklist (voor volgende audits)</span>
+          </label>
+          <label className={`block ${saveChecklist ? "" : "hidden"}`}>
             <span className="label">Naam van de checklist</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className="input" />
             <span className="mt-1 block text-xs text-neutral-500">
@@ -150,8 +192,8 @@ export function AuditDocImport() {
               ))}
             </ul>
           )}
-          <button type="button" className="btn" disabled={busy || !name.trim()} onClick={run}>
-            {withAudit ? "Checklist en audit inlezen" : "Checklist inlezen"}
+          <button type="button" className="btn" disabled={busy || (saveChecklist && !name.trim()) || (!saveChecklist && !withAudit)} onClick={run}>
+            {withAudit ? (saveChecklist ? "Checklist en audit inlezen" : "Audit inlezen") : "Checklist inlezen"}
           </button>
         </section>
       )}

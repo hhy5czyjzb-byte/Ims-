@@ -97,7 +97,11 @@ export function parseAnswer(text: string | null | undefined): QuestionAnswer {
   const t = (text ?? "").toLowerCase().replace(/\s+/g, " ").trim();
   if (!t || t === "-" || t === "–") return "NOT_ASSESSED";
   if (/^(n\.?v\.?t\.?|niet van toepassing|nvt)/.test(t)) return "NOT_APPLICABLE";
-  if (/deels|gedeeltelijk|ofi|verbeter|observatie/.test(t)) return "PARTLY";
+  if (/tekortkoming/.test(t)) return "NO";
+  if (/^(vgm[ -]?risico|aandachtspunt)/.test(t)) return "PARTLY";
+  if (/^(prima|positief)\b/.test(t)) return "YES";
+  // "verbeterpunt"/"verbeterkans" wel, "er is al veel verbeterd" niet.
+  if (/deels|gedeeltelijk|\bofi\b|verbeter(punt|kans|mogelijkheid|actie)|observatie/.test(t)) return "PARTLY";
   if (/voldoet niet|niet conform|afwijking|^nee\b|^nc\b|^minor|^major|^nok/.test(t)) return "NO";
   if (/^(voldoet|conform|goed|ja|ok|akkoord)/.test(t)) return "YES";
   return "NOT_ASSESSED";

@@ -1,6 +1,7 @@
 import type { AuditType } from "@prisma/client";
 import { colName, splitRef, type ReadSheet } from "@/lib/xlsx-read";
 import { isPlaceholder, type Quarter } from "@/lib/audit-program";
+import { editionIn, type Edition } from "@/lib/norm-versions";
 
 /**
  * Het nieuwe, eenvoudige auditprogramma (zoals "Auditprogramma Rouwmaat Groep 2027–2029"): per audit een code (S, V,
@@ -39,7 +40,16 @@ export type V2Unit = {
   source: string | null;
 };
 export type V2Executed = { code: string; date: string | null; month: { year: number; month: number } | null; subject: string | null; units: string | null };
-export type V2CoverageRow = { norm: string; clause: string; title: string; note: string | null; audits: string[]; items: string[] };
+export type V2CoverageRow = {
+  norm: string;
+  clause: string;
+  title: string;
+  note: string | null;
+  audits: string[];
+  items: string[];
+  /** Editie volgens de tussenkop erboven, bijv. "ISO 9001:2026" → "2026"; null = niet vermeld. */
+  edition: Edition | null;
+};
 export type ParsedProgramV2 = {
   format: "v2";
   title: string | null;
@@ -322,9 +332,15 @@ function parseCoverage(s: ReadSheet, itemCodes: Set<string>): V2CoverageRow[] {
   const noteCol = h.cells.findIndex((x) => /^opmerking/.test(x)) + 1;
   const titleCol = h.cells.findIndex((x) => /^onderwerp/.test(x)) + 1 || 3;
   const out: V2CoverageRow[] = [];
+  let edition: Edition | null = null;
   for (let r = h.row + 1; r <= maxRow; r++) {
     const norm = text(s, 1, r);
     const clause = text(s, 2, r);
+    // Tussenkop zoals "ISO 9001:2026 (…)": de editie geldt voor de regels eronder (tot de volgende tussenkop).
+    if (norm && !clause) {
+      edition = editionIn(norm);
+      continue;
+    }
     if (!norm || !/^\d+(\.\d+)*$/.test(clause)) continue;
     const x = (c: number) => /^x$/i.test(text(s, c, r));
     out.push({
@@ -334,6 +350,7 @@ function parseCoverage(s: ReadSheet, itemCodes: Set<string>): V2CoverageRow[] {
       note: noteCol ? orNull(text(s, noteCol, r)) : null,
       audits: auditCols.filter((a) => x(a.col)).map((a) => a.code),
       items: itemCols.filter((a) => x(a.col)).map((a) => a.code),
+      edition: edition && editionIn(`${norm}:${edition}`) ? edition : null,
     });
   }
   return out;

@@ -33,8 +33,12 @@ import { SubmitButton } from "@/components/submit-button";
 import { CheckboxPicker } from "@/components/checkbox-picker";
 import { AuditForm } from "@/components/audit-form";
 import { programItemGroups } from "@/lib/audit-program-options";
+import { cycleGaps } from "@/lib/audit-gaps";
+import { auditorChecks } from "@/lib/auditor-checks";
+import { getProgramSettings } from "@/lib/audit-program-data";
 import {
   addAllRequirements,
+  addCoverageGaps,
   createFinding,
   deleteAudit,
   saveChecklistItemField,
@@ -68,7 +72,7 @@ export default async function AuditDetailPage({
     where: { id },
     include: {
       norms: { orderBy: { sortOrder: "asc" } },
-      programItems: { select: { id: true, name: true, group: true }, orderBy: { sortOrder: "asc" } },
+      programItems: { select: { id: true, name: true, group: true, code: true }, orderBy: { sortOrder: "asc" } },
       location: true,
       discipline: true,
       checklist: { include: { requirement: { include: { norm: { select: { id: true, code: true, sortOrder: true } } } } } },
@@ -123,6 +127,24 @@ export default async function AuditDetailPage({
   const findingsByReq = new Map<string, typeof audit.findings>();
   for (const f of audit.findings) if (f.requirementId) findingsByReq.set(f.requirementId, [...(findingsByReq.get(f.requirementId) ?? []), f]);
 
+  // Onafhankelijkheid en competentie van de auditor (signaal, blokkeert niets).
+  const checks =
+    audit.type === "INTERNAL"
+      ? auditorChecks({
+          type: audit.type,
+          auditor: audit.auditor,
+          auditee: audit.auditee,
+          title: audit.title,
+          scope: audit.scope,
+          normCodes: audit.norms.map((n) => n.code),
+          programCodes: audit.programItems.map((p) => p.code),
+          team: (await getProgramSettings()).team,
+          qhseNames: (await prisma.user.findMany({ where: { role: "QHSE", active: true }, select: { name: true } })).map((u) => u.name),
+        })
+      : [];
+  const gapYear = (audit.completedDate ?? audit.plannedDate).getUTCFullYear();
+  const onChecklist = new Set(audit.checklist.map((c) => c.requirementId));
+  const gaps = canEdit ? (await cycleGaps(normIds, gapYear, id)).filter((g) => !onChecklist.has(g.id)) : [];
   const [lookups, scopeRequirements] = canEdit
     ? await Promise.all([
         getLookups(),
@@ -193,6 +215,20 @@ export default async function AuditDetailPage({
           )
         }
       />
+
+      {checks.length > 0 && (
+        <section
+          className={`mb-4 rounded-md border p-3 text-sm ${checks.some((c) => c.level === "warning") ? "border-amber-300 bg-amber-50" : "border-sky-200 bg-sky-50"}`}
+          aria-label="Onafhankelijkheid en competentie auditor"
+        >
+          <h2 className="mb-1 text-sm font-semibold">Onafhankelijkheid en competentie van de auditor</h2>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {checks.map((c, i) => (
+              <li key={i}>{c.text}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
@@ -516,6 +552,35 @@ export default async function AuditDetailPage({
                 <SubmitButton>Checklist bijwerken</SubmitButton>
               </Form>
             </Disclosure>
+            <div className="card lg:col-span-2" id="gaten">
+              <h3 className="mb-1 text-sm font-semibold">
+                Gaten in de cyclus {gapYear - 2}–{gapYear}
+              </h3>
+              {gaps.length === 0 ? (
+                <p className="text-sm text-neutral-600">
+                  {normIds.length
+                    ? "Geen gaten: alle eisen van deze normen zijn in deze cyclus al getoetst, gepland in een andere audit of staan al op deze checklist."
+                    : "Kies eerst de normen van deze audit."}
+                </p>
+              ) : (
+                <>
+                  <p className="mb-2 text-sm text-neutral-600">
+                    {gaps.length} {gaps.length === 1 ? "eis is" : "eisen zijn"} in deze cyclus nog nergens getoetst en ook niet in een andere audit gepland. Zet
+                    ze op de checklist van deze audit, dan is de cyclus rond. Eisen die niet van toepassing zijn tellen niet mee.
+                  </p>
+                  <p className="mb-3 text-xs text-neutral-500">
+                    {gaps
+                      .slice(0, 40)
+                      .map((g) => `${g.normCode} ${g.clause}`)
+                      .join(" · ")}
+                    {gaps.length > 40 && ` · … (+${gaps.length - 40})`}
+                  </p>
+                  <Form action={addCoverageGaps.bind(null, id)}>
+                    <SubmitButton>Checklist vullen met de gaten ({gaps.length})</SubmitButton>
+                  </Form>
+                </>
+              )}
+            </div>
             <div className="card">
               <p className="mb-3 text-sm text-neutral-600">
                 Alle eisen (zonder hoofdstukken) van {audit.norms.map((n) => n.code).join(", ")} op de checklist zetten. Bestaande regels blijven staan.

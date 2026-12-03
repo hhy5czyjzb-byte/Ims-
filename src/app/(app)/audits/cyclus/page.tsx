@@ -33,6 +33,7 @@ import { CriteriaEditor } from "@/components/criteria-editor";
 import { SectionEditor } from "@/components/question-editor";
 import { ProgramTimeline, TimelineLegend, type TimelineRow } from "@/components/program-timeline";
 import { ChartCard, Columns, SegmentBar } from "@/components/charts";
+import { ProposalCard } from "./proposal-card";
 import {
   addTeamEntry,
   createProgramItem,
@@ -70,7 +71,7 @@ const AUDIT_CELL_CLASS: Record<AuditStatus, string> = {
 export default async function AuditProgramPage({
   searchParams,
 }: {
-  searchParams: Promise<{ van?: string; cel?: string; weergave?: string; onderdeel?: string; kopje?: string; locatie?: string }>;
+  searchParams: Promise<{ van?: string; cel?: string; weergave?: string; onderdeel?: string; kopje?: string; locatie?: string; voorstel?: string }>;
 }) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -80,6 +81,15 @@ export default async function AuditProgramPage({
   const from = Number(sp.van) >= 2000 && Number(sp.van) <= 2100 ? Number(sp.van) : thisYear - 1;
   const years = Array.from({ length: YEARS_SHOWN }, (_, i) => from + i);
   const nowQ = qIndex(quarterOf(today));
+  // Planningsvoorstel (alleen QHSE): ?voorstel=<startjaar>; in Q4 standaard het volgende jaar.
+  const proposalYear =
+    canEdit && sp.voorstel !== undefined
+      ? Number(sp.voorstel) >= 2000 && Number(sp.voorstel) <= 2100
+        ? Number(sp.voorstel)
+        : today.getUTCMonth() >= 9
+          ? thisYear + 1
+          : thisYear
+      : null;
   const view = sp.weergave === "raster" ? "raster" : sp.weergave === "onderdelen" ? "onderdelen" : "tijdlijn";
 
   const [items, settings, units] = await Promise.all([
@@ -328,7 +338,10 @@ export default async function AuditProgramPage({
         actions={
           canEdit && (
             <>
-              <Link href={`${href({ onderdeel: "nieuw" })}#onderdeel`} className="btn no-underline">
+              <Link href="/audits/cyclus?voorstel=#voorstel" className="btn no-underline">
+                Planning voorstellen
+              </Link>
+              <Link href={`${href({ onderdeel: "nieuw" })}#onderdeel`} className="btn-secondary no-underline">
                 + Audit toevoegen
               </Link>
               <Link href={`${href({ locatie: "nieuw" })}#locatie`} className="btn-secondary no-underline">
@@ -342,6 +355,8 @@ export default async function AuditProgramPage({
         }
       />
       <CycleNav />
+
+      {proposalYear !== null && <ProposalCard startYear={proposalYear} thisYear={thisYear} />}
 
       <section className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <Tile n={rows.length} label="audits in het programma" />

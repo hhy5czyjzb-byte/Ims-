@@ -16,7 +16,15 @@ import { ActionButton } from "@/components/action-button";
 import { AutoField } from "@/components/auto-field";
 import { BarList, ChartCard } from "@/components/charts";
 import { CoverageToggle } from "@/components/coverage-toggle";
-import { addCoverageNorm, addCoverageRequirements, removeCoverageRequirement, saveCoverageNote } from "../actions";
+import {
+  addCoverageNorm,
+  addCoverageRequirements,
+  clearRequirementNotApplicable,
+  removeCoverageRequirement,
+  saveCoverageNote,
+  setRequirementNotApplicable,
+} from "../actions";
+import { notApplicableReason, notApplicableSet } from "@/lib/applicability";
 
 export const metadata = { title: "Normdekking" };
 
@@ -27,11 +35,12 @@ export const metadata = { title: "Normdekking" };
 export default async function NormCoveragePage({
   searchParams,
 }: {
-  searchParams: Promise<{ norm?: string; vanaf?: string; alle?: string; wijzig?: string; opmerking?: string }>;
+  searchParams: Promise<{ norm?: string; vanaf?: string; alle?: string; wijzig?: string; opmerking?: string; nvt?: string }>;
 }) {
   const user = await requireUser();
   const sp = await searchParams;
   const canEdit = can(user.role, "audits.edit");
+  const canEditNorms = canEdit && can(user.role, "norms.edit");
   const thisYear = new Date().getUTCFullYear();
   const from = Number(sp.vanaf) >= 2000 && Number(sp.vanaf) <= 2100 ? Number(sp.vanaf) : thisYear - 1;
   const showAll = canEdit && sp.alle === "1";
@@ -46,7 +55,10 @@ export default async function NormCoveragePage({
     : [];
   const normIds = [...new Set(listed.map((r) => r.normId))];
   const [allReqs, items, audits, norms] = await Promise.all([
-    prisma.normRequirement.findMany({ where: { normId: { in: normIds } }, select: { id: true, parentId: true } }),
+    prisma.normRequirement.findMany({
+      where: { normId: { in: normIds } },
+      select: { id: true, parentId: true, clause: true, notApplicable: true, notApplicableReason: true },
+    }),
     prisma.auditProgramItem.findMany({
       where: { active: true },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -75,6 +87,7 @@ export default async function NormCoveragePage({
   await logAudit({ user, action: "VIEW", entityType: "AuditProgram", entityId: "normdekking" });
 
   const desc = descendantMap(allReqs);
+  const na = notApplicableSet(allReqs);
   const order = new Map(listIds.map((id, i) => [id, i]));
   const normTabs = [...new Map(listed.map((r) => [r.norm.code, r.norm])).values()].sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code));
   const normFilter = sp.norm && normTabs.some((n) => n.code === sp.norm) ? sp.norm : null;
@@ -96,10 +109,22 @@ export default async function NormCoveragePage({
         .filter((it) => it.requirements.some((x) => ids.has(x.id)))
         .map((it) => ({ item: it, direct: it.requirements.some((x) => x.id === r.id) }));
       const planned = itemHits.reduce((n, h) => n + timesPerCycle(h.item.frequencyMonths), 0);
-      return { req: r, auditHits, itemHits, planned, executed: auditHits.length, yearly: itemHits.some((h) => timesPerCycle(h.item.frequencyMonths) >= 3) };
+      return {
+        req: r,
+        auditHits,
+        itemHits,
+        planned,
+        executed: auditHits.length,
+        yearly: itemHits.some((h) => timesPerCycle(h.item.frequencyMonths) >= 3),
+        // Niet van toepassing (zelf of via een bovenliggende eis): telt niet mee in de tellingen.
+        na: na.has(r.id),
+        naSelf: allReqs.find((x) => x.id === r.id)?.notApplicable ?? false,
+        naReason: notApplicableReason(allReqs, r.id),
+      };
     });
   const rows = normFilter ? rowsAll.filter((r) => r.req.norm.code === normFilter) : rowsAll;
-  const totals = coverageTotals(rows);
+  const totals = coverageTotals(rows.filter((r) => !r.na));
+  const naCount = rows.filter((r) => r.na).length;
 
   // Kolommen: uitgevoerde audits en audits van het programma die iets toetsen (QHSE: met "alle audits" ook de rest).
   const auditCols = audits.filter((a) => showAll || rows.some((r) => r.auditHits.some((h) => h.audit.id === a.id)));
@@ -113,7 +138,7 @@ export default async function NormCoveragePage({
     return `/audits/cyclus/normdekking${p.size ? `?${p}` : ""}`;
   };
   const perNorm = normTabs.map((n) => {
-    const t = coverageTotals(rowsAll.filter((r) => r.req.norm.code === n.code));
+    const t = coverageTotals(rowsAll.filter((r) => r.req.norm.code === n.code && !r.na));
     return { code: n.code, ...t };
   });
   const addable =
@@ -140,7 +165,7 @@ export default async function NormCoveragePage({
       <CycleNav />
 
       <section className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tile n={totals.total} label="paragrafen" />
+        <Tile n={totals.total} label={`paragrafen van toepassing${naCount ? ` (${naCount} niet van toepassing)` : ""}`} />
         <Tile n={totals.executed} label={`getoetst door uitgevoerde audits (vanaf ${from}); nog niet: ${totals.notExecuted}`} tone="text-green-700" />
         <Tile n={totals.planned} label="gedekt in het programma" tone="text-green-700" />
         <Tile n={totals.gaps} label="gaten in het programma (GAT)" tone={totals.gaps ? "text-brand-red" : ""} />
@@ -318,11 +343,34 @@ export default async function NormCoveragePage({
                 const newNorm = i === 0 || rows[i - 1].req.norm.code !== r.req.norm.code;
                 return (
                   <FragmentRows key={r.req.id} header={newNorm ? r.req.norm.code : null} colSpan={colCount}>
-                    <tr className="align-top" id={`par-${r.req.id}`}>
+                    <tr className={`align-top ${r.na ? "bg-neutral-50 text-neutral-500" : ""}`} id={`par-${r.req.id}`}>
                       <td className="whitespace-nowrap text-neutral-500">{r.req.norm.code}</td>
                       <td className="tabular-nums whitespace-nowrap">{r.req.clause}</td>
                       <td>{r.req.title}</td>
                       <td className="text-xs text-neutral-600">
+                        {r.na && (
+                          <div className="mb-1">
+                            <Badge className="bg-neutral-200 text-neutral-700">Niet van toepassing</Badge> {r.naReason}
+                          </div>
+                        )}
+                        {canEditNorms && sp.nvt === r.req.id && !r.na && (
+                          <Form action={setRequirementNotApplicable.bind(null, r.req.id)} className="mb-1 space-y-1 print:hidden">
+                            <textarea
+                              name="reason"
+                              rows={2}
+                              required
+                              maxLength={1000}
+                              className="input text-xs"
+                              placeholder="Reden, bijv. Uitgesloten in het toepassingsgebied: geen ontwerp en ontwikkeling"
+                            />
+                            <div className="flex items-center gap-2">
+                              <SubmitButton variant="secondary">Niet van toepassing</SubmitButton>
+                              <Link href={href({ nvt: null })} className="text-xs">
+                                Annuleren
+                              </Link>
+                            </div>
+                          </Form>
+                        )}
                         {canEdit && sp.opmerking === r.req.id ? (
                           <AutoField
                             kind="textarea"
@@ -372,7 +420,9 @@ export default async function NormCoveragePage({
                       })}
                       <td className={`text-center tabular-nums ${auditCols.length === 0 ? "border-l border-neutral-200" : ""}`}>{r.executed}</td>
                       <td>
-                        {r.executed > 0 ? (
+                        {r.na ? (
+                          <Badge className="bg-neutral-200 text-neutral-700">n.v.t.</Badge>
+                        ) : r.executed > 0 ? (
                           <Badge className="bg-green-100 text-green-800">Getoetst</Badge>
                         ) : (
                           <Badge className="bg-amber-100 text-amber-900">Nog niet</Badge>
@@ -397,7 +447,9 @@ export default async function NormCoveragePage({
                       })}
                       <td className={`text-center tabular-nums ${itemCols.length === 0 ? "border-l border-neutral-200" : ""}`}>{r.planned}</td>
                       <td>
-                        {r.planned > 0 ? (
+                        {r.na ? (
+                          <Badge className="bg-neutral-200 text-neutral-700">n.v.t.</Badge>
+                        ) : r.planned > 0 ? (
                           <Badge className="bg-green-100 text-green-800">Gedekt</Badge>
                         ) : (
                           <Badge className="bg-red-100 text-brand-red-dark">GAT</Badge>
@@ -405,7 +457,23 @@ export default async function NormCoveragePage({
                       </td>
                       <td className="text-center">{r.yearly ? "Ja" : "—"}</td>
                       {canEdit && (
-                        <td className="print:hidden">
+                        <td className="whitespace-nowrap print:hidden">
+                          {canEditNorms &&
+                            (r.naSelf ? (
+                              <ActionButton
+                                action={clearRequirementNotApplicable.bind(null, r.req.id)}
+                                label="Van toepassing"
+                                title="Deze paragraaf telt weer mee in de dekking en de planning"
+                              />
+                            ) : !r.na ? (
+                              <Link
+                                href={`${href({ nvt: r.req.id })}#par-${r.req.id}`}
+                                className="btn-secondary mr-1 px-2 py-1 text-xs no-underline"
+                                title="Niet van toepassing verklaren (met reden), bijv. 8.3 zonder ontwerp en ontwikkeling"
+                              >
+                                n.v.t.
+                              </Link>
+                            ) : null)}
                           <ActionButton
                             action={removeCoverageRequirement.bind(null, r.req.id)}
                             label="✕"

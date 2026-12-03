@@ -73,3 +73,16 @@ function unique<T extends { id: string }>(items: T[]): T[] {
 function uniqueMarks(items: ProgramMarkHit[]): ProgramMarkHit[] {
   return [...new Map(items.map((m) => [`${m.code}|${m.year}|${m.quarter}`, m])).values()].sort((a, b) => a.quarter - b.quarter || a.code.localeCompare(b.code));
 }
+
+/**
+ * Gaten in de cyclus: blad-eisen die in geen van de jaren getoetst of gepland zijn, de audit zelf niet meegerekend
+ * (`excludeAuditId`, zodat je ziet wat er nog op zijn checklist moet). Projecties (P) tellen hier niet: het gaat om echte audits.
+ */
+export function coverageGaps(leaves: { id: string; hits: ChecklistHit[] }[], years: number[], excludeAuditId: string): string[] {
+  return leaves
+    .filter((l) => {
+      const hits = l.hits.filter((h) => h.audit.id !== excludeAuditId);
+      return years.every((y) => cycleCell(hits, y).state === "none");
+    })
+    .map((l) => l.id);
+}
