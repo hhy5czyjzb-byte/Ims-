@@ -16,9 +16,11 @@ import {
   TableLayoutType,
   TableRow,
   TextRun,
+  VerticalAlign,
   WidthType,
 } from "docx";
 import type { ExportBlock } from "@/lib/page-export";
+import { headerInfo } from "@/lib/xlsx-writer";
 
 /**
  * Word-uitdraai (.docx) van een pagina: logo van Rouwmaat Groep in de koptekst van elke pagina,
@@ -58,25 +60,56 @@ export async function buildDocx(input: {
 }): Promise<Blob> {
   const { title, subtitle, blocks, logo } = input;
   const wide = blocks.some((b) => b.kind === "table" && Math.max(...b.rows.map((r) => r.length)) > 6);
-  const logoWidth = 150;
+  const logoWidth = 140;
+  const pageWidth = wide ? 14_838 : 9_906;
+  const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+  const info = headerInfo(subtitle);
+  // Koptekst op elke pagina: logo links, 'Integraal managementsysteem / Uitgedraaid op … door …' rechts, rode lijn eronder.
   const header = new Header({
     children: [
-      new Paragraph({
-        children: [
-          ...(logo
-            ? [
-                new ImageRun({
-                  type: "png",
-                  data: logo.png,
-                  transformation: { width: logoWidth, height: Math.round((logoWidth * logo.height) / logo.width) },
-                  altText: { name: "Logo", description: "Logo Rouwmaat Groep", title: "Rouwmaat Groep" },
-                }),
-              ]
-            : [new TextRun({ text: "Rouwmaat Groep", bold: true, color: RED, font: FONT, size: 28 })]),
-          new TextRun({ text: "\tIntegraal managementsysteem", color: GREY, font: FONT, size: 16 }),
+      new Table({
+        width: { size: pageWidth, type: WidthType.DXA },
+        columnWidths: [Math.round(pageWidth * 0.45), pageWidth - Math.round(pageWidth * 0.45)],
+        layout: TableLayoutType.FIXED,
+        borders: {
+          top: none,
+          left: none,
+          right: none,
+          insideHorizontal: none,
+          insideVertical: none,
+          bottom: { style: BorderStyle.SINGLE, size: 8, color: RED },
+        },
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                verticalAlign: VerticalAlign.CENTER,
+                margins: { top: 0, bottom: 80, left: 0, right: 0 },
+                children: [
+                  new Paragraph({
+                    children: logo
+                      ? [
+                          new ImageRun({
+                            type: "png",
+                            data: logo.png,
+                            transformation: { width: logoWidth, height: Math.round((logoWidth * logo.height) / logo.width) },
+                            altText: { name: "Logo", description: "Logo Rouwmaat Groep", title: "Rouwmaat Groep" },
+                          }),
+                        ]
+                      : [new TextRun({ text: "Rouwmaat Groep", bold: true, color: RED, font: FONT, size: 28 })],
+                  }),
+                ],
+              }),
+              new TableCell({
+                verticalAlign: VerticalAlign.CENTER,
+                margins: { top: 0, bottom: 80, left: 0, right: 0 },
+                children: (info.length ? info : ["Integraal managementsysteem"]).map(
+                  (line) => new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: line, color: GREY, font: FONT, size: 15 })] }),
+                ),
+              }),
+            ],
+          }),
         ],
-        tabStops: [{ type: "right", position: wide ? 14_838 : 9_906 }],
-        border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: RED, space: 4 } },
       }),
     ],
   });
@@ -93,8 +126,12 @@ export async function buildDocx(input: {
   });
 
   const body: (Paragraph | Table)[] = [
-    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: title, bold: true, color: RED, font: FONT, size: 36 })] }),
-    new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: subtitle, color: GREY, font: FONT, size: 16 })] }),
+    // Datum en gebruiker staan in de koptekst.
+    new Paragraph({
+      heading: HeadingLevel.TITLE,
+      spacing: { after: 200 },
+      children: [new TextRun({ text: title, bold: true, color: RED, font: FONT, size: 36 })],
+    }),
   ];
   let first = true;
   for (const b of blocks) {
@@ -183,7 +220,7 @@ export async function buildDocx(input: {
           page: {
             // docx wisselt breedte en hoogte zelf om bij liggend.
             size: { orientation: wide ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT, width: 11_906, height: 16_838 },
-            margin: { top: 1_100, bottom: 1_000, left: 1_000, right: 1_000, header: 500, footer: 500 },
+            margin: { top: 1_300, bottom: 1_000, left: 1_000, right: 1_000, header: 450, footer: 500 },
           },
         },
         headers: { default: header },

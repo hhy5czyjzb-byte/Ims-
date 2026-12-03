@@ -336,12 +336,30 @@ textarea.input[rows="12"] {
   }
   @page {
     size: A4;
-    margin: 22mm 14mm 16mm;
-    /* Logo boven en voettekst onder op elke pagina (Chrome/Edge 131+). */
+    margin: 24mm 14mm 16mm;
+    /* Koptekst op elke pagina (Chrome/Edge 131+): logo links, 'Integraal managementsysteem · uitgedraaid op … door …'
+       rechts (die tekst zet PrintHeader per uitdraai), met een rode lijn eronder; voettekst onder. */
     @top-left {
       content: url("/brand/logo-afdruk.svg");
-      vertical-align: bottom;
-      padding-bottom: 2mm;
+      vertical-align: middle;
+      border-bottom: 1.2pt solid #e30613;
+    }
+    @top-center {
+      content: "";
+      border-bottom: 1.2pt solid #e30613;
+    }
+    @top-right {
+      content: "Integraal managementsysteem";
+      white-space: pre;
+      text-align: right;
+      vertical-align: middle;
+      font:
+        7.5pt "Fira Sans",
+        Arial,
+        sans-serif;
+      line-height: 1.35;
+      color: #666;
+      border-bottom: 1.2pt solid #e30613;
     }
     @bottom-left {
       content: "Rouwmaat Groep · Integraal managementsysteem";
@@ -360,11 +378,9 @@ textarea.input[rows="12"] {
       color: #888;
     }
   }
-  /* Op de eerste pagina staat het logo in de kop van de pagina zelf (ook in browsers zonder paginakoppen). */
-  @page :first {
-    @top-left {
-      content: none;
-    }
+  /* Staat de kop al in de koptekst van de pagina, dan niet nog eens bovenaan de eerste pagina. */
+  html[data-page-header] .print-header {
+    display: none !important;
   }
   .print-header {
     align-items: flex-end;

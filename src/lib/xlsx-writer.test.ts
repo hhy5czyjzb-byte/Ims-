@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
 import readXlsxFile from "read-excel-file/node";
-import { buildXlsx, cellNumber, colName, sheetName } from "@/lib/xlsx-writer";
+import { buildXlsx, cellNumber, colName, headerInfo, sheetName } from "@/lib/xlsx-writer";
 
 test("hulpfuncties: kolomnamen, getallen in NL-notatie, tabbladnamen", () => {
   assert.deepEqual([colName(0), colName(25), colName(26), colName(701)], ["A", "Z", "AA", "ZZ"]);
@@ -17,6 +17,14 @@ test("hulpfuncties: kolomnamen, getallen in NL-notatie, tabbladnamen", () => {
   assert.equal(sheetName("Scope 1: brandstof/diesel", used), "Scope 1  brandstof diesel".replace(/\s+/g, " "));
   assert.equal(sheetName("Scope 1: brandstof/diesel", used), "Scope 1 brandstof diesel 2");
   assert.equal(sheetName("x".repeat(40), used).length, 31);
+});
+
+test("headerInfo: regels voor de koptekst zonder bedrijfsnaam", () => {
+  assert.deepEqual(headerInfo("Rouwmaat Groep · Integraal managementsysteem · uitgedraaid op 03-12-2026 11:49 door Test"), [
+    "Integraal managementsysteem",
+    "Uitgedraaid op 03-12-2026 11:49 door Test",
+  ]);
+  assert.deepEqual(headerInfo(undefined), []);
 });
 
 test("buildXlsx: leesbare werkmap met logo, titel, kopregel en getallen", async () => {
@@ -46,6 +54,14 @@ test("buildXlsx: leesbare werkmap met logo, titel, kopregel en getallen", async 
   const zip = await JSZip.loadAsync(bytes);
   assert.ok(zip.file("xl/media/logo.png"));
   assert.ok(zip.file("xl/drawings/drawing1.xml"));
+  // Logo en datum/gebruiker in de koptekst bij afdrukken; afdrukbereik vanaf de titel (rij 5), kopregel herhaald.
+  const sheet1 = await zip.file("xl/worksheets/sheet1.xml")!.async("string");
+  assert.match(sheet1, /<oddHeader>&amp;L&amp;G&amp;R&amp;8&amp;K666666Uitgedraaid op 28-11-2026<\/oddHeader>/);
+  assert.match(sheet1, /<legacyDrawingHF r:id="rId2"\/>/);
+  assert.ok(zip.file("xl/drawings/vmlDrawingHF1.vml"));
+  const workbook = await zip.file("xl/workbook.xml")!.async("string");
+  assert.match(workbook, /_xlnm.Print_Area" localSheetId="0">'Emissie-inventaris'!\$A\$5:\$C\$9</);
+  assert.match(workbook, /_xlnm.Print_Titles" localSheetId="0">'Emissie-inventaris'!\$7:\$7</);
   const book = (await readXlsxFile(Buffer.from(bytes))) as unknown as { sheet: string; data: unknown[][] }[];
   assert.deepEqual(
     book.map((s) => s.sheet),
@@ -55,8 +71,8 @@ test("buildXlsx: leesbare werkmap met logo, titel, kopregel en getallen", async 
   assert.deepEqual(
     flat.filter((r) => r.length),
     [
-      ["CO2-prestatieladder – Emissie-inventaris"],
       ["Rouwmaat Groep · uitgedraaid op 28-11-2026"],
+      ["CO2-prestatieladder – Emissie-inventaris"],
       ["Emissiestroom", "Aantal", "Eenheid"],
       ["Diesel", 1556387.6, "liter"],
       ["Aardgas & <test>", 47625.7, "m3"],

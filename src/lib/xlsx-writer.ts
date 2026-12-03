@@ -214,7 +214,25 @@ export function registerSheet(p: { name: string; title: string; subtitle: string
 
 const LOGO_ROWS = 3; // rij 1–3 voor het logo
 
-function sheetXml(sheet: SheetInput, hasLogo: boolean): { xml: string; filterRef: string | null } {
+/**
+ * Regels voor rechts in de koptekst uit de ondertitel ('Rouwmaat Groep · Integraal managementsysteem · uitgedraaid op …
+ * door …'): de bedrijfsnaam vervalt (het logo staat ernaast), elke regel met een hoofdletter.
+ */
+export function headerInfo(subtitle: string | undefined): string[] {
+  if (!subtitle) return [];
+  return subtitle
+    .split(" · ")
+    .map((p) => p.trim())
+    .filter((p) => p && p !== "Rouwmaat Groep")
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+}
+
+/** Tekst voor een Excel-koptekst: '&' is daar een stuurteken en wordt '&&'. */
+const hfText = (t: string) => t.replace(/&/g, "&&");
+
+type BuiltSheet = { xml: string; filterRef: string | null; printArea: string; printTitles: number | null };
+
+function sheetXml(sheet: SheetInput, hasLogo: boolean): BuiltSheet {
   const rows: string[] = [];
   const widths: number[] = [];
   let r = 0;
@@ -249,12 +267,15 @@ function sheetXml(sheet: SheetInput, hasLogo: boolean): { xml: string; filterRef
     rows.push(`<row r="${r}"${height ? ` ht="${height}" customHeight="1"` : ""}>${cells}</row>`);
   };
   if (hasLogo) for (let i = 0; i < LOGO_ROWS; i++) row("", 16);
-  r++;
-  rows.push(`<row r="${r}" ht="20" customHeight="1">${cell(0, sheet.title, 2)}</row>`);
+  // Op het scherm: logo, de regel met datum/gebruiker en dan de titel. Bij afdrukken staan logo en die regel in de
+  // koptekst van elke pagina; het afdrukbereik begint daarom bij de titel.
   if (sheet.subtitle) {
     r++;
     rows.push(`<row r="${r}">${cell(0, sheet.subtitle, 5)}</row>`);
   }
+  r++;
+  const titleRow = r;
+  rows.push(`<row r="${r}" ht="20" customHeight="1">${cell(0, sheet.title, 2)}</row>`);
   for (const t of sheet.tables) {
     r++; // lege regel
     rows.push(`<row r="${r}"/>`);
@@ -301,9 +322,13 @@ function sheetXml(sheet: SheetInput, hasLogo: boolean): { xml: string; filterRef
     headerRow !== null
       ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRow}" topLeftCell="A${headerRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
       : `<sheetViews><sheetView workbookViewId="0"/></sheetViews>`;
+  // Koptekst bij afdrukken: logo links (&G = afbeelding uit de VML-tekening), datum/gebruiker rechts in grijs.
+  const info = headerInfo(sheet.subtitle).map(hfText).join("\n");
+  const oddHeader = `${hasLogo ? "&L&G" : '&L&"-,Bold"&11&KE30613Rouwmaat Groep'}${info ? `&R&8&K666666${info}` : ""}`;
   const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${pane}<sheetFormatPr defaultRowHeight="13"/>${cols}<sheetData>${rows.join("")}</sheetData>${filterRef ? `<autoFilter ref="${filterRef}"/>` : ""}${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L${esc("Rouwmaat Groep · IMS")}&amp;RPagina &amp;P van &amp;N</oddFooter></headerFooter>${hasLogo ? `<drawing r:id="rId1"/>` : ""}</worksheet>`;
-  return { xml, filterRef };
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${pane}<sheetFormatPr defaultRowHeight="13"/>${cols}<sheetData>${rows.join("")}</sheetData>${filterRef ? `<autoFilter ref="${filterRef}"/>` : ""}${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}<pageMargins left="0.5" right="0.5" top="0.95" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddHeader>${esc(oddHeader)}</oddHeader><oddFooter>&amp;L${esc("Rouwmaat Groep · IMS")}&amp;RPagina &amp;P van &amp;N</oddFooter></headerFooter>${hasLogo ? `<drawing r:id="rId1"/><legacyDrawingHF r:id="rId2"/>` : ""}</worksheet>`;
+  const lastCol = colName(Math.max(1, widths.length) - 1);
+  return { xml, filterRef, printArea: `$A$${titleRow}:$${lastCol}$${r}`, printTitles: headerRow };
 }
 
 function drawingXml(logo: { width: number; height: number }): string {
@@ -319,6 +344,17 @@ function drawingXml(logo: { width: number; height: number }): string {
 </xdr:wsDr>`;
 }
 
+/** Logo links in de koptekst: VML-tekening met de vorm 'LH' (left header), maten in punten. */
+function headerVml(logo: { width: number; height: number }, sheet: number): string {
+  const w = 105;
+  const h = Math.round(((w * logo.height) / logo.width) * 10) / 10;
+  return `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+<o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="${sheet + 1}"/></o:shapelayout>
+<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas><v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/><v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/><v:f eqn="prod @3 21600 pixelWidth"/><v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/><v:f eqn="prod @6 1 2"/><v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/><v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype>
+<v:shape id="LH" o:spid="_x0000_s${1024 * (sheet + 1) + 1}" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:${w}pt;height:${h}pt;z-index:1"><v:imagedata o:relid="rId1" o:title="Logo Rouwmaat Groep"/><o:lock v:ext="edit" rotation="t"/></v:shape>
+</xml>`;
+}
+
 /** Werkmap als bytes. `logo` = PNG met afmetingen (optioneel). */
 export async function buildXlsx(sheets: SheetInput[], logo?: { png: Uint8Array; width: number; height: number } | null): Promise<Uint8Array> {
   const zip = new JSZip();
@@ -327,17 +363,21 @@ export async function buildXlsx(sheets: SheetInput[], logo?: { png: Uint8Array; 
   const hasLogo = !!logo;
   const built = sheets.map((s) => sheetXml(s, hasLogo));
   const abs = (ref: string) => ref.replace(/([A-Z]+)(\d+)/g, "$$$1$$$2");
-  const defined = built
-    .map((b, i) =>
-      b.filterRef
-        ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${esc(names[i].replace(/'/g, "''"))}'!${abs(b.filterRef)}</definedName>`
-        : "",
-    )
-    .join("");
+  const quoted = (i: number) => `'${esc(names[i].replace(/'/g, "''"))}'`;
+  // Afdrukbereik vanaf de titel (logo en datum/gebruiker staan dan in de koptekst) en de kopregel op elke pagina.
+  const defined = [
+    ...built.map((b, i) =>
+      b.filterRef ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${quoted(i)}!${abs(b.filterRef)}</definedName>` : "",
+    ),
+    ...built.map((b, i) => `<definedName name="_xlnm.Print_Area" localSheetId="${i}">${quoted(i)}!${b.printArea}</definedName>`),
+    ...built.map((b, i) =>
+      b.printTitles ? `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${quoted(i)}!$${b.printTitles}:$${b.printTitles}</definedName>` : "",
+    ),
+  ].join("");
   zip.file(
     "[Content_Types].xml",
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${sheets
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>${sheets
       .map(
         (_, i) =>
           `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>${hasLogo ? `<Override PartName="/xl/drawings/drawing${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` : ""}`,
@@ -380,7 +420,13 @@ export async function buildXlsx(sheets: SheetInput[], logo?: { png: Uint8Array; 
       zip.file(
         `xl/worksheets/_rels/sheet${i + 1}.xml.rels`,
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${i + 1}.xml"/></Relationships>`,
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${i + 1}.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawingHF${i + 1}.vml"/></Relationships>`,
+      );
+      zip.file(`xl/drawings/vmlDrawingHF${i + 1}.vml`, headerVml(logo, i));
+      zip.file(
+        `xl/drawings/_rels/vmlDrawingHF${i + 1}.vml.rels`,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.png"/></Relationships>`,
       );
       zip.file(`xl/drawings/drawing${i + 1}.xml`, drawingXml(logo));
       zip.file(
