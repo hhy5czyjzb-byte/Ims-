@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 
-/** Onderbouwing van de frequenties en het auditteam (wie mag wat auditen), in AppSetting `auditprogram.settings`. */
+/** Onderbouwing/toelichting, het auditteam (wie mag wat auditen) en de lijst van de normdekking, in AppSetting `auditprogram.settings`. */
 export const PROGRAM_SETTINGS_KEY = "auditprogram.settings";
 
 const settingsSchema = z.object({
@@ -12,6 +12,13 @@ const settingsSchema = z.object({
       rows: z.array(z.object({ name: z.string().max(200), skills: z.array(z.string().max(200)).max(50) })).max(200),
     })
     .default({ columns: [], rows: [] }),
+  /** Normdekking: de paragrafen in het overzicht (volgorde) en een opmerking per paragraaf. */
+  coverage: z
+    .object({
+      requirementIds: z.array(z.string().max(100)).max(2000),
+      notes: z.record(z.string(), z.string().max(2000)),
+    })
+    .default({ requirementIds: [], notes: {} }),
 });
 export type ProgramSettings = z.infer<typeof settingsSchema>;
 

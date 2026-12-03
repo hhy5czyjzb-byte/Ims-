@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/audits/cyclus", label: "Auditprogramma" },
-  { href: "/audits/cyclus/normeisen", label: "Dekking per normeis" },
+  { href: "/audits/cyclus/normdekking", label: "Normdekking" },
+  { href: "/audits/cyclus/normeisen", label: "Per normeis per jaar" },
 ];
 
 /** Tabbladen binnen de auditplanning. */

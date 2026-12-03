@@ -8,6 +8,8 @@ export type TimelineRow = {
   name: string;
   group: string | null;
   meta: string;
+  /** Tweede regel onder de naam, bijv. de onderdelen/locaties die de audit afdekt. */
+  detail?: string | null;
   focus: string | null;
   months: number | null;
   points: TimelinePointView[];
@@ -40,8 +42,10 @@ export function ProgramTimeline({
   itemHref,
   itemActions,
   groupActions,
+  firstColumn = "Onderdeel",
 }: {
   rows: TimelineRow[];
+  firstColumn?: string;
   from: number; // kwartaal-index van het eerste kwartaal
   quarters: number;
   now: number;
@@ -80,7 +84,7 @@ export function ProgramTimeline({
     <div className="overflow-x-auto">
       <div className="min-w-[56rem] text-sm">
         <div className={`${grid} sticky top-0 z-20 border-b border-neutral-200 bg-white pb-1`}>
-          <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Onderdeel</div>
+          <div className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">{firstColumn}</div>
           <div className="relative h-9">
             {years.map((y, i) => (
               <span key={y} className="absolute top-0 text-xs font-semibold text-neutral-700" style={{ left: width(i * 4), width: width(4) }}>
@@ -129,6 +133,11 @@ export function ProgramTimeline({
                       {itemActions?.(r)}
                     </div>
                     <div className="truncate text-xs text-neutral-500">{r.meta}</div>
+                    {r.detail && (
+                      <div className="truncate text-xs text-neutral-400" title={r.detail}>
+                        {r.detail}
+                      </div>
+                    )}
                   </div>
                   <div className="relative h-9">
                     <QuarterLines />
@@ -157,7 +166,9 @@ export function ProgramTimeline({
                           ? "h-3.5 w-3.5 bg-[#3fa34d] ring-2 ring-white border border-green-900/40"
                           : p.kind === "planned"
                             ? "h-3.5 w-3.5 bg-white border-2 border-[#257de0] ring-2 ring-white"
-                            : "h-4 w-4 bg-white border-2 border-dashed border-neutral-600 ring-2 ring-white";
+                            : p.kind === "basis"
+                              ? "h-3 w-3 bg-[#3fa34d]/60 ring-2 ring-white border border-dashed border-green-900/60"
+                              : "h-4 w-4 bg-white border-2 border-dashed border-neutral-600 ring-2 ring-white";
                       const sameQ = shown.filter((o) => o.at === p.at);
                       const offset = (sameQ.indexOf(p) - (sameQ.length - 1) / 2) * 9;
                       const style = { left: `calc(${pct(p.at + 0.5)} + ${offset}px)` };
@@ -180,7 +191,7 @@ export function ProgramTimeline({
   );
 }
 
-export function TimelineLegend() {
+export function TimelineLegend({ basis = false }: { basis?: boolean }) {
   const item = (swatch: ReactNode, label: string) => (
     <span className="inline-flex items-center gap-1.5">
       {swatch}
@@ -194,8 +205,13 @@ export function TimelineLegend() {
       {item(<span className="h-2.5 w-6 rounded-full bg-[#e30613]" />, "te laat")}
       {item(<span className="h-2.5 w-6 rounded-full border border-[#e30613]/50" style={SEGMENT_STYLE.open.style} />, "nog niet afgedekt")}
       {item(<span className="h-3 w-3 rounded-full border border-green-900/40 bg-[#3fa34d]" />, "audit afgerond")}
+      {basis &&
+        item(
+          <span className="h-3 w-3 rounded-full border border-dashed border-green-900/60 bg-[#3fa34d]/60" />,
+          "basis: laatste audit van het onderdeel dat het langst geleden is",
+        )}
       {item(<span className="h-3 w-3 rounded-full border-2 border-[#257de0] bg-white" />, "audit gepland")}
-      {item(<span className="h-3.5 w-3.5 rounded-full border-2 border-dashed border-neutral-600 bg-white" />, "projectie")}
+      {item(<span className="h-3.5 w-3.5 rounded-full border-2 border-dashed border-neutral-600 bg-white" />, "gepland (P), nog zonder audit")}
       {item(<span className="h-3 w-0.5 bg-neutral-900/70" />, "vandaag")}
     </div>
   );

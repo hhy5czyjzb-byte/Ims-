@@ -13,7 +13,9 @@ import {
   ownCode,
   qIndex,
   quarterLabel,
+  quarterMid,
   quarterOf,
+  weakestUnit,
   type CycleStateKind,
   type Quarter,
 } from "@/lib/audit-program";
@@ -33,6 +35,9 @@ import { ChartCard, Columns, SegmentBar } from "@/components/charts";
 import {
   addTeamEntry,
   createProgramItem,
+  createProgramUnit,
+  deleteProgramUnit,
+  saveProgramUnitField,
   deleteProgramGroup,
   deleteProgramItem,
   renameProgramGroup,
@@ -64,7 +69,7 @@ const AUDIT_CELL_CLASS: Record<AuditStatus, string> = {
 export default async function AuditProgramPage({
   searchParams,
 }: {
-  searchParams: Promise<{ van?: string; cel?: string; weergave?: string; onderdeel?: string; kopje?: string }>;
+  searchParams: Promise<{ van?: string; cel?: string; weergave?: string; onderdeel?: string; kopje?: string; locatie?: string }>;
 }) {
   const user = await requireUser();
   const sp = await searchParams;
@@ -74,9 +79,9 @@ export default async function AuditProgramPage({
   const from = Number(sp.van) >= 2000 && Number(sp.van) <= 2100 ? Number(sp.van) : thisYear - 1;
   const years = Array.from({ length: YEARS_SHOWN }, (_, i) => from + i);
   const nowQ = qIndex(quarterOf(today));
-  const view = sp.weergave === "raster" ? "raster" : "tijdlijn";
+  const view = sp.weergave === "raster" ? "raster" : sp.weergave === "onderdelen" ? "onderdelen" : "tijdlijn";
 
-  const [items, settings] = await Promise.all([
+  const [items, settings, units] = await Promise.all([
     prisma.auditProgramItem.findMany({
       where: { active: true },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -90,7 +95,16 @@ export default async function AuditProgramPage({
       },
     }),
     getProgramSettings(),
+    prisma.auditProgramUnit.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
   ]);
+  const unitLast = (u: (typeof units)[number]): Quarter | null => (u.lastYear && u.lastQuarter ? { year: u.lastYear, quarter: u.lastQuarter } : null);
+  const unitsOf = (itemId: string) => units.filter((u) => u.itemId === itemId).map((u) => ({ ...u, last: unitLast(u) }));
+  // Auditnummers van de onderdelen → audit (voor de link)
+  const unitCodes = [...new Set(units.map((u) => u.lastAudit).filter((c): c is string => !!c))];
+  const unitAudits = unitCodes.length
+    ? await prisma.audit.findMany({ where: { OR: unitCodes.map((c) => ({ title: { contains: c } })) }, select: { id: true, title: true } })
+    : [];
+  const auditIdForCode = (code: string | null) => (code ? unitAudits.find((a) => ownCode(a.title) === code)?.id : undefined);
   await logAudit({ user, action: "VIEW", entityType: "AuditProgram", entityId: "programma" });
 
   // Een kopje (afdeling) altijd als één blok: op de plek van het eerste onderdeel van dat kopje.
@@ -102,13 +116,24 @@ export default async function AuditProgramPage({
     .map((it, i) => ({ it, i }))
     .sort((a, b) => groupFirst.get(a.it.group ?? "")! - groupFirst.get(b.it.group ?? "")! || a.i - b.i)
     .map((x) => x.it);
-  const rows = ordered.map((it) => ({ ...it, state: cycleState(it.frequencyMonths, it.audits, it.marks, today) }));
+  const rows = ordered.map((it) => {
+    // Audit over meerdere onderdelen: de basis is het onderdeel dat het langst geleden is geaudit.
+    const basis = weakestUnit(unitsOf(it.id));
+    const basisAudit = basis ? [{ status: "COMPLETED" as const, plannedDate: quarterMid(basis.unit.last!), completedDate: quarterMid(basis.unit.last!) }] : [];
+    return {
+      ...it,
+      label: it.code ? `${it.code} · ${it.name}` : it.name,
+      basis,
+      state: cycleState(it.frequencyMonths, [...it.audits, ...basisAudit], it.marks, today),
+    };
+  });
   const count = (k: CycleStateKind[]) => rows.filter((r) => k.includes(r.state.kind)).length;
   const doneThisYear = new Set(rows.flatMap((r) => r.audits.filter((a) => a.status === "COMPLETED" && auditQuarter(a).year === thisYear).map((a) => a.id)))
     .size;
-  const plannedAhead = new Set(rows.flatMap((r) => r.audits.filter((a) => a.status !== "COMPLETED" && qIndex(auditQuarter(a)) >= nowQ).map((a) => a.id))).size;
 
   const editItem = canEdit && sp.onderdeel && sp.onderdeel !== "nieuw" ? rows.find((r) => r.id === sp.onderdeel) : undefined;
+  const editUnit = canEdit && sp.locatie && sp.locatie !== "nieuw" ? units.find((u) => u.id === sp.locatie) : undefined;
+  const itemOptions = [{ value: "", label: "— geen —" }, ...rows.map((r) => ({ value: r.id, label: r.label }))];
   // Gekozen vakje (onderdeel + kwartaal) voor inplannen, projectie of koppelen.
   const [cellItemId, cellYear, cellQ] = (sp.cel ?? "").split(":");
   const cellItem = canEdit ? rows.find((r) => r.id === cellItemId) : undefined;
@@ -136,7 +161,8 @@ export default async function AuditProgramPage({
     else groups.push({ group: r.group ?? null, rows: [r] });
   }
   const href = (extra: Record<string, string>) =>
-    `/audits/cyclus?${new URLSearchParams({ van: String(from), ...(view === "raster" ? { weergave: "raster" } : {}), ...extra }).toString()}`;
+    `/audits/cyclus?${new URLSearchParams({ van: String(from), ...(view !== "tijdlijn" ? { weergave: view } : {}), ...extra }).toString()}`;
+  const viewHref = (v: string) => `/audits/cyclus?${new URLSearchParams({ van: String(from), ...(v !== "tijdlijn" ? { weergave: v } : {}) }).toString()}`;
 
   // Knoppen per onderdeel en per kopje (afdeling), alleen QHSE.
   const itemDelete = (id: string, name: string) => (
@@ -145,7 +171,7 @@ export default async function AuditProgramPage({
         action={deleteProgramItem.bind(null, id)}
         label="✕"
         title={`${name} verwijderen`}
-        confirm={`Onderdeel "${name}" verwijderen? De audits zelf blijven bestaan.`}
+        confirm={`"${name}" uit het programma halen? De audits zelf blijven bestaan.`}
       />
     </span>
   );
@@ -171,12 +197,23 @@ export default async function AuditProgramPage({
   const todayPos = Math.min(1, Math.max(0, (today.getTime() - windowStart) / (Date.UTC(from + YEARS_SHOWN, 0, 1) - windowStart)));
   const timelineRows: TimelineRow[] = rows.map((r) => ({
     id: r.id,
-    name: r.name,
+    name: r.label,
     group: r.group ?? null,
-    focus: r.focus,
+    focus: [r.units && `Onderdelen: ${r.units}`, r.norms && `Normen: ${r.norms}`, r.focus].filter(Boolean).join("\n") || null,
     months: r.frequencyMonths,
     meta: [frequencyLabel(r.frequencyMonths), r.auditor, r.kind !== "INTERNAL" ? AUDIT_TYPE_LABEL[r.kind].toLowerCase() : null].filter(Boolean).join(" · "),
+    detail: r.units,
     points: [
+      ...(r.basis
+        ? [
+            {
+              at: r.basis.at,
+              kind: "basis" as const,
+              label: r.basis.unit.lastAudit ?? "basis",
+              title: `Basis: ${r.basis.unit.name} is het langst geleden geaudit (${quarterLabel(r.basis.unit.last!)}${r.basis.unit.lastAudit ? `, ${r.basis.unit.lastAudit}` : ""})`,
+            },
+          ]
+        : []),
       ...r.audits.map((a) => ({
         at: qIndex(auditQuarter(a)),
         kind: a.status === "COMPLETED" ? ("done" as const) : ("planned" as const),
@@ -184,14 +221,85 @@ export default async function AuditProgramPage({
         title: `${auditLabel(a)} · ${a.title} · ${AUDIT_STATUS_LABEL[a.status]} (${quarterLabel(auditQuarter(a))})`,
         href: `/audits/${a.id}`,
       })),
-      ...r.marks.map((m) => ({ at: qIndex(m), kind: "projection" as const, label: "x", title: `Projectie ${quarterLabel(m)} (nog geen audit)` })),
+      ...r.marks.map((m) => ({ at: qIndex(m), kind: "projection" as const, label: "P", title: `Gepland (P) ${quarterLabel(m)}, nog zonder audit` })),
     ],
     status: (
       <>
         <Badge className={CYCLE_STATE_CLASS[r.state.kind]}>{r.state.label}</Badge>
         {r.state.lastDone && <div className="mt-0.5 text-xs text-neutral-500">Laatst: {quarterLabel(r.state.lastDone)}</div>}
+        {r.basis === null && <div className="mt-0.5 text-xs text-amber-800">Een onderdeel is nog nooit geaudit</div>}
       </>
     ),
+  }));
+
+  // Per onderdeel/locatie: de eigen laatste audit, daarna de audits en geplande kwartalen van de audit die het afdekt.
+  const itemById = new Map(rows.map((r) => [r.id, r]));
+  const unitRows = units.map((u) => {
+    const item = u.itemId ? itemById.get(u.itemId) : undefined;
+    const last = unitLast(u);
+    const lastI = last ? qIndex(last) : -1;
+    const later = (item?.audits ?? []).filter((a) => qIndex(auditQuarter(a)) > lastI);
+    const laterMarks = (item?.marks ?? []).filter((m) => qIndex(m) > lastI);
+    const own = last ? [{ status: "COMPLETED" as const, plannedDate: quarterMid(last), completedDate: quarterMid(last) }] : [];
+    const state = cycleState(item?.frequencyMonths ?? null, [...own, ...later], laterMarks, today);
+    const lastAuditId = auditIdForCode(u.lastAudit);
+    const row: TimelineRow = {
+      id: u.id,
+      name: u.name,
+      group: u.group,
+      focus: u.norms ? `Normen: ${u.norms}` : null,
+      months: item?.frequencyMonths ?? null,
+      meta: item ? `via ${item.label} · ${frequencyLabel(item.frequencyMonths).toLowerCase()}` : "nog niet in een audit van het programma",
+      points: [
+        ...(last
+          ? [
+              {
+                at: lastI,
+                kind: "done" as const,
+                label: u.lastAudit ?? "laatst",
+                title: `Laatst geaudit ${quarterLabel(last)}${u.lastAudit ? ` (${u.lastAudit})` : ""}${u.source ? ` · bron: ${u.source}` : ""}`,
+                href: lastAuditId ? `/audits/${lastAuditId}` : undefined,
+              },
+            ]
+          : []),
+        ...later.map((a) => ({
+          at: qIndex(auditQuarter(a)),
+          kind: a.status === "COMPLETED" ? ("done" as const) : ("planned" as const),
+          label: auditLabel(a),
+          title: `${auditLabel(a)} · ${a.title} · ${AUDIT_STATUS_LABEL[a.status]} (${quarterLabel(auditQuarter(a))})`,
+          href: `/audits/${a.id}`,
+        })),
+        ...laterMarks.map((m) => ({ at: qIndex(m), kind: "projection" as const, label: "P", title: `Gepland (P) in ${item?.label}: ${quarterLabel(m)}` })),
+      ],
+      status: (
+        <>
+          <Badge className={CYCLE_STATE_CLASS[state.kind]}>{state.label}</Badge>
+          <div className="mt-0.5 text-xs text-neutral-500">{last ? `Laatst: ${quarterLabel(last)}` : "Nog nooit geaudit"}</div>
+        </>
+      ),
+    };
+    return { unit: u, item, state, row };
+  });
+  // Bedrijfsonderdeel altijd als één blok
+  const unitGroupFirst = new Map<string, number>();
+  unitRows.forEach((u, i) => {
+    if (!unitGroupFirst.has(u.unit.group ?? "")) unitGroupFirst.set(u.unit.group ?? "", i);
+  });
+  const unitTimeline = unitRows
+    .map((u, i) => ({ u, i }))
+    .sort((a, b) => unitGroupFirst.get(a.u.unit.group ?? "")! - unitGroupFirst.get(b.u.unit.group ?? "")! || a.i - b.i)
+    .map((x) => x.u.row);
+  const unitCount = (k: CycleStateKind[]) => unitRows.filter((u) => k.includes(u.state.kind)).length;
+
+  // Aantal audits per jaar per blok (zoals onderaan het programma in Excel): uitgevoerd/gepland + geplande kwartalen (P).
+  const perYear = groups.map((g) => ({
+    group: g.group ?? "Zonder kopje",
+    counts: years.map((y) => {
+      const ids = new Set(g.rows.flatMap((r) => r.audits.filter((a) => auditQuarter(a).year === y).map((a) => a.id)));
+      const marksN = g.rows.reduce((n, r) => n + r.marks.filter((m) => m.year === y).length, 0);
+      const doneN = new Set(g.rows.flatMap((r) => r.audits.filter((a) => a.status === "COMPLETED" && auditQuarter(a).year === y).map((a) => a.id))).size;
+      return { total: ids.size + marksN, done: doneN };
+    }),
   }));
   const periodQs = Array.from({ length: quarterCount }, (_, k) => firstQ + k);
   const uniqueAudits = [...new Map(rows.flatMap((r) => r.audits).map((a) => [a.id, a])).values()];
@@ -212,12 +320,15 @@ export default async function AuditProgramPage({
       <PageHeader
         breadcrumb={[{ href: "/audits", label: "Audits" }]}
         title="Auditprogramma"
-        description="Per onderdeel de minimale auditfrequentie en de planning per kwartaal. De planning komt uit de audits zelf: een audit dekt één of meer onderdelen af. Klik op een vakje om een audit in te plannen of een projectie te zetten."
+        description="De audits van het programma met hun frequentie en de planning per kwartaal (P = gepland, U = uitgevoerd). Elke audit dekt één of meer onderdelen of locaties af; de balk laat zien tot wanneer iets is afgedekt. Klik op een vakje om een audit in te plannen."
         actions={
           canEdit && (
             <>
               <Link href={`${href({ onderdeel: "nieuw" })}#onderdeel`} className="btn no-underline">
-                + Onderdeel toevoegen
+                + Audit toevoegen
+              </Link>
+              <Link href={`${href({ locatie: "nieuw" })}#locatie`} className="btn-secondary no-underline">
+                + Onderdeel / locatie
               </Link>
               <Link href="/audits/cyclus/import" className="btn-secondary no-underline">
                 Inlezen uit Excel
@@ -229,11 +340,15 @@ export default async function AuditProgramPage({
       <CycleNav />
 
       <section className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <Tile n={rows.length} label="onderdelen" />
+        <Tile n={rows.length} label="audits in het programma" />
         <Tile n={count(["overdue"])} label="te laat" tone={count(["overdue"]) ? "text-brand-red" : ""} />
         <Tile n={count(["due-soon", "never"])} label="inplannen (binnenkort of nog nooit)" tone={count(["due-soon", "never"]) ? "text-amber-700" : ""} />
         <Tile n={count(["planned-late"])} label="gepland, maar later dan de frequentie" tone={count(["planned-late"]) ? "text-amber-700" : ""} />
-        <Tile n={plannedAhead} label="audits gepland" />
+        <Tile
+          n={unitCount(["overdue", "never"])}
+          label={`van ${units.length} onderdelen/locaties te laat of nooit geaudit`}
+          tone={unitCount(["overdue", "never"]) ? "text-brand-red" : ""}
+        />
         <Tile n={doneThisYear} label={`audits afgerond in ${thisYear}`} tone="text-green-700" />
       </section>
 
@@ -253,16 +368,151 @@ export default async function AuditProgramPage({
               colors={["#3fa34d", "#257de0", "#a3a3a3"]}
             />
           </ChartCard>
-          <ChartCard title="Stand van de onderdelen" subtitle="Volgende audit ten opzichte van de minimale frequentie">
-            <SegmentBar parts={stateParts.map((p) => ({ label: p.label, value: count(p.kinds), color: p.color }))} />
-          </ChartCard>
+          <div className="grid gap-4">
+            <ChartCard title="Stand van de audits" subtitle="Volgende audit ten opzichte van de frequentie">
+              <SegmentBar parts={stateParts.map((p) => ({ label: p.label, value: count(p.kinds), color: p.color }))} />
+            </ChartCard>
+            {units.length > 0 && (
+              <ChartCard title="Stand van de onderdelen en locaties" subtitle="Elk onderdeel minimaal één keer per cyclus">
+                <SegmentBar parts={stateParts.map((p) => ({ label: p.label, value: unitCount(p.kinds), color: p.color }))} />
+              </ChartCard>
+            )}
+          </div>
         </div>
+      )}
+
+      {rows.length > 0 && (
+        <section className="card mb-6">
+          <h2 className="mb-2">Aantal audits per jaar</h2>
+          <div className="overflow-x-auto">
+            <table className="table text-sm" data-export-name="Audits per jaar">
+              <thead>
+                <tr>
+                  <th>Blok</th>
+                  {years.map((y) => (
+                    <th key={y} className="text-right">
+                      {y}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {perYear.map((g) => (
+                  <tr key={g.group}>
+                    <td>{g.group}</td>
+                    {g.counts.map((c, k) => (
+                      <td key={k} className="text-right tabular-nums">
+                        {c.total}
+                        {c.done > 0 && <span className="ml-1 text-xs text-green-700">({c.done} uitgevoerd)</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-1 text-xs text-neutral-500">Audits in de app plus geplande kwartalen (P) die nog geen audit hebben.</p>
+        </section>
+      )}
+
+      {canEdit && sp.locatie && (
+        <section className="card mb-4 border-brand-red/40 print:hidden" id="locatie">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2>{editUnit ? `Onderdeel / locatie aanpassen: ${editUnit.name}` : "Onderdeel / locatie toevoegen"}</h2>
+            <Link href={href({})} className="text-sm">
+              Sluiten
+            </Link>
+          </div>
+          {editUnit ? (
+            <>
+              <div className="grid gap-3 md:grid-cols-3">
+                <Field label="Bedrijfsonderdeel">
+                  <AutoField
+                    kind="input"
+                    defaultValue={editUnit.group ?? ""}
+                    save={saveProgramUnitField.bind(null, editUnit.id, "group")}
+                    ariaLabel="Bedrijfsonderdeel"
+                  />
+                </Field>
+                <Field label="Onderdeel / locatie">
+                  <AutoField kind="input" defaultValue={editUnit.name} save={saveProgramUnitField.bind(null, editUnit.id, "name")} ariaLabel="Onderdeel" />
+                </Field>
+                <Field label="Afgedekt door audit">
+                  <AutoField
+                    kind="select"
+                    defaultValue={editUnit.itemId ?? ""}
+                    options={itemOptions}
+                    save={saveProgramUnitField.bind(null, editUnit.id, "itemId")}
+                    ariaLabel="Audit"
+                  />
+                </Field>
+                <Field label="Laatst geaudit (bijv. Q2 2026; leeg = nooit)">
+                  <AutoField
+                    kind="input"
+                    defaultValue={unitLast(editUnit) ? quarterLabel(unitLast(editUnit)!) : ""}
+                    save={saveProgramUnitField.bind(null, editUnit.id, "last")}
+                    ariaLabel="Laatst geaudit"
+                  />
+                </Field>
+                <Field label="Auditnummer">
+                  <AutoField
+                    kind="input"
+                    defaultValue={editUnit.lastAudit ?? ""}
+                    save={saveProgramUnitField.bind(null, editUnit.id, "lastAudit")}
+                    ariaLabel="Auditnummer"
+                  />
+                </Field>
+                <Field label="Normen">
+                  <AutoField kind="input" defaultValue={editUnit.norms ?? ""} save={saveProgramUnitField.bind(null, editUnit.id, "norms")} ariaLabel="Normen" />
+                </Field>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-neutral-500">
+                  Alles wordt direct opgeslagen. Na een nieuwe audit telt die vanzelf mee; dit vak is de stand van vóór het programma.
+                </span>
+                <ActionButton
+                  action={deleteProgramUnit.bind(null, editUnit.id)}
+                  label="Verwijderen"
+                  title="Onderdeel/locatie verwijderen"
+                  confirm={`"${editUnit.name}" verwijderen?`}
+                />
+              </div>
+            </>
+          ) : (
+            <Form resetOnSuccess action={createProgramUnit} className="grid gap-3 md:grid-cols-6">
+              <Field label="Bedrijfsonderdeel" className="md:col-span-2">
+                <input name="group" list="programma-bedrijfsonderdelen" className="input" placeholder="Bijv. Infra" />
+                <datalist id="programma-bedrijfsonderdelen">
+                  {[...new Set(units.map((u) => u.group).filter((g): g is string => !!g))].map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Onderdeel / locatie" className="md:col-span-2">
+                <input name="name" required maxLength={300} className="input" placeholder="Bijv. Betoncentrale Rijssen" autoFocus />
+              </Field>
+              <Field label="Afgedekt door audit" className="md:col-span-2">
+                <Select name="itemId" options={itemOptions} defaultValue="" />
+              </Field>
+              <Field label="Laatst geaudit (bijv. Q2 2026)" className="md:col-span-2">
+                <input name="last" className="input" placeholder="Leeg = nooit" />
+              </Field>
+              <Field label="Auditnummer (optioneel)" className="md:col-span-2">
+                <input name="lastAudit" className="input" placeholder="Bijv. AUD-26-09" />
+              </Field>
+              <div className="md:col-span-6">
+                <SubmitButton>Toevoegen</SubmitButton>
+                <span className="ml-3 text-xs text-neutral-500">Het vak blijft open, zodat je er meer kunt toevoegen.</span>
+              </div>
+            </Form>
+          )}
+        </section>
       )}
 
       {canEdit && sp.onderdeel && (
         <section className="card mb-4 border-brand-red/40 print:hidden" id="onderdeel">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2>{editItem ? `Onderdeel aanpassen: ${editItem.name}` : "Onderdeel toevoegen"}</h2>
+            <h2>{editItem ? `Audit aanpassen: ${editItem.label}` : "Audit aan het programma toevoegen"}</h2>
             <Link href={href({})} className="text-sm">
               Sluiten
             </Link>
@@ -273,8 +523,11 @@ export default async function AuditProgramPage({
                 <Field label="Kopje (afdeling)">
                   <AutoField kind="input" defaultValue={editItem.group ?? ""} save={saveProgramItemField.bind(null, editItem.id, "group")} ariaLabel="Kopje" />
                 </Field>
-                <Field label="Onderdeel">
-                  <AutoField kind="input" defaultValue={editItem.name} save={saveProgramItemField.bind(null, editItem.id, "name")} ariaLabel="Onderdeel" />
+                <Field label="Code (bijv. S, P1)">
+                  <AutoField kind="input" defaultValue={editItem.code ?? ""} save={saveProgramItemField.bind(null, editItem.id, "code")} ariaLabel="Code" />
+                </Field>
+                <Field label="Audit">
+                  <AutoField kind="input" defaultValue={editItem.name} save={saveProgramItemField.bind(null, editItem.id, "name")} ariaLabel="Audit" />
                 </Field>
                 <Field label="Minimale frequentie">
                   <AutoField
@@ -302,7 +555,28 @@ export default async function AuditProgramPage({
                     ariaLabel="Uitvoerder"
                   />
                 </Field>
-                <Field label="Aandachtspunten / normparagrafen">
+                <Field label="Normen">
+                  <AutoField kind="input" defaultValue={editItem.norms ?? ""} save={saveProgramItemField.bind(null, editItem.id, "norms")} ariaLabel="Normen" />
+                </Field>
+                <Field label="Onderdelen / locaties" className="md:col-span-2">
+                  <AutoField
+                    kind="textarea"
+                    rows={1}
+                    defaultValue={editItem.units ?? ""}
+                    save={saveProgramItemField.bind(null, editItem.id, "units")}
+                    ariaLabel="Onderdelen"
+                  />
+                </Field>
+                <Field label="Laatst uitgevoerd (basis)">
+                  <AutoField
+                    kind="textarea"
+                    rows={1}
+                    defaultValue={editItem.lastDone ?? ""}
+                    save={saveProgramItemField.bind(null, editItem.id, "lastDone")}
+                    ariaLabel="Laatst uitgevoerd"
+                  />
+                </Field>
+                <Field label="Focus / aandachtspunten" className="md:col-span-2">
                   <AutoField
                     kind="textarea"
                     rows={1}
@@ -311,14 +585,32 @@ export default async function AuditProgramPage({
                     ariaLabel="Aandachtspunten"
                   />
                 </Field>
+                <Field label="Opmerking">
+                  <AutoField
+                    kind="textarea"
+                    rows={1}
+                    defaultValue={editItem.notes ?? ""}
+                    save={saveProgramItemField.bind(null, editItem.id, "notes")}
+                    ariaLabel="Opmerking"
+                  />
+                </Field>
               </div>
+              {unitsOf(editItem.id).length > 0 && (
+                <p className="mt-2 text-sm text-neutral-600">
+                  Dekt af:{" "}
+                  {unitsOf(editItem.id)
+                    .map((u) => `${u.name} (${u.last ? quarterLabel(u.last) : "nooit"})`)
+                    .join(", ")}
+                  . <Link href={`${viewHref("onderdelen")}`}>Per onderdeel bekijken</Link>
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-neutral-500">Alles wordt direct opgeslagen.</span>
                 <ActionButton
                   action={deleteProgramItem.bind(null, editItem.id)}
-                  label="Onderdeel verwijderen"
-                  title="Onderdeel uit het programma halen"
-                  confirm={`Onderdeel "${editItem.name}" verwijderen? De audits zelf blijven bestaan.`}
+                  label="Uit het programma halen"
+                  title="Audit uit het programma halen"
+                  confirm={`"${editItem.label}" uit het programma halen? De audits zelf blijven bestaan.`}
                 />
               </div>
             </>
@@ -332,8 +624,14 @@ export default async function AuditProgramPage({
                   ))}
                 </datalist>
               </Field>
-              <Field label="Onderdeel" className="md:col-span-2">
-                <input name="name" required maxLength={300} className="input" placeholder="Bijv. Sloop" autoFocus />
+              <Field label="Code (optioneel)" className="md:col-span-1">
+                <input name="code" maxLength={20} className="input" placeholder="Bijv. P10" />
+              </Field>
+              <Field label="Audit" className="md:col-span-3">
+                <input name="name" required maxLength={300} className="input" placeholder="Bijv. Beton Twente" autoFocus />
+              </Field>
+              <Field label="Onderdelen / locaties (optioneel)" className="md:col-span-2">
+                <input name="units" className="input" placeholder="Bijv. Kantoor Hengelo, Betoncentrale Hengelo" />
               </Field>
               <Field label="Minimale frequentie" className="md:col-span-2">
                 <Select
@@ -352,7 +650,7 @@ export default async function AuditProgramPage({
                 <textarea name="focus" rows={1} className="input" placeholder="Bijv. ISO 9001: 8.4, 8.5" />
               </Field>
               <div className="md:col-span-6">
-                <SubmitButton>Onderdeel toevoegen</SubmitButton>
+                <SubmitButton>Audit toevoegen</SubmitButton>
                 <span className="ml-3 text-xs text-neutral-500">Het vak blijft open, zodat je er meer kunt toevoegen.</span>
               </div>
             </Form>
@@ -364,7 +662,7 @@ export default async function AuditProgramPage({
         <section className="card mb-4 border-brand-red/40 print:hidden" id="vakje">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <h2>
-              {cellItem.name} · {quarterLabel(cell)}
+              {cellItem.label} · {quarterLabel(cell)}
             </h2>
             <Link href={href({})} className="text-sm">
               Sluiten
@@ -385,7 +683,7 @@ export default async function AuditProgramPage({
             <ActionButton action={planProgramAudit.bind(null, cellItem.id, cell.year, cell.quarter)} label={`Audit inplannen in ${quarterLabel(cell)}`} />
             <ActionButton
               action={toggleProgramMark.bind(null, cellItem.id, cell.year, cell.quarter)}
-              label={cellMarked ? "Projectie (x) weghalen" : "Alleen als projectie (x) markeren"}
+              label={cellMarked ? "Gepland (P) weghalen" : "Alleen als gepland (P) markeren"}
             />
           </div>
           {linkable.length > 0 && (
@@ -426,23 +724,52 @@ export default async function AuditProgramPage({
             </Link>
           </div>
           <div className="flex rounded-md border border-neutral-300 text-sm" role="group" aria-label="Weergave">
-            <Link
-              href={`/audits/cyclus?${new URLSearchParams({ van: String(from) }).toString()}`}
-              className={`rounded-l-md px-3 py-1 no-underline ${view === "tijdlijn" ? "bg-brand-red text-white" : "text-neutral-700 hover:bg-neutral-100"}`}
-            >
-              Tijdlijn
-            </Link>
-            <Link
-              href={`/audits/cyclus?${new URLSearchParams({ van: String(from), weergave: "raster" }).toString()}`}
-              className={`rounded-r-md px-3 py-1 no-underline ${view === "raster" ? "bg-brand-red text-white" : "text-neutral-700 hover:bg-neutral-100"}`}
-            >
-              Raster
-            </Link>
+            {(
+              [
+                ["tijdlijn", "Per audit"],
+                ["onderdelen", "Per onderdeel / locatie"],
+                ["raster", "Raster"],
+              ] as const
+            ).map(([v, label], k, all) => (
+              <Link
+                key={v}
+                href={viewHref(v)}
+                className={`px-3 py-1 no-underline ${k === 0 ? "rounded-l-md" : ""} ${k === all.length - 1 ? "rounded-r-md" : ""} ${view === v ? "bg-brand-red text-white" : "text-neutral-700 hover:bg-neutral-100"}`}
+              >
+                {label}
+              </Link>
+            ))}
           </div>
         </div>
-        <div className="mb-3 print:hidden">{view === "raster" ? <Legend /> : <TimelineLegend />}</div>
-        {rows.length > 0 && view === "tijdlijn" ? (
+        <div className="mb-3 print:hidden">{view === "raster" ? <Legend /> : <TimelineLegend basis={view === "tijdlijn" && rows.some((r) => r.basis)} />}</div>
+        {view === "onderdelen" ? (
+          unitTimeline.length ? (
+            <ProgramTimeline
+              rows={unitTimeline}
+              firstColumn="Onderdeel / locatie"
+              from={firstQ}
+              quarters={quarterCount}
+              now={nowQ}
+              todayPos={todayPos}
+              cellHref={
+                canEdit
+                  ? (unitId, at) => {
+                      const itemId = units.find((u) => u.id === unitId)?.itemId;
+                      return itemId ? `${href({ cel: `${itemId}:${Math.floor(at / 4)}:${(at % 4) + 1}` })}#vakje` : `${href({ locatie: unitId })}#locatie`;
+                    }
+                  : undefined
+              }
+              itemHref={canEdit ? (unitId) => `${href({ locatie: unitId })}#locatie` : undefined}
+            />
+          ) : (
+            <EmptyState>
+              Nog geen onderdelen of locaties.{" "}
+              {canEdit && 'Voeg ze toe met "+ Onderdeel / locatie", of lees het auditprogramma in uit Excel (tabblad Onderdelen).'}
+            </EmptyState>
+          )
+        ) : rows.length > 0 && view === "tijdlijn" ? (
           <ProgramTimeline
+            firstColumn="Audit"
             rows={timelineRows}
             from={firstQ}
             quarters={quarterCount}
@@ -454,14 +781,14 @@ export default async function AuditProgramPage({
             groupActions={canEdit ? (group, groupRows) => groupTools(group, groupRows.length) : undefined}
           />
         ) : rows.length === 0 ? (
-          <EmptyState>Nog geen onderdelen. {canEdit && 'Voeg ze hieronder toe bij "Onderdelen beheren", of lees je auditprogramma in uit Excel.'}</EmptyState>
+          <EmptyState>Nog geen audits in het programma. {canEdit && 'Voeg ze toe met "+ Audit toevoegen", of lees je auditprogramma in uit Excel.'}</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className="table text-sm" data-export-name="Auditprogramma">
               <thead>
                 <tr>
                   <th rowSpan={2} className="min-w-56">
-                    Onderdeel
+                    Audit
                   </th>
                   {years.map((y) => (
                     <th key={y} colSpan={4} className="border-l border-neutral-200 text-center">
@@ -493,12 +820,12 @@ export default async function AuditProgramPage({
                         <td>
                           <div className="flex items-center gap-1">
                             {canEdit ? (
-                              <Link href={`${href({ onderdeel: r.id })}#onderdeel`} className="font-medium text-neutral-900" title={`${r.name} aanpassen`}>
-                                {r.name} <span className="text-xs text-neutral-400 print:hidden">✎</span>
+                              <Link href={`${href({ onderdeel: r.id })}#onderdeel`} className="font-medium text-neutral-900" title={`${r.label} aanpassen`}>
+                                {r.label} <span className="text-xs text-neutral-400 print:hidden">✎</span>
                               </Link>
                             ) : (
                               <span className="font-medium" title={r.focus ?? undefined}>
-                                {r.name}
+                                {r.label}
                               </span>
                             )}
                             {canEdit && itemDelete(r.id, r.name)}
@@ -528,10 +855,10 @@ export default async function AuditProgramPage({
                                 ))}
                                 {marked && (
                                   <span
-                                    title="Projectie (nog geen audit)"
-                                    className="rounded border border-dashed border-neutral-400 px-1.5 text-[11px] leading-5 text-neutral-500"
+                                    title="Gepland (P), nog geen audit"
+                                    className="rounded border border-dashed border-sky-400 bg-sky-50 px-1.5 text-[11px] leading-5 text-sky-800"
                                   >
-                                    x
+                                    P
                                   </span>
                                 )}
                               </span>
@@ -577,7 +904,7 @@ export default async function AuditProgramPage({
 
       <section className="card mb-6" id="criteria">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <h2>Criteria voor de auditfrequentie</h2>
+          <h2>Toelichting en criteria</h2>
         </div>
         {settings.rationale ? (
           <RationaleText text={settings.rationale} />
@@ -596,14 +923,15 @@ export default async function AuditProgramPage({
 
       {canEdit && (
         <div className="mb-6">
-          <Disclosure summary={`Alle onderdelen in één tabel aanpassen (${rows.length})`}>
+          <Disclosure summary={`Alle audits van het programma in één tabel aanpassen (${rows.length})`}>
             {rows.length > 0 && (
               <div className="mb-4 overflow-x-auto">
                 <table className="table text-sm">
                   <thead>
                     <tr>
                       <th className="w-48">Kopje</th>
-                      <th className="w-56">Onderdeel</th>
+                      <th className="w-20">Code</th>
+                      <th className="w-56">Audit</th>
                       <th className="w-44">Minimale frequentie</th>
                       <th className="w-36">Soort</th>
                       <th className="w-40">Uitvoerder</th>
@@ -621,6 +949,15 @@ export default async function AuditProgramPage({
                             save={saveProgramItemField.bind(null, r.id, "group")}
                             className="px-2 py-1 text-sm"
                             ariaLabel="Kopje"
+                          />
+                        </td>
+                        <td>
+                          <AutoField
+                            kind="input"
+                            defaultValue={r.code ?? ""}
+                            save={saveProgramItemField.bind(null, r.id, "code")}
+                            className="px-2 py-1 text-sm"
+                            ariaLabel="Code"
                           />
                         </td>
                         <td>
@@ -690,7 +1027,7 @@ export default async function AuditProgramPage({
                 <p className="mt-1 text-xs text-neutral-500">Alles wordt direct opgeslagen.</p>
               </div>
             )}
-            <h3 className="mb-2 text-sm font-semibold">Onderdeel toevoegen</h3>
+            <h3 className="mb-2 text-sm font-semibold">Audit toevoegen</h3>
             <Form resetOnSuccess action={createProgramItem} className="grid gap-3 md:grid-cols-6">
               <Field label="Kopje (optioneel)" className="md:col-span-2">
                 <input name="group" list="programma-kopjes" className="input" placeholder="Bijv. Infra" />
@@ -700,7 +1037,7 @@ export default async function AuditProgramPage({
                   ))}
                 </datalist>
               </Field>
-              <Field label="Onderdeel" className="md:col-span-2">
+              <Field label="Audit" className="md:col-span-2">
                 <input name="name" required maxLength={300} className="input" placeholder="Bijv. Werkvoorbereiding" />
               </Field>
               <Field label="Minimale frequentie" className="md:col-span-2">
@@ -720,7 +1057,7 @@ export default async function AuditProgramPage({
                 <textarea name="focus" rows={1} className="input" placeholder="Bijv. ISO 9001: 8.4, 8.5" />
               </Field>
               <div className="md:col-span-6">
-                <SubmitButton>Onderdeel toevoegen</SubmitButton>
+                <SubmitButton>Audit toevoegen</SubmitButton>
               </div>
             </Form>
           </Disclosure>
@@ -849,13 +1186,13 @@ function Legend() {
   return (
     <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-600">
       <span className="inline-flex items-center gap-1">
-        <span className="rounded border border-green-300 bg-green-100 px-1 text-green-900">AUD-xx</span> afgerond
+        <span className="rounded border border-green-300 bg-green-100 px-1 text-green-900">AUD-xx</span> uitgevoerd (U)
       </span>
       <span className="inline-flex items-center gap-1">
         <span className="rounded border border-sky-400 bg-white px-1 text-sky-900">AUD-xx</span> gepland
       </span>
       <span className="inline-flex items-center gap-1">
-        <span className="rounded border border-dashed border-neutral-400 px-1.5 text-neutral-500">x</span> projectie
+        <span className="rounded border border-dashed border-sky-400 bg-sky-50 px-1.5 text-sky-800">P</span> gepland, nog zonder audit
       </span>
       <span className="inline-flex items-center gap-1">
         <span className="h-3 w-3 rounded-sm bg-amber-100" /> huidig kwartaal

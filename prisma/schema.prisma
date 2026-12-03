@@ -198,6 +198,8 @@ model NormRequirement {
   reports              Report[]              @relation("ReportRequirements")
   objectives           Objective[]           @relation("ObjectiveRequirements")
   contextLinks         ContextNormLink[]
+  programItems         AuditProgramItem[]    @relation("AuditProgramRequirements")
+  coveredByAudits      Audit[]               @relation("AuditCoveredRequirements")
 
   @@unique([normId, clause])
   @@index([normId, sortOrder])
@@ -497,11 +499,13 @@ model Audit {
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
-  norms        Norm[]               @relation("AuditNorms")
-  findings     AuditFinding[]
-  checklist    AuditChecklistItem[]
-  questions    AuditQuestion[]
-  programItems AuditProgramItem[]   @relation("AuditProgramItems")
+  norms               Norm[]               @relation("AuditNorms")
+  findings            AuditFinding[]
+  checklist           AuditChecklistItem[]
+  questions           AuditQuestion[]
+  programItems        AuditProgramItem[]   @relation("AuditProgramItems")
+  /// Getoetste normparagrafen volgens het rapport (normdekking), naast de checklist en de bevindingen.
+  coveredRequirements NormRequirement[]    @relation("AuditCoveredRequirements")
 
   @@index([plannedDate])
 }
@@ -1880,14 +1884,41 @@ model AuditProgramItem {
   kind            AuditType          @default(INTERNAL) // intern of extern (certificatie-instelling)
   auditor         String? // uitvoerder, bijv. "Intern", "Normec NCK"
   focus           String? // aandachtspunten / relevante normparagrafen
+  code            String? // eigen code in het programma, bijv. "S", "V", "P1", "B2", "E1"
+  units           String? // onderdelen / locaties die deze audit afdekt (tekst)
+  norms           String? // normen (tekst), bijv. "ISO 9001, ISO 14001, VCA**"
+  lastDone        String? // laatst uitgevoerd (basis), tekst uit het programma
+  notes           String? // opmerking
   sortOrder       Int                @default(0)
   active          Boolean            @default(true)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   audits          Audit[]            @relation("AuditProgramItems")
   marks           AuditProgramMark[]
+  /// Normparagrafen die in deze audit getoetst worden (normdekking van het programma).
+  requirements    NormRequirement[]  @relation("AuditProgramRequirements")
+  programUnits    AuditProgramUnit[]
 
   @@index([sortOrder])
+}
+
+/// Onderdeel of locatie van het bedrijf met de laatste audit; wordt afgedekt door een audit in het programma (`item`).
+model AuditProgramUnit {
+  id          String            @id @default(cuid())
+  group       String? // bedrijfsonderdeel, bijv. "Infra"
+  name        String // onderdeel / locatie, bijv. "Betoncentrale Hengelo"
+  norms       String?
+  itemId      String?
+  item        AuditProgramItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  lastYear    Int? // laatst geaudit (kwartaal); leeg = nooit
+  lastQuarter Int?
+  lastAudit   String? // auditnummer van de laatste audit, bijv. "AUD-25-04"
+  source      String? // bron van die gegevens, bijv. "Rapport" of "Oude planning"
+  sortOrder   Int               @default(0)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([itemId])
 }
 
 /// Projectie: een onderdeel staat (indicatief) voor een kwartaal op de planning, nog zonder audit.

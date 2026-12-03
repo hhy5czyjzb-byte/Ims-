@@ -269,7 +269,7 @@ export function parseAuditProgramWorkbook(sheets: ReadSheet[]): ParsedProgram {
 
 export type SegmentKind = "covered" | "expiring" | "overdue" | "open";
 export type TimelineSegment = { start: number; end: number; kind: SegmentKind }; // kwartaal-indexen, eind exclusief
-export type TimelinePoint = { at: number; kind: "done" | "planned" | "projection" };
+export type TimelinePoint = { at: number; kind: "done" | "basis" | "planned" | "projection" };
 
 /**
  * Balken voor één onderdeel binnen een venster [from, to) (kwartaal-indexen): na elke afgeronde audit is het onderdeel
@@ -279,7 +279,7 @@ export type TimelinePoint = { at: number; kind: "done" | "planned" | "projection
 export function timelineSegments(months: number | null, points: TimelinePoint[], now: number, from: number, to: number): TimelineSegment[] {
   if (!months) return [];
   const span = Math.max(1, Math.ceil(months / 3));
-  const done = [...new Set(points.filter((p) => p.kind === "done").map((p) => p.at))].sort((a, b) => a - b);
+  const done = [...new Set(points.filter((p) => p.kind === "done" || p.kind === "basis").map((p) => p.at))].sort((a, b) => a - b);
   const raw: TimelineSegment[] = [];
   const gap = (start: number, end: number) => {
     if (end <= start) return;
@@ -299,3 +299,16 @@ export function timelineSegments(months: number | null, points: TimelinePoint[],
   });
   return raw.map((s) => ({ ...s, start: Math.max(s.start, from), end: Math.min(s.end, to) })).filter((s) => s.end > s.start);
 }
+
+/**
+ * Basis van een audit die meerdere onderdelen/locaties afdekt: het kwartaal van het onderdeel dat het langst geleden is
+ * geaudit (de zwakste schakel). Zonder onderdelen undefined; is één onderdeel nog nooit geaudit, dan null.
+ */
+export function weakestUnit<T extends { last: Quarter | null }>(units: T[]): { unit: T; at: number } | null | undefined {
+  if (!units.length) return undefined;
+  if (units.some((u) => !u.last)) return null;
+  return units.map((u) => ({ unit: u, at: qIndex(u.last!) })).reduce((a, b) => (b.at < a.at ? b : a));
+}
+
+/** Hoe vaak een audit met deze frequentie in een cyclus van 3 jaar voorkomt (zonder frequentie: 1×). */
+export const timesPerCycle = (months: number | null | undefined) => (months ? Math.max(1, Math.round(36 / months)) : 1);

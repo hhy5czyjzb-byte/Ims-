@@ -10,7 +10,8 @@ import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { auditCode } from "@/lib/audit-plan";
 import { optionalText, parseForm, requiredText } from "@/lib/forms";
-import { isPlaceholder, quarterLabel, quarterMid } from "@/lib/audit-program";
+import { isPlaceholder, ownCode, quarterLabel, quarterMid } from "@/lib/audit-program";
+import { codeYear, quarterFromText } from "@/lib/audit-program-v2";
 import { getProgramSettings, saveProgramSettings } from "@/lib/audit-program-data";
 
 /*
@@ -35,6 +36,8 @@ const itemSchema = z.object({
   kind: z.enum(AuditType),
   auditor: optionalText,
   focus: optionalText,
+  code: optionalText,
+  units: optionalText,
 });
 
 async function nextOrder() {
@@ -66,7 +69,7 @@ export async function createProgramItem(formData: FormData): Promise<ActionResul
   });
 }
 
-const FIELDS = ["group", "name", "frequencyMonths", "kind", "auditor", "focus"] as const;
+const FIELDS = ["group", "name", "frequencyMonths", "kind", "auditor", "focus", "code", "units", "norms", "lastDone", "notes"] as const;
 
 /** Eén veld van een onderdeel direct opslaan (vanuit de tabel "Onderdelen"). */
 export async function saveProgramItemField(itemId: string, field: (typeof FIELDS)[number], value: string): Promise<ActionResult> {
@@ -80,6 +83,7 @@ export async function saveProgramItemField(itemId: string, field: (typeof FIELDS
       data = { name: v.slice(0, 300) };
     } else if (field === "frequencyMonths") data = { frequencyMonths: frequency.parse(v) };
     else if (field === "kind") data = { kind: z.enum(AuditType).parse(v) };
+    else if (field === "code") data = { code: v.slice(0, 20) || null };
     else data = { [field]: v.slice(0, 10_000) || null };
     const item = await prisma.auditProgramItem.update({ where: { id: itemId }, data });
     await logAudit({
@@ -463,6 +467,560 @@ export async function deleteProgramGroup(group: string): Promise<ActionResult> {
       entityType: "AuditProgram",
       entityId: "groups",
       summary: `Auditprogramma: afdeling "${group}" verwijderd (${r.count} onderdelen; audits blijven bestaan)`,
+    });
+    revalidate();
+  });
+}
+
+// ── Onderdelen en locaties (dekking per onderdeel) ───────────
+
+const UNIT_FIELDS = ["group", "name", "norms", "itemId", "last", "lastAudit", "source"] as const;
+
+/** "Q2 2026" → kwartaal; "nooit" of leeg → null. */
+function parseLast(v: string): { lastYear: number | null; lastQuarter: number | null } {
+  if (!v || /nooit|^-+$|^–$/i.test(v)) return { lastYear: null, lastQuarter: null };
+  const q = quarterFromText(v);
+  if (!q) throw new UserError('Vul het kwartaal in als "Q2 2026", of laat het leeg (nooit geaudit).');
+  return { lastYear: q.year, lastQuarter: q.quarter };
+}
+
+export async function createProgramUnit(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const data = parseForm(
+      z.object({ group: optionalText, name: requiredText(300), itemId: optionalText, last: z.string().trim().default(""), lastAudit: optionalText }),
+      formData,
+    );
+    const last = await prisma.auditProgramUnit.findFirst({ orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+    const unit = await prisma.auditProgramUnit.create({
+      data: {
+        group: data.group,
+        name: data.name,
+        itemId: data.itemId,
+        lastAudit: data.lastAudit?.toUpperCase() ?? null,
+        ...parseLast(data.last),
+        sortOrder: (last?.sortOrder ?? 0) + 10,
+      },
+    });
+    await logAudit({
+      user,
+      action: "CREATE",
+      entityType: "AuditProgramUnit",
+      entityId: unit.id,
+      summary: `Auditprogramma: onderdeel/locatie "${unit.name}" toegevoegd`,
+    });
+    revalidate();
+  });
+}
+
+export async function saveProgramUnitField(unitId: string, field: (typeof UNIT_FIELDS)[number], value: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    if (!UNIT_FIELDS.includes(field)) throw new UserError("Onbekend veld.");
+    const v = String(value ?? "").trim();
+    let data: Record<string, unknown>;
+    if (field === "name") {
+      if (!v) throw new UserError("Een onderdeel heeft een naam nodig.");
+      data = { name: v.slice(0, 300) };
+    } else if (field === "last") data = parseLast(v);
+    else if (field === "lastAudit") data = { lastAudit: v.toUpperCase().slice(0, 40) || null };
+    else data = { [field]: v.slice(0, 1000) || null };
+    const unit = await prisma.auditProgramUnit.update({ where: { id: unitId }, data });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "AuditProgramUnit",
+      entityId: unitId,
+      summary: `Auditprogramma: "${unit.name}" gewijzigd (${field})`,
+    });
+    revalidate();
+  });
+}
+
+export async function deleteProgramUnit(unitId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const unit = await prisma.auditProgramUnit.delete({ where: { id: unitId } });
+    await logAudit({
+      user,
+      action: "DELETE",
+      entityType: "AuditProgramUnit",
+      entityId: unitId,
+      summary: `Auditprogramma: onderdeel/locatie "${unit.name}" verwijderd`,
+    });
+    revalidate();
+  });
+}
+
+// ── Normdekking ──────────────────────────────────────────────
+
+/** Een paragraaf wel/niet laten toetsen in een audit van het programma. */
+export async function toggleProgramRequirement(itemId: string, requirementId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const has = await prisma.auditProgramItem.count({ where: { id: itemId, requirements: { some: { id: requirementId } } } });
+    const item = await prisma.auditProgramItem.update({
+      where: { id: itemId },
+      data: { requirements: has ? { disconnect: { id: requirementId } } : { connect: { id: requirementId } } },
+      select: { name: true, code: true },
+    });
+    const req = await prisma.normRequirement.findUnique({ where: { id: requirementId }, select: { clause: true, norm: { select: { code: true } } } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "AuditProgramItem",
+      entityId: itemId,
+      summary: `Normdekking: ${req?.norm.code} ${req?.clause} ${has ? "niet meer" : "wel"} in ${item.code ?? item.name}`,
+    });
+    revalidate();
+  });
+}
+
+/** Vastleggen dat een (uitgevoerde) audit een paragraaf heeft getoetst, of dat weer weghalen. */
+export async function toggleAuditCoverage(auditId: string, requirementId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const has = await prisma.audit.count({ where: { id: auditId, coveredRequirements: { some: { id: requirementId } } } });
+    const audit = await prisma.audit.update({
+      where: { id: auditId },
+      data: { coveredRequirements: has ? { disconnect: { id: requirementId } } : { connect: { id: requirementId } } },
+      select: { title: true },
+    });
+    const req = await prisma.normRequirement.findUnique({ where: { id: requirementId }, select: { clause: true, norm: { select: { code: true } } } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Audit",
+      entityId: auditId,
+      summary: `Normdekking: ${req?.norm.code} ${req?.clause} ${has ? "niet" : "wel"} getoetst in "${audit.title}"`,
+    });
+    revalidate();
+  });
+}
+
+export async function addCoverageRequirements(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const ids = formData.getAll("requirementIds").map(String).filter(Boolean);
+    if (!ids.length) throw new UserError("Kies één of meer paragrafen.");
+    const found = await prisma.normRequirement.findMany({ where: { id: { in: ids } }, select: { id: true } });
+    const settings = await getProgramSettings();
+    const list = settings.coverage.requirementIds;
+    for (const r of found) if (!list.includes(r.id)) list.push(r.id);
+    await saveProgramSettings(settings, user.id);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "AuditProgram",
+      entityId: "normdekking",
+      summary: `Normdekking: ${found.length} paragraaf/paragrafen toegevoegd`,
+    });
+    revalidate();
+  });
+}
+
+export async function removeCoverageRequirement(requirementId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const settings = await getProgramSettings();
+    settings.coverage.requirementIds = settings.coverage.requirementIds.filter((id) => id !== requirementId);
+    delete settings.coverage.notes[requirementId];
+    await saveProgramSettings(settings, user.id);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "AuditProgram",
+      entityId: "normdekking",
+      summary: "Normdekking: paragraaf uit het overzicht gehaald",
+    });
+    revalidate();
+  });
+}
+
+export async function saveCoverageNote(requirementId: string, value: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const settings = await getProgramSettings();
+    const v = String(value ?? "")
+      .trim()
+      .slice(0, 2000);
+    if (v) settings.coverage.notes[requirementId] = v;
+    else delete settings.coverage.notes[requirementId];
+    await saveProgramSettings(settings, user.id);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "AuditProgram",
+      entityId: "normdekking",
+      summary: "Normdekking: opmerking bij een paragraaf gewijzigd",
+    });
+    revalidate();
+  });
+}
+
+// ── Inlezen van het nieuwe programma (codes S, V, P1…, met P/U per kwartaal) ──
+
+const quarterSchema = z.object({ year: z.number().int().min(2000).max(2100), quarter: z.number().int().min(1).max(4) });
+const s300 = z.string().max(300).nullable();
+const v2Schema = z.object({
+  replace: z.boolean(),
+  rationale: z.string().max(50_000).nullable(),
+  items: z
+    .array(
+      z.object({
+        code: z.string().min(1).max(20),
+        name: z.string().min(1).max(300),
+        group: s300,
+        units: z.string().max(2000).nullable(),
+        norms: z.string().max(1000).nullable(),
+        lastDone: z.string().max(2000).nullable(),
+        focus: z.string().max(10_000).nullable(),
+        auditor: s300,
+        notes: z.string().max(5000).nullable(),
+        kind: z.enum(AuditType),
+        frequencyMonths: z.number().int().min(1).max(120).nullable(),
+        cells: z.array(z.object({ year: z.number().int(), quarter: z.number().int().min(1).max(4), mark: z.enum(["P", "U"]) })).max(200),
+        auditCodes: z.array(z.object({ code: z.string().max(40), year: z.number().int().nullable() })).max(50),
+        basisCodes: z.array(z.object({ code: z.string().max(40), quarter: quarterSchema.nullable() })).max(50),
+      }),
+    )
+    .min(1)
+    .max(300),
+  units: z
+    .array(
+      z.object({
+        group: s300,
+        name: z.string().min(1).max(300),
+        norms: s300,
+        itemCode: z.string().max(20).nullable(),
+        last: quarterSchema.nullable(),
+        lastAudit: z.string().max(40).nullable(),
+        source: s300,
+      }),
+    )
+    .max(500),
+  executed: z
+    .array(
+      z.object({
+        code: z.string().max(40),
+        month: z.object({ year: z.number().int().min(2000).max(2100), month: z.number().int().min(1).max(12) }).nullable(),
+        subject: z.string().max(2000).nullable(),
+      }),
+    )
+    .max(500),
+  coverage: z
+    .array(
+      z.object({
+        norm: z.string().max(200),
+        clause: z.string().max(40),
+        title: z.string().max(500),
+        note: z.string().max(2000).nullable(),
+        audits: z.array(z.string().max(40)).max(100),
+        items: z.array(z.string().max(20)).max(100),
+      }),
+    )
+    .max(2000),
+});
+
+const normKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9*]/g, "");
+
+/**
+ * Het nieuwe auditprogramma inlezen. Audits van het programma worden bijgewerkt op code (anders kopje + naam); met
+ * "vervangen" verdwijnen de oude onderdelen uit het programma (de audits zelf blijven bestaan). Per kwartaal wordt P een
+ * projectie en U een uitgevoerde audit (het auditnummer uit "Auditnummer(s)" of de basis, anders een nieuwe audit).
+ * Auditnummers uit de basis (bij audits zonder onderdelen), het tabblad Onderdelen, Uitgevoerde audits en Normdekking
+ * worden audits in de app (bestaat er al een met dat nummer in de titel, dan wordt die gebruikt). Normdekking: de
+ * paragrafen per audit van het programma en wat de uitgevoerde audits hebben getoetst; ontbrekende paragrafen worden
+ * bij de norm aangemaakt.
+ */
+export async function importAuditProgramV2(input: unknown): Promise<{ error?: string; summary?: string }> {
+  let summary: string | undefined;
+  const res = await safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const parsed = v2Schema.safeParse(input);
+    if (!parsed.success) throw new UserError("De gegevens uit het bestand zijn niet geldig.");
+    const d = parsed.data;
+    const today = new Date();
+    const warnings: string[] = [];
+
+    // 1. Audits van het programma
+    const existing = await prisma.auditProgramItem.findMany();
+    const byCode = new Map(existing.filter((i) => i.code).map((i) => [i.code!.toUpperCase(), i]));
+    const byName = new Map(existing.map((i) => [`${(i.group ?? "").toLowerCase()}|${i.name.toLowerCase()}`, i]));
+    const idOf = new Map<string, string>();
+    let created = 0;
+    for (const [k, it] of d.items.entries()) {
+      const data = {
+        code: it.code,
+        name: it.name,
+        group: it.group,
+        units: it.units,
+        norms: it.norms,
+        lastDone: it.lastDone,
+        focus: it.focus,
+        auditor: it.auditor,
+        notes: it.notes,
+        kind: it.kind,
+        frequencyMonths: it.frequencyMonths,
+        sortOrder: (k + 1) * 10,
+        active: true,
+      };
+      const found = byCode.get(it.code.toUpperCase()) ?? byName.get(`${(it.group ?? "").toLowerCase()}|${it.name.toLowerCase()}`);
+      const row = found ? await prisma.auditProgramItem.update({ where: { id: found.id }, data }) : await prisma.auditProgramItem.create({ data });
+      if (!found) created++;
+      idOf.set(it.code, row.id);
+    }
+    const keep = new Set(idOf.values());
+    const removed = d.replace ? (await prisma.auditProgramItem.deleteMany({ where: { id: { notIn: [...keep] } } })).count : 0;
+
+    // 2. Onderdelen en locaties: vervangen door de lijst uit het bestand (als die er is)
+    if (d.units.length) {
+      await prisma.auditProgramUnit.deleteMany({});
+      await prisma.auditProgramUnit.createMany({
+        data: d.units.map((u, k) => ({
+          group: u.group,
+          name: u.name,
+          norms: u.norms,
+          itemId: u.itemCode ? (idOf.get(u.itemCode) ?? null) : null,
+          lastYear: u.last?.year ?? null,
+          lastQuarter: u.last?.quarter ?? null,
+          lastAudit: u.lastAudit,
+          source: u.source,
+          sortOrder: (k + 1) * 10,
+        })),
+      });
+    }
+
+    // 3. Audits per nummer: datum uit Uitgevoerde audits > Onderdelen > basis > jaar van het nummer
+    const dateOf = new Map<string, Date>();
+    const subjectOf = new Map<string, string>();
+    for (const e of d.executed) {
+      if (e.month) dateOf.set(e.code, new Date(Date.UTC(e.month.year, e.month.month - 1, 15)));
+      if (e.subject) subjectOf.set(e.code, e.subject);
+    }
+    for (const u of d.units) if (u.lastAudit && u.last && !dateOf.has(u.lastAudit)) dateOf.set(u.lastAudit, quarterMid(u.last));
+    for (const it of d.items) for (const b of it.basisCodes) if (b.quarter && !dateOf.has(b.code)) dateOf.set(b.code, quarterMid(b.quarter));
+    const externalCodes = new Set(
+      d.items.filter((i) => i.kind === "EXTERNAL").flatMap((i) => [...i.basisCodes.map((b) => b.code), ...i.auditCodes.map((a) => a.code)]),
+    );
+
+    const audits = await prisma.audit.findMany({ select: { id: true, title: true, scope: true } });
+    let newAudits = 0;
+    let redated = 0;
+    const touched = new Set<string>();
+    const ensureAudit = async (code: string, fallback?: Date): Promise<string> => {
+      const match = audits.find((a) => ownCode(a.title) === code) ?? audits.find((a) => a.title.toUpperCase().includes(code));
+      if (match) {
+        // Alleen audits die eerder zelf uit een auditprogramma zijn aangemaakt (titel = nummer, geschatte datum) krijgen
+        // de datum en het onderwerp uit dit bestand; audits die in de app zijn ingevuld blijven zoals ze zijn.
+        const date = dateOf.get(code);
+        if (!touched.has(match.id) && match.title.toUpperCase() === code && (match.scope ?? "").startsWith("Uit het auditprogramma") && date) {
+          touched.add(match.id);
+          const subject = subjectOf.get(code);
+          const done = date <= today;
+          await prisma.audit.update({
+            where: { id: match.id },
+            data: {
+              plannedDate: date,
+              status: done ? "COMPLETED" : "PLANNED",
+              completedDate: done ? date : null,
+              ...(subject ? { title: `${code} – ${subject}`.slice(0, 300), scope: subject } : {}),
+            },
+          });
+          redated++;
+        }
+        return match.id;
+      }
+      const date = dateOf.get(code) ?? fallback ?? quarterMid({ year: codeYear(code), quarter: 2 });
+      const subject = subjectOf.get(code);
+      const done = date <= today;
+      const a = await prisma.audit.create({
+        data: {
+          type: externalCodes.has(code) || /^RIK-/.test(code) ? "EXTERNAL" : "INTERNAL",
+          title: (subject ? `${code} – ${subject}` : code).slice(0, 300),
+          plannedDate: date,
+          status: done ? "COMPLETED" : "PLANNED",
+          completedDate: done ? date : null,
+          scope: subject ?? "Uit het auditprogramma",
+        },
+        select: { id: true, title: true, scope: true },
+      });
+      audits.push(a);
+      newAudits++;
+      return a.id;
+    };
+
+    // 4. Per audit van het programma: U = uitgevoerd, P = projectie; basis bij audits zonder onderdelen
+    const unitItems = new Set(d.units.map((u) => u.itemCode).filter(Boolean));
+    let linked = 0;
+    const marks: { itemId: string; year: number; quarter: number }[] = [];
+    for (const it of d.items) {
+      const itemId = idOf.get(it.code)!;
+      const link = new Set<string>();
+      const candidates = [
+        ...it.auditCodes.map((a) => ({ code: a.code, year: a.year ?? codeYear(a.code) })),
+        ...it.basisCodes.map((b) => ({ code: b.code, year: b.quarter?.year ?? codeYear(b.code) })),
+      ];
+      const used = new Set<string>();
+      for (const c of it.cells) {
+        if (c.mark === "P") {
+          marks.push({ itemId, year: c.year, quarter: c.quarter });
+          continue;
+        }
+        const q = { year: c.year, quarter: c.quarter };
+        const hit = candidates.find((x) => x.year === c.year && !used.has(x.code));
+        if (hit) {
+          used.add(hit.code);
+          if (!dateOf.has(hit.code)) dateOf.set(hit.code, quarterMid(q));
+          link.add(await ensureAudit(hit.code));
+        } else {
+          const title = `${it.code} – ${it.name} (${quarterLabel(q)})`;
+          const same = audits.find((a) => a.title === title);
+          if (same) link.add(same.id);
+          else {
+            const date = quarterMid(q);
+            const a = await prisma.audit.create({
+              data: {
+                type: it.kind,
+                title,
+                plannedDate: date,
+                status: "COMPLETED",
+                completedDate: date,
+                scope: it.units ?? "Uit het auditprogramma",
+                auditor: it.auditor,
+              },
+              select: { id: true, title: true, scope: true },
+            });
+            audits.push(a);
+            newAudits++;
+            link.add(a.id);
+          }
+        }
+      }
+      if (!unitItems.has(it.code)) for (const b of it.basisCodes) link.add(await ensureAudit(b.code));
+      if (link.size) {
+        await prisma.auditProgramItem.update({ where: { id: itemId }, data: { audits: { connect: [...link].map((id) => ({ id })) } } });
+        linked += link.size;
+      }
+    }
+    // Projecties van het programma vervangen door die uit het bestand
+    await prisma.auditProgramMark.deleteMany({ where: { itemId: { in: [...keep] } } });
+    const marked = marks.length ? (await prisma.auditProgramMark.createMany({ data: marks, skipDuplicates: true })).count : 0;
+    // Laatste audits van de onderdelen bestaan ook als audit (voor de link en de normdekking)
+    for (const u of d.units) if (u.lastAudit) await ensureAudit(u.lastAudit);
+
+    // 5. Normdekking
+    const settings = await getProgramSettings();
+    let paragraphs = 0;
+    let newReqs = 0;
+    if (d.coverage.length) {
+      const norms = await prisma.norm.findMany({ select: { id: true, code: true, name: true } });
+      const normFor = new Map<string, string | null>();
+      const findNorm = (label: string) => {
+        if (normFor.has(label)) return normFor.get(label)!;
+        const k = normKey(label);
+        const digits = /\d{4,5}/.exec(label)?.[0];
+        const n =
+          norms.find((x) => normKey(x.code) === k) ??
+          (digits ? norms.find((x) => x.code.includes(digits)) : undefined) ??
+          norms.find((x) => normKey(x.code).replace(/\*/g, "") === k.replace(/\*/g, ""));
+        if (!n) warnings.push(`Norm "${label}" niet gevonden in de app; die paragrafen zijn overgeslagen.`);
+        normFor.set(label, n?.id ?? null);
+        return n?.id ?? null;
+      };
+      const normIds = [...new Set(d.coverage.map((r) => findNorm(r.norm)).filter((x): x is string => !!x))];
+      const reqs = await prisma.normRequirement.findMany({ where: { normId: { in: normIds } }, select: { id: true, normId: true, clause: true } });
+      const reqOf = (normId: string, clause: string) => reqs.find((r) => r.normId === normId && r.clause === clause);
+      const ids: string[] = [];
+      const notes: Record<string, string> = {};
+      const itemReqs = new Map<string, Set<string>>();
+      const auditReqs = new Map<string, Set<string>>();
+      for (const [k, row] of d.coverage.entries()) {
+        const normId = findNorm(row.norm);
+        if (!normId) continue;
+        let req = reqOf(normId, row.clause);
+        if (!req) {
+          const parts = row.clause.split(".");
+          let parent: { id: string } | undefined;
+          for (let n = parts.length - 1; n > 0 && !parent; n--) parent = reqOf(normId, parts.slice(0, n).join("."));
+          req = await prisma.normRequirement.create({
+            data: { normId, parentId: parent?.id ?? null, clause: row.clause, title: row.title, sortOrder: 1000 + k },
+            select: { id: true, normId: true, clause: true },
+          });
+          reqs.push(req);
+          newReqs++;
+        }
+        if (!ids.includes(req.id)) ids.push(req.id);
+        if (row.note) notes[req.id] = row.note;
+        for (const c of row.items) {
+          const itemId = idOf.get(c);
+          if (itemId) (itemReqs.get(itemId) ?? itemReqs.set(itemId, new Set()).get(itemId)!).add(req.id);
+        }
+        for (const code of row.audits) (auditReqs.get(code) ?? auditReqs.set(code, new Set()).get(code)!).add(req.id);
+      }
+      paragraphs = ids.length;
+      // De paragrafen per audit van het programma volgen het bestand (alleen voor de audits met kolom in de normdekking).
+      const covCodes = new Set(d.coverage.flatMap((r) => r.items));
+      for (const it of d.items) {
+        if (!covCodes.has(it.code)) continue;
+        const itemId = idOf.get(it.code)!;
+        await prisma.auditProgramItem.update({
+          where: { id: itemId },
+          data: { requirements: { set: [...(itemReqs.get(itemId) ?? [])].map((id) => ({ id })) } },
+        });
+      }
+      for (const [code, set] of auditReqs) {
+        const auditId = await ensureAudit(code);
+        await prisma.audit.update({ where: { id: auditId }, data: { coveredRequirements: { connect: [...set].map((id) => ({ id })) } } });
+      }
+      settings.coverage = { requirementIds: ids, notes };
+    }
+    if (d.rationale) settings.rationale = d.rationale;
+    await saveProgramSettings(settings, user.id);
+
+    summary =
+      `${d.items.length} audits in het programma (${created} nieuw${removed ? `, ${removed} oude onderdelen uit het programma gehaald` : ""}), ` +
+      `${d.units.length} onderdelen/locaties, ${newAudits} audits aangemaakt${redated ? `, van ${redated} eerder ingelezen audits de datum bijgewerkt` : ""}, ${linked} koppelingen, ${marked} geplande kwartalen (P)` +
+      (paragraphs ? `, normdekking ${paragraphs} paragrafen${newReqs ? ` (${newReqs} nieuw bij de norm)` : ""}` : "") +
+      "." +
+      (warnings.length ? ` Let op: ${warnings.join(" ")}` : "");
+    await logAudit({
+      user,
+      action: "CREATE",
+      entityType: "AuditProgram",
+      entityId: "import",
+      summary: `Auditprogramma (nieuw) ingelezen uit Excel: ${summary}`,
+    });
+    revalidate();
+  });
+  return { error: res?.error, summary };
+}
+
+/** Alle paragrafen van een norm (zonder onderliggende eisen) aan de normdekking toevoegen. */
+export async function addCoverageNorm(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("audits.edit");
+    const normId = String(formData.get("normId") ?? "");
+    const reqs = await prisma.normRequirement.findMany({
+      where: { normId, children: { none: {} } },
+      select: { id: true, clause: true },
+    });
+    if (!reqs.length) throw new UserError("Deze norm heeft nog geen eisen.");
+    const settings = await getProgramSettings();
+    const list = settings.coverage.requirementIds;
+    let n = 0;
+    for (const r of reqs)
+      if (!list.includes(r.id)) {
+        list.push(r.id);
+        n++;
+      }
+    await saveProgramSettings(settings, user.id);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "AuditProgram",
+      entityId: "normdekking",
+      summary: `Normdekking: ${n} paragrafen van een norm toegevoegd`,
     });
     revalidate();
   });
