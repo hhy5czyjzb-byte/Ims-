@@ -63,6 +63,8 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
   const code = legalDisplayCode(req);
   const openActions = req.actions.filter((a) => a.status === "OPEN" || a.status === "IN_PROGRESS").length;
   const late = req.active && req.status !== "NOT_APPLICABLE" && isOverdue(req.nextReviewDate);
+  // Laatste toetsing (de nieuwste in de historie), voor de melding 'getoetst op … door …'.
+  const lastOwn = req.assessments.find((a) => a.date.getTime() === req.lastReviewDate?.getTime()) ?? null;
   const [lookups, linkOptions] = await Promise.all([getLookups(), canEdit ? getLegalLinkOptions() : Promise.resolve(null)]);
   // Compliance-audit per vestiging: laatste oordeel per vestiging op vragen bij deze eis.
   const locationAnswers = await prisma.locationAuditAnswer.findMany({
@@ -179,6 +181,30 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
           </dl>
         </section>
       </div>
+
+      {req.active && req.status !== "NOT_ASSESSED" && (
+        <p
+          className={`mt-4 rounded-md border px-3 py-2 text-sm ${late ? "border-red-200 bg-red-50 text-red-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}
+          role="status"
+        >
+          {late ? (
+            <>
+              ⚠ <strong>Toetsing te laat</strong>: de volgende toetsing stond op {formatDate(req.nextReviewDate)}. Leg hieronder een nieuwe toetsing vast.
+            </>
+          ) : (
+            <>
+              ✓ <strong>Getoetst</strong>
+              {lastOwn
+                ? ` op ${formatDate(lastOwn.date)}${lastOwn.assessedBy ? ` door ${lastOwn.assessedBy.name}` : ""}`
+                : req.lastReviewDate
+                  ? ` op ${formatDate(req.lastReviewDate)}`
+                  : ""}
+              : {COMPLIANCE_STATUS_LABEL[req.status].toLowerCase()}.{" "}
+              {req.nextReviewDate ? `Volgende toetsing ${formatDate(req.nextReviewDate)}.` : "Geen volgende toetsing gepland."}
+            </>
+          )}
+        </p>
+      )}
 
       {canAssess && req.active && (
         <section className="card mt-4 border-brand-red/30">

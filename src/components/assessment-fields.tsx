@@ -67,6 +67,15 @@ export function AssessmentFields({
         <input name="nextReviewDate" type="date" key={suggestedNext} defaultValue={suggestedNext} className="input" />
         <span className="mt-1 block text-xs text-neutral-500">Voorstel: over {intervalMonths} maanden</span>
       </label>
+      {openActions > 0 && (status === "COMPLIANT" || status === "NOT_APPLICABLE") && (
+        <label className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm md:col-span-4">
+          <input type="checkbox" name="closeActions" value="1" defaultChecked className="mt-0.5" />
+          <span>
+            De {openActions === 1 ? "lopende actie" : `${openActions} lopende acties`} bij deze eis op <strong>Gereed</strong> zetten (opgelost).
+            <span className="block text-xs text-neutral-600">Een corrigerende maatregel zonder oorzaak blijft open; vul daar eerst de oorzaak in.</span>
+          </span>
+        </label>
+      )}
       {showAction && (
         <div className="rounded-md border border-brand-red/30 bg-red-50/50 p-3 md:col-span-4">
           <div className="mb-2 text-sm font-medium">

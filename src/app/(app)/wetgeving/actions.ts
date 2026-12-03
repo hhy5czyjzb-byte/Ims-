@@ -10,7 +10,9 @@ import { prisma } from "@/lib/db";
 import { requirePermission, requireUser } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { can, canAssessLegal } from "@/lib/rbac";
-import { addMonths, legalCode, needsAction } from "@/lib/compliance";
+import { addMonths, IMPORTED_ASSESSMENT, isCurrentAssessment, legalCode, needsAction } from "@/lib/compliance";
+import { rootCauseProblem } from "@/lib/corrective";
+import { formatDate } from "@/lib/format";
 import { optionalDate, optionalId, optionalText, optionalUrl, parseForm, requiredText } from "@/lib/forms";
 import { parseApplicability, parseCategory, parseImpact, parseImplementationStatus, parseStatus } from "@/lib/legal-import";
 import { parseYesNo, stripLeadingSymbols, type ImportResult, type ImportRow } from "@/lib/spreadsheet-import";
@@ -145,6 +147,7 @@ const assessmentSchema = z.object({
   actionTitle: optionalText,
   actionOwnerId: optionalId,
   actionDeadline: optionalDate,
+  closeActions: z.string().optional(),
 });
 
 export async function recordAssessment(id: string, formData: FormData): Promise<ActionResult> {
@@ -152,7 +155,7 @@ export async function recordAssessment(id: string, formData: FormData): Promise<
     const user = await requireUser();
     const req = await prisma.legalRequirement.findUnique({
       where: { id },
-      include: { actions: { where: { status: { in: ["OPEN", "IN_PROGRESS"] } }, select: { id: true } } },
+      include: { actions: { where: { status: { in: ["OPEN", "IN_PROGRESS"] } }, select: { id: true, number: true, kind: true, rootCause: true } } },
     });
     if (!req) throw new UserError("Eis niet gevonden.");
     if (!canAssessLegal(user, req)) throw new UserError("Alleen QHSE of de eigenaar van deze eis kan een toetsing vastleggen.");
@@ -169,19 +172,31 @@ export async function recordAssessment(id: string, formData: FormData): Promise<
     if (wantsAction && !can(user.role, "actions.create")) throw new UserError("Je mag geen acties aanmaken.");
 
     const nextReviewDate = data.nextReviewDate ?? (data.status === "NOT_APPLICABLE" ? null : addMonths(data.date, req.reviewIntervalMonths));
-    // Alleen de meest recente toetsing bepaalt de actuele status (een oudere toetsing nalopen mag, maar overschrijft niets).
-    const isLatest = !req.lastReviewDate || data.date >= req.lastReviewDate;
+    // De toetsing bepaalt de actuele status en de volgende toetsing, tenzij er al een nieuwere toetsing in de app is
+    // vastgelegd. De datum 'laatst gecontroleerd' uit een ingelezen register telt daarbij niet: anders bleef een eis na
+    // een toetsing met een eerdere datum stil op 'te laat' staan.
+    const latestOwn = await prisma.complianceAssessment.findFirst({
+      where: { legalRequirementId: id, OR: [{ explanation: null }, { explanation: { not: IMPORTED_ASSESSMENT } }] },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      select: { date: true },
+    });
+    if (!isCurrentAssessment(data.date, latestOwn?.date)) {
+      throw new UserError(
+        `Er is al een toetsing van ${formatDate(latestOwn!.date)} vastgelegd. Een toetsing met een eerdere datum verandert de status en de volgende toetsing niet. Vul de datum in waarop je deze toetsing hebt gedaan (op of na ${formatDate(latestOwn!.date)}).`,
+      );
+    }
+    // Voldoet / n.v.t.: lopende acties bij deze eis desgewenst meteen op Gereed (een corrigerende maatregel alleen met oorzaak).
+    const resolved = data.closeActions && !needsAction(data.status) ? req.actions.filter((a) => !rootCauseProblem(a.kind, a.rootCause)) : [];
 
     const action = await prisma.$transaction(async (tx) => {
       await tx.complianceAssessment.create({
         data: { legalRequirementId: id, date: data.date, status: data.status, explanation: data.explanation, assessedById: user.id },
       });
-      if (isLatest) {
-        await tx.legalRequirement.update({
-          where: { id },
-          data: { status: data.status, explanation: data.explanation, lastReviewDate: data.date, nextReviewDate },
-        });
-      }
+      await tx.legalRequirement.update({
+        where: { id },
+        data: { status: data.status, explanation: data.explanation, lastReviewDate: data.date, nextReviewDate },
+      });
+      if (resolved.length) await tx.action.updateMany({ where: { id: { in: resolved.map((a) => a.id) } }, data: { status: "DONE", completedAt: new Date() } });
       if (!wantsAction) return null;
       return tx.action.create({
         data: {
@@ -204,7 +219,7 @@ export async function recordAssessment(id: string, formData: FormData): Promise<
       action: "UPDATE",
       entityType: "LegalRequirement",
       entityId: id,
-      summary: `${legalCode(req.number)} getoetst: ${COMPLIANCE_STATUS_LABEL[data.status].toLowerCase()}${isLatest ? "" : " (oudere toetsing, status niet gewijzigd)"}${action ? ` — actie #${action.number} aangemaakt` : ""}`,
+      summary: `${legalCode(req.number)} getoetst op ${formatDate(data.date)}: ${COMPLIANCE_STATUS_LABEL[data.status].toLowerCase()}, volgende toetsing ${nextReviewDate ? formatDate(nextReviewDate) : "geen"}${action ? ` — actie #${action.number} aangemaakt` : ""}${resolved.length ? ` — ${resolved.map((a) => `#${a.number}`).join(", ")} gereed` : ""}`,
     });
     revalidateLegal(id);
     revalidatePath("/acties");
@@ -408,7 +423,7 @@ export async function importLegal(rowsInput: ImportRow[], options: { updateExist
                 legalRequirementId: existing.id,
                 date: values.lastReviewDate,
                 status,
-                explanation: "Overgenomen uit import",
+                explanation: IMPORTED_ASSESSMENT,
                 assessedById: user.id,
               },
             });
@@ -432,7 +447,7 @@ export async function importLegal(rowsInput: ImportRow[], options: { updateExist
                 legalRequirementId: createdReq.id,
                 date: values.lastReviewDate,
                 status,
-                explanation: "Overgenomen uit import",
+                explanation: IMPORTED_ASSESSMENT,
                 assessedById: user.id,
               },
             });

@@ -92,7 +92,8 @@ export async function LegalCharts() {
       title: d.toLocaleDateString("nl-NL", { month: "long", year: "numeric", timeZone: "UTC" }),
     };
   });
-  const overdue = reqs.filter((r) => r.nextReviewDate && r.nextReviewDate < now).length;
+  // Zoals het filter ?toetsing=verlopen: n.v.t. telt niet als te laat.
+  const overdue = reqs.filter((r) => r.status !== "NOT_APPLICABLE" && r.nextReviewDate && r.nextReviewDate < now).length;
   const due = months.map(
     (p) =>
       reqs.filter((r) => r.nextReviewDate && r.nextReviewDate >= now && r.nextReviewDate.getUTCFullYear() === p.y && r.nextReviewDate.getUTCMonth() === p.m)

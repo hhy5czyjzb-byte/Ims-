@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMonths, complianceSummary, legalCode, needsAction } from "./compliance";
+import { addMonths, complianceSummary, isCurrentAssessment, legalCode, needsAction } from "./compliance";
 
 test("legalCode", () => {
   assert.equal(legalCode(12), "W-012");
@@ -24,4 +24,12 @@ test("needsAction", () => {
   assert.equal(needsAction("NON_COMPLIANT"), true);
   assert.equal(needsAction("PARTIAL"), true);
   assert.equal(needsAction("COMPLIANT"), false);
+});
+
+test("isCurrentAssessment: alleen een nieuwere toetsing in de app gaat voor", () => {
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  assert.equal(isCurrentAssessment(d("2026-11-20"), null), true);
+  assert.equal(isCurrentAssessment(d("2026-11-20"), d("2026-11-20")), true);
+  assert.equal(isCurrentAssessment(d("2026-12-03"), d("2026-11-20")), true);
+  assert.equal(isCurrentAssessment(d("2026-11-01"), d("2026-11-20")), false);
 });

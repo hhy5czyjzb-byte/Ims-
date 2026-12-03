@@ -30,6 +30,20 @@ export function complianceSummary(statuses: ComplianceStatus[]) {
   return { compliant, partial, nonCompliant, notAssessed, notApplicable, relevant, pct: relevant ? (compliant / relevant) * 100 : 0 };
 }
 
+/** Toelichting van een toetsing die uit een ingelezen register komt (geen toetsing in de app). */
+export const IMPORTED_ASSESSMENT = "Overgenomen uit import";
+
+/**
+ * Bepaalt een nieuwe toetsing de actuele status en de volgende toetsing? Ja, tenzij er al een nieuwere toetsing in de
+ * app is vastgelegd (`latestOwn`; toetsingen uit een import en de datum 'laatst gecontroleerd' uit het register tellen
+ * niet mee). Zelfde dag = ja (de laatste invoer wint).
+ */
+export function isCurrentAssessment(date: Date, latestOwn: Date | null | undefined): boolean {
+  if (!latestOwn) return true;
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  return day(date) >= day(latestOwn);
+}
+
 /** Statussen waarbij een actie nodig is. */
 export function needsAction(status: ComplianceStatus): boolean {
   return status === "NON_COMPLIANT" || status === "PARTIAL";
