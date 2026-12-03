@@ -34,6 +34,7 @@ import { SectionEditor } from "@/components/question-editor";
 import { ProgramTimeline, TimelineLegend, type TimelineRow } from "@/components/program-timeline";
 import { ChartCard, Columns, SegmentBar } from "@/components/charts";
 import { ProposalCard } from "./proposal-card";
+import { yearCounts } from "@/lib/program-year-counts";
 import {
   addTeamEntry,
   createProgramItem,
@@ -306,15 +307,55 @@ export default async function AuditProgramPage({
   const unitCount = (k: CycleStateKind[]) => unitRows.filter((u) => k.includes(u.state.kind)).length;
 
   // Aantal audits per jaar per blok (zoals onderaan het programma in Excel): uitgevoerd/gepland + geplande kwartalen (P).
-  const perYear = groups.map((g) => ({
-    group: g.group ?? "Zonder kopje",
-    counts: years.map((y) => {
-      const ids = new Set(g.rows.flatMap((r) => r.audits.filter((a) => auditQuarter(a).year === y).map((a) => a.id)));
-      const marksN = g.rows.reduce((n, r) => n + r.marks.filter((m) => m.year === y).length, 0);
-      const doneN = new Set(g.rows.flatMap((r) => r.audits.filter((a) => a.status === "COMPLETED" && auditQuarter(a).year === y).map((a) => a.id))).size;
-      return { total: ids.size + marksN, done: doneN };
-    }),
-  }));
+  // Ook uitgevoerde audits die niet aan een regel hangen tellen mee (via het auditnummer bij een onderdeel of 'laatst
+  // uitgevoerd', anders via de normen), bijv. de proces-/locatieaudits van 2025.
+  const codesOf = (it: (typeof items)[number]) => [
+    ...unitsOf(it.id)
+      .map((u) => u.lastAudit)
+      .filter((c): c is string => !!c),
+    ...((it.lastDone ?? "").match(/AUD-\d{2}-\d{1,3}/gi) ?? []).map((c) => c.toUpperCase()),
+  ];
+  const yearAudits = await prisma.audit.findMany({
+    where: {
+      status: { not: "CANCELLED" },
+      OR: [
+        { completedDate: { gte: new Date(Date.UTC(years[0], 0, 1)), lt: new Date(Date.UTC(years[years.length - 1] + 1, 0, 1)) } },
+        { completedDate: null, plannedDate: { gte: new Date(Date.UTC(years[0], 0, 1)), lt: new Date(Date.UTC(years[years.length - 1] + 1, 0, 1)) } },
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      type: true,
+      status: true,
+      plannedDate: true,
+      completedDate: true,
+      norms: { select: { code: true } },
+      programItems: { select: { id: true } },
+    },
+  });
+  const perYear = yearCounts(
+    groups.flatMap((g) =>
+      g.rows.map((r) => ({
+        id: r.id,
+        group: g.group ?? "Zonder kopje",
+        kind: r.kind,
+        norms: r.norms,
+        marks: items.find((i) => i.id === r.id)!.marks,
+        codes: codesOf(r),
+      })),
+    ),
+    yearAudits.map((a) => ({
+      id: a.id,
+      code: ownCode(a.title),
+      type: a.type,
+      status: a.status,
+      quarter: quarterOf(a.status === "COMPLETED" ? (a.completedDate ?? a.plannedDate) : a.plannedDate),
+      normCodes: a.norms.map((n) => n.code),
+      itemIds: a.programItems.map((p) => p.id),
+    })),
+    years,
+  );
   const periodQs = Array.from({ length: quarterCount }, (_, k) => firstQ + k);
   const uniqueAudits = [...new Map(rows.flatMap((r) => r.audits).map((a) => [a.id, a])).values()];
   const perQuarter = (pred: (a: ProgAudit) => boolean) => periodQs.map((qi) => uniqueAudits.filter((a) => pred(a) && qIndex(auditQuarter(a)) === qi).length);
