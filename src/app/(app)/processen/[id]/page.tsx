@@ -287,7 +287,7 @@ export default async function ProcessDetailPage({
                       )}
                       {!s.raci.length && <span className="text-neutral-400">—</span>}
                     </td>
-                    <td className="text-xs whitespace-pre-line">{s.term ?? <span className="text-neutral-400">—</span>}</td>
+                    <RichText as="td" className="text-xs" text={s.term} empty={<span className="text-neutral-400">—</span>} />
                     <td className="text-xs">
                       {s.transitionsOut.length ? (
                         s.transitionsOut.map((t) => (
@@ -349,7 +349,7 @@ export default async function ProcessDetailPage({
               <RichText as="p" className="mt-1 text-sm text-neutral-600" text={selected.description} />
               {selected.term && (
                 <p className="mt-2 text-sm">
-                  <span className="font-semibold">Termijn:</span> <span className="whitespace-pre-line">{selected.term}</span>
+                  <span className="font-semibold">Termijn:</span> <RichText as="span" text={selected.term} />
                 </p>
               )}
               {selected.imsLink && (

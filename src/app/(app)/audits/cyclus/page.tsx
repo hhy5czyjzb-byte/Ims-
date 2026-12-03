@@ -53,6 +53,9 @@ import {
   toggleTeamSkill,
   unlinkProgramAudit,
 } from "./actions";
+import { RichTextarea } from "@/components/rich-textarea";
+import { RichText } from "@/components/rich-text";
+import { inlineHtml, richHtml, richToPlain } from "@/lib/rich-text";
 
 export const metadata = { title: "Auditprogramma" };
 
@@ -214,10 +217,10 @@ export default async function AuditProgramPage({
     id: r.id,
     name: r.label,
     group: r.group ?? null,
-    focus: [r.units && `Onderdelen: ${r.units}`, r.norms && `Normen: ${r.norms}`, r.focus].filter(Boolean).join("\n") || null,
+    focus: richToPlain([r.units && `Onderdelen: ${r.units}`, r.norms && `Normen: ${r.norms}`, r.focus].filter(Boolean).join("\n")) || null,
     months: r.frequencyMonths,
     meta: [frequencyLabel(r.frequencyMonths), r.auditor, r.kind !== "INTERNAL" ? AUDIT_TYPE_LABEL[r.kind].toLowerCase() : null].filter(Boolean).join(" · "),
-    detail: r.units,
+    detail: r.units ? richToPlain(r.units) : null,
     points: [
       ...(r.basis
         ? [
@@ -623,7 +626,6 @@ export default async function AuditProgramPage({
                     kind="textarea"
                     rows={1}
                     defaultValue={editItem.units ?? ""}
-                    plain
                     save={saveProgramItemField.bind(null, editItem.id, "units")}
                     ariaLabel="Onderdelen"
                   />
@@ -633,7 +635,6 @@ export default async function AuditProgramPage({
                     kind="textarea"
                     rows={1}
                     defaultValue={editItem.lastDone ?? ""}
-                    plain
                     save={saveProgramItemField.bind(null, editItem.id, "lastDone")}
                     ariaLabel="Laatst uitgevoerd"
                   />
@@ -643,7 +644,6 @@ export default async function AuditProgramPage({
                     kind="textarea"
                     rows={1}
                     defaultValue={editItem.focus ?? ""}
-                    plain
                     save={saveProgramItemField.bind(null, editItem.id, "focus")}
                     ariaLabel="Aandachtspunten"
                   />
@@ -710,7 +710,7 @@ export default async function AuditProgramPage({
                 <input name="auditor" className="input" placeholder="Bijv. Intern, Normec NCK" />
               </Field>
               <Field label="Aandachtspunten (optioneel)" className="md:col-span-2">
-                <textarea name="focus" rows={1} className="input" placeholder="Bijv. ISO 9001: 8.4, 8.5" />
+                <RichTextarea name="focus" rows={1} placeholder="Bijv. ISO 9001: 8.4, 8.5" />
               </Field>
               <div className="md:col-span-6">
                 <SubmitButton>Audit toevoegen</SubmitButton>
@@ -889,7 +889,7 @@ export default async function AuditProgramPage({
                                 {r.label} <span className="text-xs text-neutral-400 print:hidden">✎</span>
                               </Link>
                             ) : (
-                              <span className="font-medium" title={r.focus ?? undefined}>
+                              <span className="font-medium" title={r.focus ? richToPlain(r.focus) : undefined}>
                                 {r.label}
                               </span>
                             )}
@@ -1068,7 +1068,6 @@ export default async function AuditProgramPage({
                             kind="textarea"
                             rows={1}
                             defaultValue={r.focus ?? ""}
-                            plain
                             save={saveProgramItemField.bind(null, r.id, "focus")}
                             className="py-1 text-sm"
                             ariaLabel="Aandachtspunten"
@@ -1120,7 +1119,7 @@ export default async function AuditProgramPage({
                 <input name="auditor" className="input" placeholder="Bijv. Intern, Normec NCK" />
               </Field>
               <Field label="Aandachtspunten (optioneel)" className="md:col-span-2">
-                <textarea name="focus" rows={1} className="input" placeholder="Bijv. ISO 9001: 8.4, 8.5" />
+                <RichTextarea name="focus" rows={1} placeholder="Bijv. ISO 9001: 8.4, 8.5" />
               </Field>
               <div className="md:col-span-6">
                 <SubmitButton>Audit toevoegen</SubmitButton>
@@ -1267,7 +1266,10 @@ function Legend() {
   );
 }
 
-/** Opmaak van de criteria: lege regel = alinea, korte regel zonder punt = kopje, "Label: tekst" = vet label. */
+/**
+ * Opmaak van de criteria: lege regel = alinea, korte regel zonder punt = kopje, "Label: tekst" = vet label; daarnaast de
+ * gewone opmaak uit het tekstvak (vet, cursief, links, lijsten, kopjes).
+ */
 function RationaleText({ text }: { text: string }) {
   const blocks = text
     .split(/\n\s*\n/)
@@ -1276,24 +1278,18 @@ function RationaleText({ text }: { text: string }) {
   return (
     <div className="max-w-none space-y-2 text-sm text-neutral-700 lg:columns-2 lg:gap-8">
       {blocks.map((b, i) => {
-        if (b.length <= 70 && !/[.:;]$/.test(b) && !b.includes("\n"))
+        if (b.length <= 70 && !/[.:;]$/.test(b) && !b.includes("\n") && !/^\s*([-•*]|\d{1,3}[.)])\s/.test(b))
           return (
-            <h3 key={i} className="pt-1 font-semibold text-neutral-900 break-after-avoid">
-              {b}
-            </h3>
+            <h3
+              key={i}
+              className="pt-1 font-semibold text-neutral-900 break-after-avoid"
+              dangerouslySetInnerHTML={{ __html: inlineHtml(b.replace(/^#{1,6}\s+/, "")) }}
+            />
           );
+        if (richHtml(b).block) return <RichText key={i} text={b} className="break-inside-avoid" />;
         const m = /^([^:\n]{3,45}):\s+([\s\S]+)$/.exec(b);
-        return (
-          <p key={i} className="whitespace-pre-line break-inside-avoid">
-            {m ? (
-              <>
-                <b>{m[1]}:</b> {m[2]}
-              </>
-            ) : (
-              b
-            )}
-          </p>
-        );
+        const html = m ? `<b>${inlineHtml(m[1])}:</b> ${richHtml(m[2]).html}` : richHtml(b).html;
+        return <p key={i} className="whitespace-pre-line break-inside-avoid" dangerouslySetInnerHTML={{ __html: html }} />;
       })}
     </div>
   );

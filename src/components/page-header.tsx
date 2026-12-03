@@ -8,6 +8,7 @@ import { pagePattern } from "@/lib/page-texts";
 import { getPageTexts } from "@/lib/page-texts-data";
 import { currentRole } from "@/lib/auth";
 import { can } from "@/lib/rbac";
+import { RichText } from "@/components/rich-text";
 
 /**
  * Kop van elke pagina: kruimelpad, titel, toelichting en knoppen. De toelichting kan QHSE per pagina wijzigen
@@ -62,7 +63,7 @@ export async function PageHeader({
         <div>
           <h1>{title}</h1>
           {description && !(plain && custom) && <div className="mt-1 max-w-3xl text-sm text-neutral-600">{description}</div>}
-          {custom && <p className="mt-1 max-w-3xl text-sm whitespace-pre-line text-neutral-600">{custom}</p>}
+          {custom && <RichText className="mt-1 max-w-3xl text-sm text-neutral-600" text={custom} />}
           {canEditText && <PageTextEditor pattern={pattern!} text={custom ?? (plain ? (description as string) : "")} isCustom={!!custom} />}
         </div>
         {(actions || print) && (

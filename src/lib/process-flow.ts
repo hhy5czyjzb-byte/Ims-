@@ -1,3 +1,5 @@
+import { richToPlain } from "@/lib/rich-text";
+
 /**
  * Processchema: controles en opmaak (puur, getest). Een proces is een lijst stappen (in volgorde) met overgangen
  * (van → naar, optioneel label). Het schema is verticaal: de hoofdlijn in kolom 0, zijtakken in kolom 1, terugloops
@@ -57,7 +59,7 @@ export function stepNumbers(steps: { id: string }[]): Map<string, number> {
 
 /** Kerntermijn: de eerste regel van de termijn. */
 export function coreTerm(term: string | null | undefined): string | null {
-  const lines = (term ?? "")
+  const lines = richToPlain(term)
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);

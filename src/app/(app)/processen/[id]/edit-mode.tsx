@@ -454,7 +454,7 @@ function StepEditor({
             <RichTextarea name="description" rows={4} defaultValue={s.description ?? ""} />
           </Field>
           <Field label="Termijn" hint="De eerste regel staat in het schema.">
-            <textarea name="term" rows={4} defaultValue={s.term ?? ""} className="input" placeholder="Bijv. binnen 2 werkdagen" />
+            <RichTextarea name="term" rows={4} defaultValue={s.term ?? ""} placeholder="Bijv. binnen 2 werkdagen" />
           </Field>
         </div>
         <Disclosure compact summary="Scherm in het IMS (optioneel)">

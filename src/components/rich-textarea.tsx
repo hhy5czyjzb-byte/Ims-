@@ -41,6 +41,27 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
   const editor = useRef<HTMLDivElement>(null);
   const hidden = useRef<HTMLTextAreaElement>(null);
   const [empty, setEmpty] = useState(!defaultValue);
+  // Werkbalk vast op het scherm (position: fixed) boven het vak, of eronder als er boven geen ruimte is. Zo valt hij ook in
+  // tabellen en scrollvakken nooit weg en verspringt er niets.
+  const [bar, setBar] = useState<{ top: number; right: number } | null>(null);
+  const place = () => {
+    const el = editor.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const above = r.top - 40;
+    setBar({ top: above >= 4 ? above : Math.min(r.bottom + 4, window.innerHeight - 40), right: Math.max(4, window.innerWidth - r.right) });
+  };
+  useEffect(() => {
+    if (!bar) return;
+    const on = () => place();
+    window.addEventListener("scroll", on, true);
+    window.addEventListener("resize", on);
+    return () => {
+      window.removeEventListener("scroll", on, true);
+      window.removeEventListener("resize", on);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bar !== null]);
   const initial = defaultValue ?? "";
 
   const load = (value: string) => {
@@ -87,7 +108,14 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
     return !!el?.closest("h1,h2,h3,h4,h5,h6");
   };
   const addLink = () => {
+    const sel0 = window.getSelection();
+    const saved = sel0 && sel0.rangeCount && editor.current?.contains(sel0.anchorNode) ? sel0.getRangeAt(0).cloneRange() : null;
     const url = window.prompt("Adres van de link (https://…)", "https://");
+    editor.current?.focus();
+    if (saved) {
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(saved);
+    }
     if (!url || url === "https://") return;
     if (!safeHref(url)) {
       window.alert("Een link moet beginnen met https://, http:// of mailto:");
@@ -124,7 +152,7 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
 
   const minHeight = `${Math.max(2.4, 1.25 * Math.max(1, rows) + 1.2)}rem`;
   return (
-    <div className="rich-field group relative">
+    <div className="rich-field relative">
       {/* Eerst in de volgorde: dan is dit het veld van een omliggend <label> (en niet een knop van de werkbalk). */}
       <textarea
         ref={hidden}
@@ -147,7 +175,8 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
       />
       {/* Zwevend boven het vak (rechts), zodat het verschijnen ervan niets laat verspringen. */}
       <div
-        className="absolute right-0 bottom-full z-20 mb-1 hidden flex-wrap items-center gap-1 rounded-md border border-neutral-200 bg-white p-1 shadow-md group-focus-within:flex print:hidden"
+        className={`fixed z-50 flex-wrap items-center gap-1 rounded-md border border-neutral-200 bg-white p-1 shadow-md print:hidden ${bar ? "flex" : "hidden"}`}
+        style={bar ? { top: bar.top, right: bar.right } : undefined}
         role="toolbar"
         aria-label="Opmaak"
       >
@@ -193,7 +222,11 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
         data-placeholder={placeholder}
         data-empty={empty ? "true" : undefined}
         onInput={changed}
-        onBlur={() => onBlur?.(read())}
+        onFocus={place}
+        onBlur={() => {
+          setBar(null);
+          onBlur?.(read());
+        }}
         onPaste={onPaste}
         // In een <label> zou een klik anders de focus naar het onzichtbare tekstvak sturen.
         onClick={(e) => e.preventDefault()}

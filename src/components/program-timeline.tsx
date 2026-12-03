@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { quarterLabel, timelineSegments, type SegmentKind, type TimelinePoint } from "@/lib/audit-program";
+import { richToPlain } from "@/lib/rich-text";
 
 export type TimelinePointView = TimelinePoint & { label: string; title: string; href?: string };
 export type TimelineRow = {
@@ -121,12 +122,12 @@ export function ProgramTimeline({
                         <Link
                           href={itemHref(r.id)}
                           className="truncate font-medium text-neutral-900"
-                          title={`${r.name} aanpassen${r.focus ? `\n${r.focus}` : ""}`}
+                          title={`${r.name} aanpassen${r.focus ? `\n${richToPlain(r.focus)}` : ""}`}
                         >
                           {r.name} <span className="text-xs text-neutral-400 print:hidden">✎</span>
                         </Link>
                       ) : (
-                        <span className="truncate font-medium" title={r.focus ? `${r.name}\n${r.focus}` : r.name}>
+                        <span className="truncate font-medium" title={r.focus ? `${r.name}\n${richToPlain(r.focus)}` : r.name}>
                           {r.name}
                         </span>
                       )}
