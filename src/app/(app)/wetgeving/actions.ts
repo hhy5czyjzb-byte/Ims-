@@ -10,7 +10,7 @@ import { prisma } from "@/lib/db";
 import { requirePermission, requireUser } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { can, canAssessLegal } from "@/lib/rbac";
-import { addMonths, IMPORTED_ASSESSMENT, isCurrentAssessment, legalCode, needsAction } from "@/lib/compliance";
+import { addMonths, consistentNextReview, IMPORTED_ASSESSMENT, isCurrentAssessment, legalCode, needsAction } from "@/lib/compliance";
 import { rootCauseProblem } from "@/lib/corrective";
 import { formatDate } from "@/lib/format";
 import { optionalDate, optionalId, optionalText, optionalUrl, parseForm, requiredText } from "@/lib/forms";
@@ -412,6 +412,15 @@ export async function importLegal(rowsInput: ImportRow[], options: { updateExist
               where: { title: { equals: r.title, mode: "insensitive" }, article: r.article ? { equals: r.article, mode: "insensitive" } : null },
             })
         : null;
+      // Volgende toetsing uit het register vóór (of op) 'laatst gecontroleerd'? Dan laatst + toetsfrequentie, anders
+      // staat een net getoetste eis direct op 'te laat'.
+      const fixedNext = consistentNextReview(
+        values.lastReviewDate ?? existing?.lastReviewDate,
+        values.nextReviewDate ?? existing?.nextReviewDate,
+        existing?.reviewIntervalMonths ?? 12,
+        status ?? existing?.status,
+      );
+      if (fixedNext) data.nextReviewDate = fixedNext;
 
       try {
         if (existing) {

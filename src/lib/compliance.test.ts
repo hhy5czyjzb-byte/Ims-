@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMonths, complianceSummary, isCurrentAssessment, legalCode, needsAction } from "./compliance";
+import { addMonths, complianceSummary, consistentNextReview, isCurrentAssessment, legalCode, needsAction } from "./compliance";
 
 test("legalCode", () => {
   assert.equal(legalCode(12), "W-012");
@@ -32,4 +32,13 @@ test("isCurrentAssessment: alleen een nieuwere toetsing in de app gaat voor", ()
   assert.equal(isCurrentAssessment(d("2026-11-20"), d("2026-11-20")), true);
   assert.equal(isCurrentAssessment(d("2026-12-03"), d("2026-11-20")), true);
   assert.equal(isCurrentAssessment(d("2026-11-01"), d("2026-11-20")), false);
+});
+
+test("consistentNextReview: volgende toetsing nooit vóór de laatste", () => {
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  assert.deepEqual(consistentNextReview(d("2026-11-23"), d("2026-04-30"), 12, "COMPLIANT"), d("2027-11-23"));
+  assert.deepEqual(consistentNextReview(d("2026-11-23"), null, 12, "PARTIAL"), d("2027-11-23"));
+  assert.equal(consistentNextReview(d("2026-11-23"), d("2027-03-31"), 12, "COMPLIANT"), undefined);
+  assert.equal(consistentNextReview(null, d("2026-04-30"), 12, "COMPLIANT"), undefined);
+  assert.equal(consistentNextReview(d("2026-11-23"), null, 12, "NOT_APPLICABLE"), undefined);
 });

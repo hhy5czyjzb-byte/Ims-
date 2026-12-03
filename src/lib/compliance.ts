@@ -44,6 +44,22 @@ export function isCurrentAssessment(date: Date, latestOwn: Date | null | undefin
   return day(date) >= day(latestOwn);
 }
 
+/**
+ * Volgende toetsing die past bij de laatste toetsing: ligt de volgende toetsing (bijv. uit een ingelezen register) op of
+ * vóór de laatste toetsing, of ontbreekt hij, dan is het laatste + toetsfrequentie. Anders blijft hij staan (undefined).
+ * N.v.t. heeft geen volgende toetsing nodig.
+ */
+export function consistentNextReview(
+  last: Date | null | undefined,
+  next: Date | null | undefined,
+  intervalMonths: number,
+  status: ComplianceStatus | null | undefined,
+): Date | undefined {
+  if (!last || status === "NOT_APPLICABLE" || status === "NOT_ASSESSED") return undefined;
+  if (next && next.getTime() > last.getTime()) return undefined;
+  return addMonths(last, intervalMonths);
+}
+
 /** Statussen waarbij een actie nodig is. */
 export function needsAction(status: ComplianceStatus): boolean {
   return status === "NON_COMPLIANT" || status === "PARTIAL";
