@@ -34,6 +34,8 @@ export const PERMISSIONS = {
   "suppliers.manage": ["QHSE"],
   /** Mijn werk van een ander bekijken. */
   "mywork.others": ["QHSE", "DIRECTIE"],
+  /** Wekelijkse herinneringsmail aan/uit zetten (voor iedereen of per persoon) en versturen. */
+  "reminders.manage": ["QHSE"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

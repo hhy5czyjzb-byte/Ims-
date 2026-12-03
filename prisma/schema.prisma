@@ -38,6 +38,8 @@ model User {
   /// Wachtwoord (scrypt) voor de inlog met e-mail en wachtwoord; leeg = kan zo niet inloggen.
   passwordHash  String?
   passwordSetAt DateTime?
+  /// Wekelijkse herinneringsmail ("Mijn werk") ontvangen; zelf uit te zetten op Mijn werk, of door QHSE.
+  weeklyMail    Boolean      @default(true)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 

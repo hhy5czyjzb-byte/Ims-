@@ -9,6 +9,11 @@ import { DUE_BAND_LABEL, dueBand, dueText, MAIL_DAYS, WORK_GROUPS, WORK_KIND_LAB
 import { PageHeader } from "@/components/page-header";
 import { Badge, StatCard } from "@/components/ui";
 import { Filters } from "@/components/mobile-filters";
+import { MessageButton } from "@/components/message-button";
+import { getReminderSettings } from "@/lib/reminders";
+import { mailConfigured } from "@/lib/mail";
+import { isRealAddress } from "@/lib/reminder-mail";
+import { sendMyTestReminder, setMyWeeklyMail } from "./actions";
 
 export const metadata = { title: "Mijn werk" };
 
@@ -86,9 +91,11 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
   const self = person.id === user.id;
 
   const today = new Date();
-  const [items, people] = await Promise.all([
+  const [items, people, reminder, me] = await Promise.all([
     loadMyWork(person, today),
     mayPick ? prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, email: true } }) : Promise.resolve([]),
+    getReminderSettings(),
+    prisma.user.findUnique({ where: { id: person.id }, select: { weeklyMail: true, email: true, role: true } }),
   ]);
   const summary = workSummary(items, today);
   const first = items.filter((i) => ["overdue", "week"].includes(dueBand(i.due, today)));
@@ -175,10 +182,42 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
         <p className="mb-6 text-sm text-neutral-500">Niets open bij: {empty.map((g) => g.title.toLowerCase()).join(", ")}.</p>
       )}
 
-      <p className="text-xs text-neutral-500 print:hidden">
-        Toetsingen en herbeoordelingen staan hier vanaf 90 dagen voor de datum. De wekelijkse herinneringsmail bevat wat te laat is of binnen {MAIL_DAYS} dagen
-        verloopt.
-      </p>
+      {me && me.role !== "AUDITOR" && (
+        <section id="herinnering" className="card mb-6 scroll-mt-4 print:hidden">
+          <h2 className="mb-1">Herinneringsmail</h2>
+          <p className="mb-3 text-sm text-neutral-600">
+            Elke maandagochtend een mail met wat te laat is of binnen {MAIL_DAYS} dagen verloopt, alleen als er iets openstaat.
+          </p>
+          {!reminder.enabled && (
+            <p className="mb-3 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
+              De herinneringsmail staat op dit moment <strong>uit voor iedereen</strong>.{" "}
+              {can(user.role, "reminders.manage") ? (
+                <Link href="/beheer/herinneringen">Aanzetten bij Stamgegevens → Herinneringsmail</Link>
+              ) : (
+                "QHSE kan hem aanzetten."
+              )}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm">
+              {self ? "Jij krijgt de mail:" : `${person.name} krijgt de mail:`}{" "}
+              <Badge className={me.weeklyMail ? "bg-green-50 text-green-800 ring-1 ring-green-200" : "bg-neutral-100 text-neutral-700"}>
+                {me.weeklyMail ? "Aan" : "Uit"}
+              </Badge>
+            </span>
+            {self && <MessageButton action={setMyWeeklyMail.bind(null, !me.weeklyMail)} label={me.weeklyMail ? "Mail uitzetten" : "Mail aanzetten"} />}
+            <Link href={self ? "/mijn-werk/mail" : `/mijn-werk/mail?persoon=${person.id}`} className="text-sm">
+              Voorbeeld bekijken
+            </Link>
+            {self && mailConfigured() && isRealAddress(me.email) && <MessageButton action={sendMyTestReminder} label="Testmail naar mij" />}
+          </div>
+          {!isRealAddress(me.email) && (
+            <p className="mt-2 text-xs text-neutral-500">Het e-mailadres {me.email} is geen echte mailbox; hier gaat geen mail naartoe.</p>
+          )}
+        </section>
+      )}
+
+      <p className="text-xs text-neutral-500 print:hidden">Toetsingen en herbeoordelingen staan hier vanaf 90 dagen voor de datum.</p>
     </>
   );
 }

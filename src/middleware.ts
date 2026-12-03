@@ -9,8 +9,11 @@ function nextWithPath(req: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
-/** Pagina's zonder login: inloggen en een (nieuw) wachtwoord instellen via een eenmalige link. */
-const PUBLIC_PATHS = new Set(["/login", "/wachtwoord-instellen", "/wachtwoord-vergeten"]);
+/**
+ * Pagina's zonder login: inloggen en een (nieuw) wachtwoord instellen via een eenmalige link, en de wekelijkse
+ * herinneringsmail (Vercel Cron; die route controleert zelf het geheim CRON_SECRET).
+ */
+const PUBLIC_PATHS = new Set(["/login", "/wachtwoord-instellen", "/wachtwoord-vergeten", "/api/herinneringen"]);
 
 const authMiddleware = withAuth(
   function readOnlyGuard(req) {

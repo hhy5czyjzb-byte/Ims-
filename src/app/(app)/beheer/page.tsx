@@ -12,6 +12,8 @@ import { backupDir, keepCount, listBackups } from "@/lib/backup";
 import { localMode } from "@/lib/env";
 import { Form } from "@/components/form";
 
+import { getReminderSettings } from "@/lib/reminders";
+
 export const metadata = { title: "Stamgegevens" };
 
 export default async function MasterDataPage() {
@@ -29,6 +31,7 @@ export default async function MasterDataPage() {
     prisma.auditLog.count(),
     prisma.choiceOption.count({ where: { active: true } }),
   ]);
+  const reminders = await getReminderSettings();
   const tiles: { href: string; title: string; value: string; text: string; warn?: string; show?: boolean }[] = [
     {
       href: "/beheer/vestigingen",
@@ -45,6 +48,13 @@ export default async function MasterDataPage() {
       title: "Keuzelijsten",
       value: String(choiceCount || "—"),
       text: "Keuzes in formulieren: categorie ongeval, letsel, oorzaakcategorie, thema's, soort vestiging, …",
+    },
+    {
+      href: "/beheer/herinneringen",
+      title: "Herinneringsmail",
+      value: reminders.enabled ? "Aan" : "Uit",
+      text: "Wekelijkse mail met wat te laat is of binnenkort verloopt; aan of uit, voor iedereen of per persoon.",
+      show: can(user.role, "reminders.manage"),
     },
     { href: "/normen", title: "Normen", value: String(norms), text: "Normen en eisen toevoegen, wijzigen en verwijderen." },
     { href: "/milieuaspecten/significantie", title: "Significantie", value: "⚙", text: "Wanneer is een milieuaspect significant?" },
