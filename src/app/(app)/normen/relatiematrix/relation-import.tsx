@@ -18,11 +18,12 @@ function guessNorm(hint: string | null, norms: Norm[]): string {
  * Relatiematrix uit Excel (bestand of geplakt) in de browser lezen, voorbeeld tonen en inlezen. Alleen paragrafen,
  * documentnamen en kruisjes gaan naar het IMS.
  */
-export function RelationImport({ norms, defaultNormId }: { norms: Norm[]; defaultNormId: string }) {
+export function RelationImport({ norms, defaultNormId, hasLayout }: { norms: Norm[]; defaultNormId: string; hasLayout: boolean }) {
   const [parsed, setParsed] = useState<ParsedRelationMatrix | null>(null);
   const [sheets, setSheets] = useState<{ sheet: string; data: MatrixCell[][] }[]>([]);
   const [normId, setNormId] = useState(defaultNormId);
   const [replace, setReplace] = useState(false);
+  const [layout, setLayout] = useState(!hasLayout);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [paste, setPaste] = useState("");
@@ -62,7 +63,16 @@ export function RelationImport({ norms, defaultNormId }: { norms: Norm[]; defaul
     if (!parsed || !normId) return;
     setBusy(true);
     setError(null);
-    const r = await importRelationMatrix({ normId, replace, requirements: parsed.requirements, documents: parsed.documents, links: parsed.links });
+    const r = await importRelationMatrix({
+      normId,
+      replace,
+      layout,
+      requirements: parsed.requirements,
+      columns: parsed.columns,
+      links: parsed.links,
+      hasNaColumn: parsed.hasNaColumn,
+      notApplicable: parsed.notApplicable,
+    });
     setBusy(false);
     if (r?.error) setError(r.error);
   }
@@ -101,8 +111,9 @@ export function RelationImport({ norms, defaultNormId }: { norms: Norm[]; defaul
         </button>
       </details>
       <p className="text-xs text-neutral-500">
-        Opbouw zoals de relatietabellen in het handboek: bovenaan de documenten (vanaf de derde kolom, eventueel met een regel documentnummers eronder), links
-        paragraaf en titel, en een x waar een document de paragraaf afdekt. Het bestand wordt in je browser gelezen.
+        Opbouw zoals de relatietabellen in het handboek: bovenaan de hoofdstukken en documenten van het handboek (vanaf de derde kolom, met een regel nummers
+        eronder), links paragraaf en titel, en een x waar een document de paragraaf afdekt. Een kolom Niet van toepassing wordt overgenomen. Het bestand wordt
+        in je browser gelezen.
       </p>
       {busy && <p className="text-neutral-600">Bezig…</p>}
       {error && (
@@ -113,9 +124,15 @@ export function RelationImport({ norms, defaultNormId }: { norms: Norm[]; defaul
       {parsed && (
         <div className="space-y-2 rounded-md border border-neutral-200 bg-neutral-50 p-3">
           <p>
-            <b>{parsed.requirements.length}</b> paragrafen, <b>{parsed.documents.length}</b> documenten en <b>{parsed.links.length}</b> kruisjes gevonden
-            {parsed.normHint ? ` (linksboven: "${parsed.normHint}")` : ""}.
-            {parsed.skippedColumns.length > 0 && ` ${parsed.skippedColumns.length} kolommen zonder kruisje worden overgeslagen.`}
+            <b>{parsed.requirements.length}</b> paragrafen, <b>{parsed.columns.filter((c) => c.kind === "chapter").length}</b> hoofdstukken en{" "}
+            <b>{parsed.columns.filter((c) => c.kind === "document").length}</b> documenten van het handboek, <b>{parsed.links.length}</b> kruisjes
+            {parsed.notApplicable.length > 0 && (
+              <>
+                {" "}
+                en <b>{parsed.notApplicable.length}</b> keer niet van toepassing
+              </>
+            )}{" "}
+            gevonden{parsed.normHint ? ` (linksboven: "${parsed.normHint}")` : ""}.
           </p>
           {parsed.warnings.map((w) => (
             <p key={w} className="text-amber-800">
@@ -134,12 +151,19 @@ export function RelationImport({ norms, defaultNormId }: { norms: Norm[]; defaul
             </select>
           </label>
           <label className="flex items-start gap-2">
+            <input type="checkbox" checked={layout} onChange={(e) => setLayout(e.target.checked)} className="mt-1" />
+            <span>
+              Handboekindeling (hoofdstukken en volgorde van de kolommen) overnemen uit dit bestand
+              {hasLayout ? " — de huidige indeling wordt dan aangepast" : ""}
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} className="mt-1" />
             <span>Koppelingen van deze documenten met deze norm die niet in het bestand staan weghalen (anders wordt alleen toegevoegd)</span>
           </label>
           <p className="text-xs text-neutral-500">
-            Ontbrekende paragrafen worden normeisen bij de norm; bestaande blijven zoals ze zijn. Documenten die nog niet in Documentbeheer staan worden
-            toegevoegd zonder link (vul de SharePoint-link later aan bij het document).
+            Ontbrekende paragrafen worden normeisen bij de norm; bestaande blijven zoals ze zijn. Alle kolommen worden overgenomen, ook zonder kruisje.
+            Documenten die nog niet in Documentbeheer staan worden toegevoegd zonder link (vul de SharePoint-link later aan bij het document).
           </p>
           <button type="button" className="btn-primary" disabled={busy || !normId} onClick={run}>
             Inlezen

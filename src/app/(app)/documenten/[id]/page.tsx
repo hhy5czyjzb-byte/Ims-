@@ -27,6 +27,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
       legalRequirements: { select: legalLinkSelect, orderBy: [{ externalRef: "asc" }, { number: "asc" }] },
       processes: { orderBy: { name: "asc" } },
       processSteps: { include: { process: true } },
+      handbookSection: { select: { number: true, title: true } },
     },
   });
   if (!doc) notFound();
@@ -91,6 +92,21 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
             </dd>
             <dt className="text-neutral-500">Laatst gewijzigd</dt>
             <dd>{formatDateTime(doc.lastModifiedAt)}</dd>
+            <dt className="text-neutral-500">Relatiematrix</dt>
+            <dd>
+              {doc.matrixOrder === null ? (
+                <span className="text-neutral-500">Geen kolom</span>
+              ) : doc.handbookSection ? (
+                `Hoofdstuk ${doc.handbookSection.number} ${doc.handbookSection.title}`.replace(/\s+/g, " ")
+              ) : (
+                "Kolom vóór de hoofdstukken"
+              )}
+              {canEdit && (
+                <div className="text-xs">
+                  <Link href="/normen/relatiematrix/indeling">Handboekindeling wijzigen</Link>
+                </div>
+              )}
+            </dd>
             <dt className="text-neutral-500">Bron</dt>
             <dd>
               {doc.sharePointItemId ? (

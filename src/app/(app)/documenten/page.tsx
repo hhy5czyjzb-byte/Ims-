@@ -41,11 +41,11 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader
         title="Documentbeheer"
-        description="De documenten staan in de SharePoint-bibliotheek IMS-documenten; dat is de enige bron. Hier koppel je documenten aan normeisen, processen en processtappen. In de relatiematrix zie je per norm welk document welke normeis afdekt."
+        description="De documenten staan in de SharePoint-bibliotheek IMS-documenten; dat is de enige bron. Hier koppel je documenten aan normeisen, processen en processtappen. In de relatiematrix (Normenbeheer) zie je per norm welk document welke normeis afdekt."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link href="/documenten/relatiematrix" className="btn-secondary">
-              Relatiematrix per norm
+            <Link href="/normen/relatiematrix" className="btn-secondary">
+              Relatiematrix (Normenbeheer)
             </Link>
             {canEdit && sharePointConfigured && (
               <Form action={syncSharePoint}>

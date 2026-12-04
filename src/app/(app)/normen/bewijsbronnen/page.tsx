@@ -1,3 +1,4 @@
+import { NormenNav } from "@/app/(app)/normen/normen-nav";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -37,6 +38,7 @@ export default async function EvidenceSourcesPage() {
         title="Bewijsbronnen"
         description="Onderdelen van het IMS (zoals de leveranciersbeoordeling, audits of de directiebeoordeling) of registraties daarbuiten (SharePoint, Appy, keuringsregister) die normeisen afdekken. Een actieve bron telt als bewijs in de normdekking en de normmatrix. Je maakt ze zelf aan; er hoeft niets voor geprogrammeerd te worden."
       />
+      <NormenNav active="bewijsbronnen" />
 
       {canEdit && (
         <div className="mb-6 space-y-3">

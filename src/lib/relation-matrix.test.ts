@@ -1,23 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTitle, clauseOf, isMark, matchDocument, parentClause, parseRelationMatrix, pastedRows } from "./relation-matrix";
+import { cleanTitle, clauseOf, isChapterNumber, isMark, matchDocument, matrixLayout, parentClause, parseRelationMatrix, pastedRows } from "./relation-matrix";
 
 // Verzonnen voorbeeld met dezelfde opbouw als een relatietabel uit een handboek.
 const rows = [
-  ["NORM-X (test)", null, "Niet gebruikt", "Werkinstructie A", "Handboek beleid", "Formulier B"],
-  [null, null, "9.9", "1.1", "2.3.4", "B.2.1"],
+  ["NORM-X (test)", null, "Niet van toepassing", "Ja", "Losse lijst", "Algemeen", "Werkinstructie A", "Leeg document", "Procedures", "Formulier B"],
+  [null, null, null, null, null, "1.1", "1.1.1", "1.1.2", "2.3", "2.3.4"],
   [2, "Hoofdstuk 2 – Eisen aan de aannemer"],
   ["2.1", "Managementsysteem"],
-  ["2.1.1", "Algemene eisen"],
-  ["2.1.2", "Handboek", null, "x", "X"],
-  ["2.4", "Inkoop", null, null, null, "x"],
-  ["2.1.1", "Leveranciersbeoordeling", null, null, "x"],
-  ["2.4.2", "Inkoopgegevens", null, null, null, "✓"],
-  ["5.1", "3.1. Productbladen", null, "x"],
+  ["2.1.1", "Algemene eisen", "x"],
+  ["2.1.2", "Handboek", null, null, null, null, "x", null, null, "X"],
+  ["2.4", "Inkoop", null, null, "x"],
+  ["2.1.1", "Leveranciersbeoordeling", null, null, null, null, null, null, null, "x"],
+  ["2.4.2", "Inkoopgegevens", null, null, null, null, null, null, null, "✓"],
+  ["5.1", "3.1. Productbladen", null, null, null, null, "x"],
   [null, "losse tekst"],
 ];
 
-test("parseRelationMatrix: kop, nummers, kruisjes en dubbele paragraaf", () => {
+test("parseRelationMatrix: alle kolommen, hoofdstukken, n.v.t. en dubbele paragraaf", () => {
   const r = parseRelationMatrix(rows);
   assert.ok(!("error" in r));
   assert.equal(r.normHint, "NORM-X (test)");
@@ -35,30 +35,35 @@ test("parseRelationMatrix: kop, nummers, kruisjes en dubbele paragraaf", () => {
     ],
   );
   assert.match(r.warnings[0], /2\.1\.1.*dubbel.*2\.4\.1/);
-  assert.deepEqual(r.documents, [
-    { number: "1.1", title: "Werkinstructie A" },
-    { number: "2.3.4", title: "Handboek beleid" },
-    { number: "B.2.1", title: "Formulier B" },
+  assert.deepEqual(r.columns, [
+    { kind: "document", number: null, title: "Losse lijst" },
+    { kind: "chapter", number: "1.1", title: "Algemeen" },
+    { kind: "document", number: "1.1.1", title: "Werkinstructie A" },
+    { kind: "document", number: "1.1.2", title: "Leeg document" },
+    { kind: "chapter", number: "2.3", title: "Procedures" },
+    { kind: "document", number: "2.3.4", title: "Formulier B" },
   ]);
-  assert.deepEqual(r.skippedColumns, ["Niet gebruikt"]);
+  assert.equal(r.hasNaColumn, true);
+  assert.deepEqual(r.notApplicable, [2]);
   assert.deepEqual(r.links, [
-    [3, 0],
-    [3, 1],
-    [4, 2],
-    [5, 1],
-    [6, 2],
-    [7, 0],
+    [4, 0],
+    [3, 2],
+    [7, 2],
+    [3, 5],
+    [5, 5],
+    [6, 5],
   ]);
 });
 
 test("parseRelationMatrix: zonder nummerregel, geplakt en foutmeldingen", () => {
   const r = parseRelationMatrix(pastedRows("Eis\tTitel\tDoc A\tDoc B\n4.1\tContext\tx\t\n4.2\tBelanghebbenden\t\tx"));
   assert.ok(!("error" in r));
-  assert.deepEqual(r.documents, [
-    { number: null, title: "Doc A" },
-    { number: null, title: "Doc B" },
+  assert.deepEqual(r.columns, [
+    { kind: "document", number: null, title: "Doc A" },
+    { kind: "document", number: null, title: "Doc B" },
   ]);
   assert.equal(r.links.length, 2);
+  assert.equal(r.hasNaColumn, false);
   assert.ok("error" in parseRelationMatrix([["a", "b"]]));
   assert.ok(
     "error" in
@@ -67,15 +72,10 @@ test("parseRelationMatrix: zonder nummerregel, geplakt en foutmeldingen", () => 
         ["geen", "nummer", "x"],
       ]),
   );
-  assert.match(
-    (
-      parseRelationMatrix([
-        ["", "", "Doc A", "Doc B"],
-        ["4.1", "Context"],
-      ]) as { error: string }
-    ).error,
-    /kruisjes/,
-  );
+  // Een kolom "Ja" met kruisjes wordt gemeld en overgeslagen.
+  const yes = parseRelationMatrix(pastedRows("N\t\tJa\tDoc\n4.1\tContext\tx\t"));
+  assert.ok(!("error" in yes));
+  assert.match(yes.warnings[0], /Ja/);
 });
 
 test("hulpfuncties", () => {
@@ -91,6 +91,12 @@ test("hulpfuncties", () => {
   assert.equal(parentClause("2.1.3", new Set(["2", "2.1"])), "2.1");
   assert.equal(parentClause("2.5.1", new Set(["2", "2.1"])), "2");
   assert.equal(parentClause("2", new Set(["2"])), null);
+  assert.equal(isChapterNumber("1.2"), true);
+  assert.equal(isChapterNumber("2.10"), true);
+  assert.equal(isChapterNumber("B.4"), true);
+  assert.equal(isChapterNumber("1.3.3b"), false);
+  assert.equal(isChapterNumber("20251124"), false);
+  assert.equal(isChapterNumber(null), false);
 });
 
 test("matchDocument", () => {
@@ -104,4 +110,29 @@ test("matchDocument", () => {
   assert.equal(matchDocument({ number: "1.1", title: "RI&E + plan van aanpak" }, docs)?.id, "b");
   assert.equal(matchDocument({ number: "2.3.9", title: "Facturatie" }, docs), null);
   assert.equal(matchDocument({ number: null, title: "Onbekend" }, docs), null);
+});
+
+test("matrixLayout: volgorde van het handboek", () => {
+  const sections = [
+    { id: "s2", number: "2.1", title: "Procedures", sortOrder: 20 },
+    { id: "s1", number: "1.1", title: "Algemeen", sortOrder: 10 },
+  ];
+  const doc = (id: string, documentNumber: string | null, handbookSectionId: string | null, matrixOrder: number | null) => ({
+    id,
+    documentNumber,
+    title: id,
+    handbookSectionId,
+    matrixOrder,
+  });
+  const cols = matrixLayout(sections, [
+    doc("los", null, null, 5),
+    doc("b", "2.1.2", "s2", null),
+    doc("a", "2.1.1", "s2", null),
+    doc("v", "1.1.1", "s1", 11),
+    doc("vreemd", "9.9", null, null),
+  ]);
+  assert.deepEqual(
+    cols.map((c) => (c.kind === "chapter" ? `[${c.title}]` : c.doc.id)),
+    ["los", "[Algemeen]", "v", "[Procedures]", "a", "b", "[Niet in de handboekindeling]", "vreemd"],
+  );
 });

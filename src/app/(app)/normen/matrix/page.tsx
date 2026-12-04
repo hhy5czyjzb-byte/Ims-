@@ -1,3 +1,4 @@
+import { NormenNav } from "@/app/(app)/normen/normen-nav";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { loadNormMatrix } from "@/lib/norm-readiness-data";
@@ -37,9 +38,11 @@ export default async function NormMatrixPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader
+        breadcrumb={[{ href: "/normen", label: "Normenbeheer" }]}
         title="Normmatrix en audit-ready-score"
         description={`Per norm in één oogopslag: hoeveel eisen bewijs hebben, hoeveel in de auditcyclus ${years[0]}–${years[years.length - 1]} getoetst zijn en hoeveel bevindingen nog openstaan. Gebruik dit vóór een externe audit.`}
       />
+      <NormenNav active="matrix" />
 
       <Disclosure summary="Hoe wordt de score berekend?">
         <div className="max-w-3xl space-y-2 text-sm text-neutral-700">

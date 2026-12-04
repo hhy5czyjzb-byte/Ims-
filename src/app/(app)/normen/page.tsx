@@ -1,3 +1,4 @@
+import { NormenNav } from "@/app/(app)/normen/normen-nav";
 import { NormCoverageChart } from "@/components/module-charts";
 import Link from "next/link";
 import { NormCategory } from "@prisma/client";
@@ -23,18 +24,9 @@ export default async function NormsPage() {
     <>
       <PageHeader
         title="Normenbeheer"
-        description="Alle normen en certificeringen met hun eisen. Koppel documenten, processen en risico's aan eisen; één bewijsstuk kan meerdere normen afdekken. Onder Bewijsbronnen leg je zelf vast welke andere onderdelen (bijv. de leveranciersbeoordeling) eisen afdekken."
-        actions={
-          <>
-            <Link href="/normen/bewijsbronnen" className="btn-secondary">
-              Bewijsbronnen
-            </Link>
-            <Link href="/normen/matrix" className="btn">
-              Normmatrix en audit-ready-score
-            </Link>
-          </>
-        }
+        description="Alle normen en certificeringen met hun eisen. Koppel documenten, processen en risico's aan eisen; één bewijsstuk kan meerdere normen afdekken. De relatiematrix toont per norm welke documenten van het handboek de eisen afdekken; onder Bewijsbronnen leg je vast welke andere onderdelen eisen afdekken."
       />
+      <NormenNav active="normen" />
       <NormCoverageChart />
 
       {canEdit && (

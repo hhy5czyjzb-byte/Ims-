@@ -7,15 +7,21 @@
 
 export type MatrixCell = string | number | boolean | Date | null | undefined;
 
+/** Kolom van de matrix: een hoofdstuk van het handboek (grijze groepskolom) of een document. */
+export type MatrixColumn = { kind: "chapter" | "document"; number: string | null; title: string };
+
 export type ParsedRelationMatrix = {
   /** Tekst linksboven (bijv. "SVMS-007 (slopen)"), om de norm voor te stellen. */
   normHint: string | null;
   requirements: { clause: string; title: string }[];
-  documents: { number: string | null; title: string }[];
-  /** [index in requirements, index in documents] */
+  /** Alle kolommen in de volgorde van het bestand (de handboekindeling), ook zonder kruisje. */
+  columns: MatrixColumn[];
+  /** [index in requirements, index in columns] — alleen documentkolommen. */
   links: [number, number][];
-  /** Kolommen met een kop maar zonder kruisje (niet ingelezen). */
-  skippedColumns: string[];
+  /** Is er een kolom "Niet van toepassing"? */
+  hasNaColumn: boolean;
+  /** Paragrafen (index in requirements) met een x bij "Niet van toepassing". */
+  notApplicable: number[];
   warnings: string[];
 };
 
@@ -53,6 +59,14 @@ function looksLikeNumber(v: string): boolean {
   return v.length > 0 && v.length <= 20 && !/\s/.test(v) && /\d/.test(v);
 }
 
+/** Nummer van een hoofdstuk van het handboek: precies twee delen, zoals "1.2", "2.10" of "B.4". */
+export function isChapterNumber(n: string | null): boolean {
+  return !!n && /^[A-Za-z0-9]+\.\d+$/.test(n);
+}
+
+const NA_HEADERS = new Set(["niet van toepassing", "n.v.t.", "nvt", "n.v.t"]);
+const YES_HEADERS = new Set(["ja", "van toepassing"]);
+
 /** Het vorige nummer op hetzelfde niveau: "2.4.2" → "2.4.1"; null bij "x.1" of geen nummer. */
 function previousSibling(clause: string): string | null {
   const parts = clause.split(".");
@@ -63,10 +77,13 @@ function previousSibling(clause: string): string | null {
 }
 
 /**
- * Leest een relatiematrix uit de cellen van één tabblad. Opbouw: een kopregel met de documentnamen vanaf de derde kolom
- * (linksboven mag de normnaam staan), eventueel direct daaronder een regel met de documentnummers (de eerste twee
- * cellen leeg), en daaronder per regel paragraaf | titel | kruisjes. Kolommen zonder kruisje worden overgeslagen. Staat
- * een paragraaf dubbel (tikfout), dan wordt het nummer uit de omliggende regels afgeleid als dat kan.
+ * Leest een relatiematrix uit de cellen van één tabblad, zoals de relatietabellen in het handboek. Opbouw: een kopregel
+ * met de kolommen vanaf de derde kolom (linksboven mag de normnaam staan), eventueel direct daaronder een regel met de
+ * documentnummers (de eerste twee cellen leeg), en daaronder per regel paragraaf | titel | kruisjes. Alle kolommen
+ * worden overgenomen, ook zonder kruisje: samen vormen ze de indeling van het handboek. Een kolom met een nummer van twee
+ * delen (1.2, B.4) zonder kruisjes is een hoofdstuk; "Niet van toepassing" zet de paragraaf op n.v.t.; een kolom "Ja"
+ * wordt overgeslagen. Staat een paragraaf dubbel (tikfout), dan wordt het nummer uit de omliggende regels afgeleid als
+ * dat kan.
  */
 export function parseRelationMatrix(rows: MatrixCell[][]): ParsedRelationMatrix | { error: string } {
   const nonEmptyFrom = (r: MatrixCell[], from: number) => r.slice(from).filter((c) => text(c) !== "").length;
@@ -81,22 +98,16 @@ export function parseRelationMatrix(rows: MatrixCell[][]): ParsedRelationMatrix 
   }
   const dataStart = headerIdx + (numberRow ? 2 : 1);
 
-  const columns: { col: number; title: string; number: string | null }[] = [];
-  for (let c = 2; c < header.length; c++) {
-    const title = text(header[c]);
-    if (title) columns.push({ col: c, title: title.slice(0, 300), number: numberRow ? text(numberRow[c]) || null : null });
-  }
-
   const warnings: string[] = [];
   const requirements: ParsedRelationMatrix["requirements"] = [];
-  const marks: number[][] = [];
+  const dataRows: MatrixCell[][] = [];
   const seen = new Set<string>();
-  const dataRows = rows.slice(dataStart).filter((r) => clauseOf(r[0]));
-  dataRows.forEach((r, i) => {
+  const candidates = rows.slice(dataStart).filter((r) => clauseOf(r[0]));
+  candidates.forEach((r, i) => {
     let clause = clauseOf(r[0])!;
     const title = cleanTitle(text(r[1])) || clause;
     if (seen.has(clause)) {
-      const following = dataRows.slice(i + 1).map((n) => clauseOf(n[0])!);
+      const following = candidates.slice(i + 1).map((n) => clauseOf(n[0])!);
       const guess = following.length ? previousSibling(following[0]) : null;
       if (guess && !seen.has(guess)) {
         warnings.push(`Paragraaf ${clause} (${title}) staat dubbel; ingelezen als ${guess}.`);
@@ -108,28 +119,37 @@ export function parseRelationMatrix(rows: MatrixCell[][]): ParsedRelationMatrix 
     }
     seen.add(clause);
     requirements.push({ clause, title: title.slice(0, 500) });
-    marks.push(columns.map((c) => (isMark(r[c.col]) ? 1 : 0)));
+    dataRows.push(r);
   });
   if (!requirements.length) return { error: "Geen regels met een paragraafnummer in de eerste kolom gevonden." };
 
-  const used = columns.map((_, ci) => marks.some((m) => m[ci]));
-  const documents = columns.filter((_, ci) => used[ci]).map((c) => ({ number: c.number, title: c.title }));
-  const docIndex = new Map<number, number>();
-  columns.forEach((_, ci) => {
-    if (used[ci]) docIndex.set(ci, docIndex.size);
-  });
+  const columns: MatrixColumn[] = [];
   const links: [number, number][] = [];
-  marks.forEach((m, ri) => m.forEach((v, ci) => v && links.push([ri, docIndex.get(ci)!])));
-  if (!links.length) return { error: "Geen kruisjes gevonden. Zet een x in de cel waar een document een paragraaf afdekt." };
+  const notApplicable: number[] = [];
+  let hasNaColumn = false;
+  for (let c = 2; c < header.length; c++) {
+    const title = text(header[c]).slice(0, 300);
+    if (!title) continue;
+    const marked = dataRows.map((r, ri) => (isMark(r[c]) ? ri : -1)).filter((ri) => ri >= 0);
+    const key = title.toLowerCase();
+    if (NA_HEADERS.has(key)) {
+      hasNaColumn = true;
+      notApplicable.push(...marked);
+      continue;
+    }
+    if (YES_HEADERS.has(key)) {
+      if (marked.length) warnings.push(`De kolom "${title}" is niet ingelezen (${marked.length} kruisjes).`);
+      continue;
+    }
+    const number = numberRow ? text(numberRow[c]) || null : null;
+    const kind = isChapterNumber(number) && !marked.length ? "chapter" : "document";
+    const ci = columns.length;
+    columns.push({ kind, number, title });
+    for (const ri of marked) links.push([ri, ci]);
+  }
+  if (!columns.some((c) => c.kind === "document")) return { error: "Geen documentkolommen gevonden." };
 
-  return {
-    normHint: text(header[0]) || text(rows[0]?.[0]) || null,
-    requirements,
-    documents,
-    links,
-    skippedColumns: columns.filter((_, ci) => !used[ci]).map((c) => c.title),
-    warnings,
-  };
+  return { normHint: text(header[0]) || text(rows[0]?.[0]) || null, requirements, columns, links, hasNaColumn, notApplicable, warnings };
 }
 
 /** Geplakte tekst uit Excel (tabs) als cellen, zodat plakken en een bestand dezelfde parser gebruiken. */
@@ -171,4 +191,49 @@ export function matchDocument<D extends { id: string; documentNumber: string | n
     docs.find((d) => norm(d.title) === t && (!n || !norm(d.documentNumber))) ||
     null
   );
+}
+
+export type LayoutSection = { id: string; number: string; title: string; sortOrder: number };
+export type LayoutDoc = { id: string; documentNumber: string | null; title: string; handbookSectionId: string | null; matrixOrder: number | null };
+export type LayoutColumn<D extends LayoutDoc> =
+  { kind: "chapter"; section: LayoutSection | null; title: string; number: string | null } | { kind: "document"; doc: D; sectionId: string | null };
+
+function compareNumber(a: string | null, b: string | null): number {
+  const pa = (a ?? "").split(/[.]/);
+  const pb = (b ?? "").split(/[.]/);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] ?? "";
+    const y = pb[i] ?? "";
+    const nx = Number(x);
+    const ny = Number(y);
+    const c = Number.isFinite(nx) && Number.isFinite(ny) && x !== "" && y !== "" ? nx - ny : x.localeCompare(y, "nl", { numeric: true });
+    if (c) return c;
+  }
+  return 0;
+}
+
+/**
+ * Kolommen van de relatiematrix in de volgorde van het handboek: eerst de documenten zonder hoofdstuk (met een
+ * volgnummer), dan per hoofdstuk de grijze hoofdstukkolom met de documenten eronder (volgnummer, anders nummer en
+ * titel). Documenten die gekoppeld zijn maar nergens in de indeling staan, komen achteraan onder "Niet in de
+ * handboekindeling", zodat er nooit een kruisje verborgen blijft.
+ */
+export function matrixLayout<D extends LayoutDoc>(sections: LayoutSection[], docs: D[]): LayoutColumn<D>[] {
+  const byOrder = (a: D, b: D) =>
+    (a.matrixOrder ?? Number.MAX_SAFE_INTEGER) - (b.matrixOrder ?? Number.MAX_SAFE_INTEGER) ||
+    compareNumber(a.documentNumber, b.documentNumber) ||
+    a.title.localeCompare(b.title, "nl");
+  const known = new Set(sections.map((s) => s.id));
+  const out: LayoutColumn<D>[] = [];
+  for (const d of docs.filter((d) => !d.handbookSectionId && d.matrixOrder !== null).sort(byOrder)) out.push({ kind: "document", doc: d, sectionId: null });
+  for (const s of [...sections].sort((a, b) => a.sortOrder - b.sortOrder || compareNumber(a.number, b.number))) {
+    out.push({ kind: "chapter", section: s, title: s.title, number: s.number });
+    for (const d of docs.filter((d) => d.handbookSectionId === s.id).sort(byOrder)) out.push({ kind: "document", doc: d, sectionId: s.id });
+  }
+  const rest = docs.filter((d) => (!d.handbookSectionId && d.matrixOrder === null) || (d.handbookSectionId && !known.has(d.handbookSectionId))).sort(byOrder);
+  if (rest.length) {
+    out.push({ kind: "chapter", section: null, title: "Niet in de handboekindeling", number: null });
+    for (const d of rest) out.push({ kind: "document", doc: d, sectionId: null });
+  }
+  return out;
 }

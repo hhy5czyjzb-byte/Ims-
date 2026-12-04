@@ -366,6 +366,10 @@ model Document {
   lastModifiedAt    DateTime?
   lastSyncedAt      DateTime?
   removedInSource   Boolean   @default(false)
+  // Kolom in de relatiematrix (Normenbeheer → Relatiematrix): hoofdstuk van het handboek en volgorde; leeg = geen vaste kolom.
+  handbookSectionId String?
+  handbookSection   HandbookSection? @relation(fields: [handbookSectionId], references: [id], onDelete: SetNull)
+  matrixOrder       Int?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -373,6 +377,17 @@ model Document {
   processes         Process[]          @relation("ProcessDocuments")
   processSteps      ProcessStep[]      @relation("StepDocuments")
   legalRequirements LegalRequirement[] @relation("LegalDocuments")
+}
+
+/// Hoofdstuk van het handboek (bijv. "1.2 Organisatie"): grijze groepskolom in de relatiematrix, met de documenten eronder.
+model HandbookSection {
+  id        String     @id @default(cuid())
+  number    String
+  title     String
+  sortOrder Int        @default(0)
+  documents Document[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 }
 
 // ─────────────────────────────────────────────────────────────

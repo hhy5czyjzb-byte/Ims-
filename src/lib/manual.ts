@@ -549,22 +549,6 @@ In de lijst staat een document pas op **Verlopen** als de volgende revisie voorb
           { href: "/documenten?filter=revisie", label: "Documenten aan de beurt" },
         ],
       },
-      {
-        title: "Relatiematrix per norm",
-        text: `Sommige normen (bijvoorbeeld SVMS-007) vragen een **relatiematrix**: per normeis welke documenten hem afdekken. In het IMS is dat **Documentbeheer → Relatiematrix per norm**: kies bovenaan de norm, dan zie je de normeisen als regels en de documenten als kolommen.
-
-- Een **kruisje** betekent: dit document dekt deze normeis af. Het is dezelfde koppeling als bij het document (Koppelingen wijzigen) en telt mee in de **normdekking**.
-- QHSE klikt op een vakje om een kruisje te zetten of weg te halen; het wordt direct opgeslagen en staat in het logboek.
-- Met **Document als kolom toevoegen** zet je een document uit Documentbeheer erbij.
-- De kolom **Aantal** en de link "normeisen zonder document tonen" laten zien waar nog geen document voor is.
-- Met **Afdrukken / PDF** of **Excel** maak je de matrix voor het handboek of de auditor.
-
-Documenten zonder link naar SharePoint staan in de lijst als "Nog geen link"; vul die aan bij het document onder **Gegevens wijzigen**.`,
-        links: [
-          { href: "/documenten/relatiematrix", label: "Relatiematrix" },
-          { href: "/documenten?filter=zonderlink", label: "Documenten zonder link" },
-        ],
-      },
     ],
   },
   {
@@ -602,6 +586,25 @@ Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE di
         links: [{ href: "/normen", label: "Normenbeheer" }],
       },
       {
+        title: "Relatiematrix",
+        text: `Sommige normen (bijvoorbeeld SVMS-007) vragen een **relatiematrix**: per normeis welke documenten van het handboek hem afdekken. In het IMS staat die apart in **Normenbeheer → Relatiematrix**, opgemaakt zoals de relatietabellen in het handboek. Kies bovenaan de norm.
+
+- Links staan de normeisen (rode regels = hoofdstukken van de norm), bovenaan alle documenten van het handboek, gegroepeerd per hoofdstuk van het handboek (de grijze kolommen).
+- Een **kruisje** betekent: dit document dekt deze normeis af. Het is dezelfde koppeling als bij het document (Koppelingen wijzigen) en telt mee in de **normdekking**.
+- De kolom **Niet van toepassing** zet een normeis op n.v.t.; die telt dan niet mee.
+- QHSE klikt op een vakje om een kruisje te zetten of weg te halen; het wordt direct opgeslagen en staat in het logboek.
+- Een rode stip (●) betekent: nog geen document. Met "normeisen zonder document" zie je alleen die; met "Alleen kolommen met een kruisje" wordt de matrix smaller.
+- De kolommen (hoofdstukken van het handboek en de documenten eronder) stelt QHSE in onder **Handboekindeling**: hoofdstuk toevoegen of hernoemen, een document in een ander hoofdstuk zetten of verschuiven. Die indeling geldt voor de matrix van elke norm.
+- Met **Afdrukken / PDF** of **Excel** maak je de matrix voor het handboek of de auditor.
+
+Documenten zonder link naar SharePoint staan in Documentbeheer als "Nog geen link"; vul die aan bij het document onder **Gegevens wijzigen**.`,
+        links: [
+          { href: "/normen/relatiematrix", label: "Relatiematrix" },
+          { href: "/normen/relatiematrix/indeling", label: "Handboekindeling" },
+          { href: "/documenten?filter=zonderlink", label: "Documenten zonder link" },
+        ],
+      },
+      {
         title: "Eigen bewijsbronnen",
         text: `Sommige onderdelen van het IMS zijn zelf het bewijs voor een normeis, zonder dat er een document aan hangt: de context- en stakeholderanalyse (4.1 en 4.2), de leveranciersbeoordeling (ISO 9001 8.4), de interne audits (9.2), de directiebeoordeling (9.3), de meldingen met corrigerende maatregelen (10.2). Hetzelfde geldt voor registraties buiten het IMS, zoals een keuringsregister of de toolboxregistratie in Appy. Die leg je zelf vast als **bewijsbron**; daar hoeft niets voor geprogrammeerd te worden.
 
@@ -621,7 +624,7 @@ Een bron die je op **niet actief** zet, blijft bewaard maar telt niet meer mee i
       },
       {
         title: "Normmatrix en audit-ready-score",
-        text: `Vóór een externe audit wil je weten: zijn we klaar? Open **Normenbeheer** → **Normmatrix en audit-ready-score**. Per norm zie je:
+        text: `Vóór een externe audit wil je weten: zijn we klaar? Open **Normenbeheer** → tabblad **Audit-ready-score**. Per norm zie je:
 
 - **Bewijs gekoppeld**: hoeveel eisen minstens één bewijsstuk hebben;
 - **Getoetst in de cyclus**: hoeveel eisen dit jaar of de 2 jaren ervoor in een afgeronde audit zijn getoetst (en hoeveel er gepland zijn);
@@ -708,10 +711,10 @@ Bestaande regels worden bijgewerkt op nummer, lege cellen wissen niets en opnieu
       },
       {
         title: "Relatiematrix inlezen",
-        text: `Een bestaande relatiematrix uit Excel (normeisen als regels, documenten als kolommen, een x waar een document een eis afdekt) zet je over met **Documentbeheer → Relatiematrix per norm → Relatiematrix uit Excel inlezen**. Kies het bestand (of plak de cellen), bekijk het voorbeeld, controleer de norm en klik op **Inlezen**.
+        text: `Een bestaande relatiematrix uit Excel (normeisen als regels, de hoofdstukken en documenten van het handboek als kolommen, een x waar een document een eis afdekt) zet je over met **Normenbeheer → Relatiematrix → Relatiematrix uit Excel inlezen**. Kies het bestand (of plak de cellen), bekijk het voorbeeld, controleer de norm en klik op **Inlezen**.
 
-Paragrafen die de norm nog niet heeft, worden normeisen; documenten die nog niet in Documentbeheer staan, worden aangemaakt zonder link naar SharePoint (vul die daarna aan). Bestaande documenten worden herkend op nummer en titel. Kolommen zonder kruisje worden overgeslagen en een dubbel paragraafnummer wordt gemeld. Vink je "Koppelingen … die niet in het bestand staan weghalen" aan, dan wordt de matrix in het IMS gelijk aan het bestand; anders worden alleen kruisjes toegevoegd.`,
-        links: [{ href: "/documenten/relatiematrix", label: "Relatiematrix" }],
+Paragrafen die de norm nog niet heeft, worden normeisen. Alle kolommen worden overgenomen, ook zonder kruisje: een kolom met een nummer als 1.2 of B.4 wordt een hoofdstuk van het handboek, de rest documenten (de kolom "Niet van toepassing" zet eisen op n.v.t.). Documenten die nog niet in Documentbeheer staan, worden aangemaakt zonder link naar SharePoint (vul die daarna aan); bestaande worden herkend op nummer en titel. Met "Handboekindeling overnemen" krijgen de kolommen de volgorde en hoofdstukken uit het bestand. Een dubbel paragraafnummer wordt gemeld. Vink je "Koppelingen … die niet in het bestand staan weghalen" aan, dan wordt de matrix in het IMS gelijk aan het bestand; anders worden alleen kruisjes toegevoegd.`,
+        links: [{ href: "/normen/relatiematrix", label: "Relatiematrix" }],
       },
     ],
   },
