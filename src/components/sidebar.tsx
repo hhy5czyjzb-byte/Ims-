@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { setViewAs } from "@/app/(app)/view-as-actions";
 import { brand } from "@/theme/brand";
 import { AppVersion } from "./app-version";
@@ -85,6 +85,24 @@ export function Sidebar({
     };
   }, [open]);
   const current = nav.flatMap((g) => g.items).find((i) => isActive(i.href));
+  // Sneltoets "/" = zoekvak (niet als je al in een invoerveld typt).
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      if (collapsed && window.matchMedia("(min-width: 1024px)").matches) {
+        window.location.href = "/zoeken";
+        return;
+      }
+      if (!window.matchMedia("(min-width: 1024px)").matches) setOpen(true);
+      setTimeout(() => searchRef.current?.focus(), 50);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [collapsed]);
 
   return (
     <>
@@ -105,6 +123,16 @@ export function Sidebar({
           <Image src={brand.logo.color} alt={brand.companyName} width={120} height={27} priority className="h-auto w-[110px]" />
         </Link>
         <span className="ml-auto truncate text-sm font-medium text-neutral-600">{current?.label}</span>
+        <Link
+          href="/zoeken"
+          aria-label="Zoeken"
+          className="-mr-1 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-neutral-800 no-underline hover:bg-neutral-100"
+        >
+          <svg viewBox="0 0 24 24" className="size-5" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="11" cy="11" r="6" />
+            <path d="m20 20-4.5-4.5" />
+          </svg>
+        </Link>
       </header>
       {open && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden print:hidden" onClick={() => setOpen(false)} aria-hidden />}
       {collapsed && (
@@ -120,6 +148,17 @@ export function Sidebar({
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
+          <Link
+            href="/zoeken"
+            aria-label="Zoeken"
+            title="Zoeken"
+            className="mt-2 inline-flex size-9 items-center justify-center rounded-md text-neutral-700 no-underline hover:bg-neutral-100"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m20 20-4.5-4.5" />
+            </svg>
+          </Link>
           <span className="mt-3 text-xs font-medium tracking-wide text-neutral-500 [writing-mode:vertical-rl]">Menu</span>
         </div>
       )}
@@ -150,6 +189,21 @@ export function Sidebar({
           </Link>
           <div className="mt-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">Integraal managementsysteem</div>
         </div>
+        <form action="/zoeken" role="search" className="px-3 pt-3" onSubmit={() => setOpen(false)}>
+          <label htmlFor="zoek-ims" className="sr-only">
+            Zoeken in het IMS
+          </label>
+          <input
+            id="zoek-ims"
+            ref={searchRef}
+            type="search"
+            name="q"
+            placeholder="Zoeken…  ( / )"
+            className="input w-full"
+            autoComplete="off"
+            title="Zoeken in acties, risico's, wetgeving, meldingen, audits, documenten en meer. Sneltoets: /"
+          />
+        </form>
         <nav className="flex-1 overflow-y-auto px-3 py-4 text-sm">
           {nav.map((group, gi) => (
             <div key={gi} className="mb-4">

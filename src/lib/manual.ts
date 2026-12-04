@@ -98,6 +98,11 @@ Elk onderdeel kan als bewijs aan een **normeis** hangen. Zo zie je per norm welk
 Veel onderdelen hebben tabbladen bovenaan. Op de telefoon kun je die opzij vegen.`,
       },
       {
+        title: "Zoeken",
+        text: `Bovenaan het menu staat een **zoekvak** (sneltoets: druk op **/**). Het zoekt in één keer door acties, risico's en kansen, wet- en regelgeving, meldingen, audits en bevindingen, milieuaspecten, doelstellingen, documenten, normeisen, processen en leveranciers. Elk woord moet voorkomen; met "aanhalingstekens" zoek je op een zinsdeel. Op nummer kan ook: #12 (actie), R-003 of K-002 (risico/kans), W-001 (wettelijke eis), M-004 (melding), AU-002 (audit), AU-002/1 (bevinding), MA-010 (milieuaspect), D-002 (doelstelling), of het eigen nummer uit het register (R01, W001). Met de knoppen boven de resultaten toon je alleen één soort. Onderdelen die voor jouw rol verborgen zijn, worden niet doorzocht.`,
+        links: [{ href: "/zoeken", label: "Zoeken" }],
+      },
+      {
         title: "Filteren",
         text: `Boven de meeste lijsten staan filters. Bij een keuzelijst met vinkjes kun je meerdere waarden kiezen: je ziet dan alles wat aan **een van die keuzes** voldoet. Verschillende filters samen werken als "en". Op de telefoon zitten de filters achter de knop "Filters".`,
       },
