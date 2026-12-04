@@ -3,20 +3,27 @@
  * meerdere links. Het bestand zelf blijft in SharePoint. Puur en getest.
  */
 
-/** Voorstellen voor de soort (vrij te typen). Ook de volgorde in de lijst. */
-export const REVIEW_DOCUMENT_KINDS = ["Presentatie", "Notulen", "Verslag", "Actielijst", "Bijlage", "Overig"] as const;
+import { choiceListDef } from "./choice-lists";
 
-/** Volgorde van de bestanden: eerst op soort (volgens de lijst, onbekende soorten daarna op naam), dan op volgorde van toevoegen. */
-export function compareReviewDocuments(
-  a: { kind: string; sortOrder: number; createdAt: Date },
-  b: { kind: string; sortOrder: number; createdAt: Date },
-): number {
+/** Standaardsoorten (de keuzelijst "Soort bestand" in Stamgegevens → Keuzelijsten; daar aan te passen). */
+export const REVIEW_DOCUMENT_KINDS: readonly string[] = choiceListDef("reviewDocumentKind")?.defaults ?? [];
+
+type Sortable = { kind: string; sortOrder: number; createdAt: Date };
+
+/**
+ * Volgorde van de bestanden: eerst op soort volgens de keuzelijst (`kinds`; onbekende soorten daarna, op naam), dan in
+ * de volgorde van toevoegen.
+ */
+export function reviewDocumentComparator(kinds: readonly string[] = REVIEW_DOCUMENT_KINDS) {
   const rank = (k: string) => {
-    const i = REVIEW_DOCUMENT_KINDS.findIndex((x) => x.toLowerCase() === k.trim().toLowerCase());
-    return i < 0 ? REVIEW_DOCUMENT_KINDS.length - 1 : i;
+    const i = kinds.findIndex((x) => x.toLowerCase() === k.trim().toLowerCase());
+    return i < 0 ? kinds.length : i;
   };
-  return rank(a.kind) - rank(b.kind) || a.kind.localeCompare(b.kind, "nl") || a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime();
+  return (a: Sortable, b: Sortable): number =>
+    rank(a.kind) - rank(b.kind) || a.kind.localeCompare(b.kind, "nl") || a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime();
 }
+
+export const compareReviewDocuments = reviewDocumentComparator();
 
 /** Foutmelding bij een ongeldige link (alleen https), anders null. */
 export function reviewDocumentUrlProblem(url: string): string | null {

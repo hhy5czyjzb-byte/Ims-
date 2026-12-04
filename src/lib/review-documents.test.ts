@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareReviewDocuments, reviewDocumentUrlProblem, titleFromUrl } from "./review-documents";
+import { compareReviewDocuments, REVIEW_DOCUMENT_KINDS, reviewDocumentComparator, reviewDocumentUrlProblem, titleFromUrl } from "./review-documents";
 
 test("reviewDocumentUrlProblem", () => {
   assert.equal(reviewDocumentUrlProblem("https://voorbeeld.sharepoint.com/sites/kwaliteit/MR.pptx"), null);
@@ -22,5 +22,15 @@ test("compareReviewDocuments: op soort, dan volgorde van toevoegen", () => {
   assert.deepEqual(
     list.sort(compareReviewDocuments).map((x) => `${x.kind}${x.createdAt.getDate()}`),
     ["presentatie4", "Notulen3", "Bijlage31", "Bijlage1", "Eigen soort2"],
+  );
+});
+
+test("volgorde volgens de eigen keuzelijst", () => {
+  assert.ok(REVIEW_DOCUMENT_KINDS.includes("Notulen"));
+  const d = (kind: string) => ({ kind, sortOrder: 0, createdAt: new Date(2026, 0, 1) });
+  const cmp = reviewDocumentComparator(["Notulen", "Agenda", "Presentatie"]);
+  assert.deepEqual(
+    [d("Presentatie"), d("Overig"), d("Agenda"), d("Notulen")].sort(cmp).map((x) => x.kind),
+    ["Notulen", "Agenda", "Presentatie", "Overig"],
   );
 });

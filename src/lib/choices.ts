@@ -8,7 +8,10 @@ import { CHOICE_LISTS, choiceListDef, type ChoiceListKey } from "@/lib/choice-li
  */
 
 /** Waar de waarde van een lijst wordt opgeslagen (model + veld). */
-export const CHOICE_FIELDS: Record<ChoiceListKey, { model: "report" | "risk" | "legalRequirement" | "location"; field: string }> = {
+export const CHOICE_FIELDS: Record<
+  ChoiceListKey,
+  { model: "report" | "risk" | "legalRequirement" | "location" | "reviewDocument"; field: string; required?: true }
+> = {
   accidentCategory: { model: "report", field: "accidentCategory" },
   injury: { model: "report", field: "injury" },
   rootCauseMethod: { model: "report", field: "rootCauseMethod" },
@@ -18,6 +21,7 @@ export const CHOICE_FIELDS: Record<ChoiceListKey, { model: "report" | "risk" | "
   legalTheme: { model: "legalRequirement", field: "theme" },
   regulationType: { model: "legalRequirement", field: "regulationType" },
   locationKind: { model: "location", field: "kind" },
+  reviewDocumentKind: { model: "reviewDocument", field: "kind", required: true },
 };
 
 /** Alle opties (ook verborgen) per lijst, op volgorde. Eén keer per verzoek. */
@@ -44,12 +48,12 @@ export async function getChoiceMap<K extends ChoiceListKey>(keys: readonly K[]):
 
 /** Aantal records per waarde (voor "in gebruik", verwijderen en "overnemen in de lijst"). */
 export async function usedValues(key: ChoiceListKey): Promise<Map<string, number>> {
-  const { model, field } = CHOICE_FIELDS[key];
+  const { model, field, required } = CHOICE_FIELDS[key];
   // groupBy per model; het veld is een vaste naam uit CHOICE_FIELDS (geen invoer van buiten).
   const delegate = prisma[model] as unknown as {
     groupBy: (args: { by: string[]; _count: { _all: true }; where: Record<string, unknown> }) => Promise<Record<string, unknown>[]>;
   };
-  const rows = await delegate.groupBy({ by: [field], _count: { _all: true }, where: { [field]: { not: null } } });
+  const rows = await delegate.groupBy({ by: [field], _count: { _all: true }, where: required ? {} : { [field]: { not: null } } });
   const out = new Map<string, number>();
   for (const r of rows) {
     const v = String(r[field] ?? "").trim();

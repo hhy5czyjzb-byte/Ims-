@@ -29,6 +29,7 @@ import {
 } from "../actions";
 import { RichTextarea } from "@/components/rich-textarea";
 import { ReviewDocuments } from "../review-documents";
+import { getChoices } from "@/lib/choices";
 
 export const metadata = { title: "Directiebeoordeling" };
 
@@ -159,7 +160,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         </div>
       )}
 
-      <ReviewDocuments reviewId={review.id} documents={review.documents} canEdit={can(user, "review.edit")} />
+      <ReviewDocuments reviewId={review.id} documents={review.documents} canEdit={can(user, "review.edit")} kinds={await getChoices("reviewDocumentKind")} />
 
       {review.slides.length === 0 && (
         <p className="mt-6 text-sm text-neutral-600">

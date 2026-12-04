@@ -7,7 +7,16 @@
  */
 
 export type ChoiceListKey =
-  "accidentCategory" | "injury" | "rootCauseMethod" | "causeCategory" | "riskOrigin" | "riskTheme" | "legalTheme" | "regulationType" | "locationKind";
+  | "accidentCategory"
+  | "injury"
+  | "rootCauseMethod"
+  | "causeCategory"
+  | "riskOrigin"
+  | "riskTheme"
+  | "legalTheme"
+  | "regulationType"
+  | "locationKind"
+  | "reviewDocumentKind";
 
 export type ChoiceListDef = {
   key: ChoiceListKey;
@@ -90,6 +99,14 @@ export const CHOICE_LISTS: readonly ChoiceListDef[] = [
     usedIn: "Soort van een vestiging",
     mode: "suggest",
     defaults: ["Hoofdkantoor", "Vestiging", "Betoncentrale", "Prefabfabriek", "Werkplaats", "Depot / opslag", "Recyclinglocatie", "Kantoor", "Overig"],
+  },
+  {
+    key: "reviewDocumentKind",
+    title: "Soort bestand",
+    group: "Directiebeoordeling",
+    usedIn: "Bestanden in SharePoint bij een directiebeoordeling (presentatie, notulen, …); de volgorde is ook de volgorde in de lijst",
+    mode: "suggest",
+    defaults: ["Presentatie", "Notulen", "Verslag", "Actielijst", "Bijlage", "Overig"],
   },
 ];
 

@@ -7,7 +7,8 @@ import { Badge, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
-import { compareReviewDocuments, REVIEW_DOCUMENT_KINDS } from "@/lib/review-documents";
+import { reviewDocumentComparator } from "@/lib/review-documents";
+import { getChoices } from "@/lib/choices";
 import { createReview, registerReview } from "./actions";
 
 export const metadata = { title: "Directiebeoordeling" };
@@ -24,6 +25,8 @@ export default async function ReviewsPage() {
       _count: { select: { slides: true } },
     },
   });
+  const kinds = await getChoices("reviewDocumentKind");
+  const compareDocs = reviewDocumentComparator(kinds);
   const latest = reviews[0];
   // Als basis voor een nieuwe beoordeling alleen beoordelingen met dia's in het IMS.
   const withSlides = reviews.filter((r) => r._count.slides > 0);
@@ -64,7 +67,7 @@ export default async function ReviewsPage() {
           <tbody>
             {reviews.map((r) => {
               const open = r.actions.filter((a) => a.status === "OPEN" || a.status === "IN_PROGRESS").length;
-              const docs = [...r.documents].sort(compareReviewDocuments);
+              const docs = [...r.documents].sort(compareDocs);
               return (
                 <tr key={r.id}>
                   <td className="font-semibold whitespace-nowrap">{r.year}</td>
@@ -141,9 +144,9 @@ export default async function ReviewsPage() {
               <input type="checkbox" name="approved" defaultChecked /> Is vastgesteld (op de datum van de vergadering)
             </label>
             <Field label="Soort bestand">
-              <input name="kind" list="review-kinds" className="input" defaultValue="Presentatie" />
+              <input name="kind" list="review-kinds" className="input" defaultValue={kinds[0] ?? ""} />
               <datalist id="review-kinds">
-                {REVIEW_DOCUMENT_KINDS.map((k) => (
+                {kinds.map((k) => (
                   <option key={k} value={k} />
                 ))}
               </datalist>

@@ -4,14 +4,14 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Field } from "@/components/ui";
 import { formatDate } from "@/lib/format";
-import { compareReviewDocuments, REVIEW_DOCUMENT_KINDS } from "@/lib/review-documents";
+import { reviewDocumentComparator } from "@/lib/review-documents";
 import { addReviewDocument, deleteReviewDocument, saveReviewDocumentField } from "./actions";
 
 export type ReviewDocumentRow = { id: string; kind: string; title: string; url: string; sortOrder: number; createdAt: Date };
 
 /** Soort als keuzelijst; een eigen soort die al gebruikt is blijft kiesbaar. */
-function kindOptions(current?: string) {
-  const list: string[] = [...REVIEW_DOCUMENT_KINDS];
+function kindOptions(kinds: readonly string[], current?: string) {
+  const list: string[] = [...kinds];
   if (current && !list.some((k) => k.toLowerCase() === current.toLowerCase())) list.push(current);
   return list.map((k) => ({ value: k, label: k }));
 }
@@ -20,8 +20,19 @@ function kindOptions(current?: string) {
  * "Bestanden in SharePoint" bij een directiebeoordeling: presentatie, notulen, verslag, bijlagen … als links. Ook bij
  * een vastgestelde beoordeling aan te vullen (notulen komen vaak later).
  */
-export function ReviewDocuments({ reviewId, documents, canEdit }: { reviewId: string; documents: ReviewDocumentRow[]; canEdit: boolean }) {
-  const docs = [...documents].sort(compareReviewDocuments);
+export function ReviewDocuments({
+  reviewId,
+  documents,
+  canEdit,
+  kinds,
+}: {
+  reviewId: string;
+  documents: ReviewDocumentRow[];
+  canEdit: boolean;
+  /** Keuzelijst "Soort bestand" (Stamgegevens → Keuzelijsten). */
+  kinds: readonly string[];
+}) {
+  const docs = [...documents].sort(reviewDocumentComparator(kinds));
   return (
     <section id="bestanden" className="card mt-4 scroll-mt-4">
       <h2 className="mb-1">Bestanden in SharePoint</h2>
@@ -48,7 +59,7 @@ export function ReviewDocuments({ reviewId, documents, canEdit }: { reviewId: st
                     kind="select"
                     ariaLabel="Soort bestand"
                     defaultValue={d.kind}
-                    options={kindOptions(d.kind)}
+                    options={kindOptions(kinds, d.kind)}
                     save={saveReviewDocumentField.bind(null, d.id, "kind")}
                   />
                 </td>
@@ -99,7 +110,7 @@ export function ReviewDocuments({ reviewId, documents, canEdit }: { reviewId: st
           <Field label="Soort" className="sm:col-span-1">
             <input name="kind" required list="review-document-kinds" className="input" placeholder="Bijv. Notulen" />
             <datalist id="review-document-kinds">
-              {REVIEW_DOCUMENT_KINDS.map((k) => (
+              {kinds.map((k) => (
                 <option key={k} value={k} />
               ))}
             </datalist>
