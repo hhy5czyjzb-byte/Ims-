@@ -41,6 +41,7 @@ test("smartCheck: alle vijf letters nodig", () => {
     indicator: "IF",
     targetText: "≤ 3,8",
     ownerText: "QHSE-manager",
+    acceptance: "Vastgesteld in de directiebeoordeling",
     feasibility: "2025 was al 2,24",
     deadline: new Date("2027-12-31"),
   };
@@ -51,6 +52,9 @@ test("smartCheck: alle vijf letters nodig", () => {
   assert.equal(smartCheck({ ...full, deadline: null, termText: "Per kwartaal" }).ok, true);
   assert.equal(smartCheck({ ...full, targetText: "", targetValue: 3.8 }).letters.M, true);
   assert.equal(smartCheck({ ...full, feasibility: "" }).letters.R, false);
-  assert.equal(smartCheck({ ...full, ownerText: null }).letters.A, false);
+  // Acceptabel = draagvlak (afgestemd met), niet de eigenaar; de eigenaar hoort bij Specifiek (wie).
+  assert.equal(smartCheck({ ...full, acceptance: "" }).letters.A, false);
+  assert.equal(smartCheck({ ...full, ownerText: null }).letters.A, true);
+  assert.equal(smartCheck({ ...full, ownerText: null }).letters.S, false);
   assert.equal(smartCheck({ ...full, description: "" }).letters.S, false);
 });

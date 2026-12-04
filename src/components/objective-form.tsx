@@ -38,7 +38,7 @@ export function ObjectiveForm({
       <p className="text-sm text-neutral-600 md:col-span-4">
         Een doelstelling moet <b>SMART</b> zijn: Specifiek, Meetbaar, Acceptabel, Realistisch en Tijdgebonden. Opslaan kan pas als alle vijf zijn ingevuld.
       </p>
-      <Letter l="S" title="Specifiek — wat precies, en waarom?" />
+      <Letter l="S" title="Specifiek — wat precies, waarom, en wie is eigenaar?" />
       <Field label="Doelstelling" className="md:col-span-3">
         <input name="title" required maxLength={300} defaultValue={o?.title} className="input" placeholder="Bijv. Minder ongevallen met verzuim" />
       </Field>
@@ -53,6 +53,13 @@ export function ObjectiveForm({
 
           placeholder="Bijv. Het aantal ongevallen met verzuim terugdringen door betere WPI's en toolboxen."
         />
+      </Field>
+
+      <Field label="Eigenaar (gebruiker)" className="md:col-span-2">
+        <Select name="ownerId" options={lookups.users} defaultValue={o?.ownerId} placeholder="—" />
+      </Field>
+      <Field label="Of eigenaar (functie)" className="md:col-span-2">
+        <input name="ownerText" maxLength={200} defaultValue={o?.ownerText ?? ""} className="input" placeholder="Bijv. QHSE-manager" />
       </Field>
 
       <Letter l="M" title="Meetbaar — waaraan zie je dat het gehaald is?" />
@@ -78,14 +85,8 @@ export function ObjectiveForm({
         <input name="reviewIntervalMonths" type="number" min={1} max={24} defaultValue={o?.reviewIntervalMonths ?? 3} className="input" />
       </Field>
 
-      <Letter l="A" title="Acceptabel — wie is eigenaar, en met wie is het afgestemd?" />
-      <Field label="Eigenaar (gebruiker)">
-        <Select name="ownerId" options={lookups.users} defaultValue={o?.ownerId} placeholder="—" />
-      </Field>
-      <Field label="Of eigenaar (functie)">
-        <input name="ownerText" maxLength={200} defaultValue={o?.ownerText ?? ""} className="input" placeholder="Bijv. QHSE-manager" />
-      </Field>
-      <Field label="Afgestemd met / draagvlak" className="md:col-span-2">
+      <Letter l="A" title="Acceptabel — is er draagvlak: met wie is het afgestemd en wie heeft het aanvaard?" />
+      <Field label="Afgestemd met / draagvlak" className="md:col-span-4" hint="Bijv. directie, BU-directeuren, de eigenaar zelf, OR of medewerkers.">
         <input
           name="acceptance"
           maxLength={500}

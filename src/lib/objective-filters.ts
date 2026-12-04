@@ -13,6 +13,7 @@ export type ObjectiveSearch = {
   norm?: string;
   toetsing?: string;
   smart?: string; // "nee" = nog niet SMART (in code gefilterd)
+  weergave?: string; // "smart" = SMART-overzicht in plaats van de lijst (geen filter)
 };
 
 /** Filters van de doelstellingen (gedeeld met de export); voorwaarden in AND. */

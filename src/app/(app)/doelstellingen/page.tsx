@@ -18,6 +18,7 @@ import { ChartCard, SegmentBar } from "@/components/charts";
 import { ObjectiveRoadmap, ObjectiveWall, OnTrackMeter, objectiveVisual, type ObjectiveVisual } from "@/components/objective-charts";
 import { ObjectiveForm } from "@/components/objective-form";
 import { SmartBadge } from "@/components/smart-badge";
+import { SmartTable } from "@/components/smart-card";
 import { createObjective } from "./actions";
 import { Filters } from "@/components/mobile-filters";
 import { MultiSelect } from "@/components/multi-select";
@@ -111,6 +112,8 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
   const achievedPct = finals.length ? Math.round((finals.filter((o) => o.status === "ACHIEVED").length / finals.length) * 100) : null;
   const notSmart = all.filter((o) => !smartCheck(o).ok).length;
   const overdue = all.filter((o) => o.nextReviewDate && o.nextReviewDate < now && !FINAL_STATUSES.includes(o.status)).length;
+  const view = sp.weergave === "smart" ? "smart" : "lijst";
+  const shown = list.filter((o) => sp.smart !== "nee" || !smartCheck(o).ok);
   const visuals: ObjectiveVisual[] = all.map(objectiveVisual);
 
   const exportQuery = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
@@ -231,8 +234,30 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
         </form>
       </Filters>
 
+      <nav className="tabs mb-4 flex gap-1 border-b border-neutral-200 print:hidden" aria-label="Weergave">
+        {[
+          { key: "lijst", label: "Lijst met voortgang" },
+          { key: "smart", label: "SMART-overzicht" },
+        ].map((t) => {
+          const q = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== "weergave") as [string, string][]);
+          if (t.key === "smart") q.set("weergave", "smart");
+          const qs = q.toString();
+          return (
+            <Link
+              key={t.key}
+              href={`/doelstellingen${qs ? `?${qs}` : ""}`}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm no-underline ${t.key === view ? "border-brand-red font-semibold text-brand-red-dark" : "border-transparent text-neutral-600 hover:text-neutral-900"}`}
+            >
+              {t.label}
+            </Link>
+          );
+        })}
+      </nav>
+
       {list.length === 0 ? (
         <EmptyState>Geen doelstellingen met deze filters.{canEdit && " Voeg er een toe of importeer je lijst uit Excel."}</EmptyState>
+      ) : view === "smart" ? (
+        <SmartTable items={shown.map((o) => ({ ...o, code: objectiveDisplayCode(o) }))} />
       ) : (
         <div className="card overflow-x-auto p-0">
           <table className="table">
@@ -250,53 +275,51 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
               </tr>
             </thead>
             <tbody>
-              {list
-                .filter((o) => sp.smart !== "nee" || !smartCheck(o).ok)
-                .map((o) => {
-                  const prog = objectiveProgress(
-                    o.baselineValue === null ? null : Number(o.baselineValue),
-                    o.targetValue === null ? null : Number(o.targetValue),
-                    o.currentValue === null ? null : Number(o.currentValue),
-                  );
-                  const late = o.nextReviewDate && o.nextReviewDate < now && !FINAL_STATUSES.includes(o.status) && o.status !== "CANCELLED";
-                  return (
-                    <tr key={o.id} className={o.active ? "" : "text-neutral-400"}>
-                      <td className="font-mono text-xs whitespace-nowrap">
-                        <Link href={`/doelstellingen/${o.id}`}>{objectiveDisplayCode(o)}</Link>
-                      </td>
-                      <td>
-                        <Link href={`/doelstellingen/${o.id}`} className="font-medium">
-                          {o.title}
-                        </Link>
-                        {(o.indicator || o.targetText) && (
-                          <div className="text-xs text-neutral-500">{[o.indicator, o.targetText && `doel: ${o.targetText}`].filter(Boolean).join(" · ")}</div>
-                        )}
-                      </td>
-                      <td>
-                        <Badge className={OBJECTIVE_CATEGORY_CLASS[o.category]}>{OBJECTIVE_CATEGORY_LABEL[o.category]}</Badge>
-                        {o.discipline && <div className="text-xs text-neutral-500">{o.discipline.name}</div>}
-                      </td>
-                      <td>
-                        <SmartBadge o={o} />
-                      </td>
-                      <td className="text-xs">{o.owner?.name ?? o.ownerText ?? "—"}</td>
-                      <td className="text-xs whitespace-nowrap">{o.deadline ? formatDate(o.deadline) : (o.termText ?? "—")}</td>
-                      <td>{prog ? <ProgressBar value={prog.pct} /> : <span className="text-xs text-neutral-400">—</span>}</td>
-                      <td>
-                        <Badge className={OBJECTIVE_STATUS_CLASS[o.status]}>{OBJECTIVE_STATUS_LABEL[o.status]}</Badge>
-                      </td>
-                      <td className={`text-xs whitespace-nowrap ${late ? "font-semibold text-brand-red" : ""}`}>
-                        {FINAL_STATUSES.includes(o.status) ? "—" : formatDate(o.nextReviewDate)}
-                      </td>
-                    </tr>
-                  );
-                })}
+              {shown.map((o) => {
+                const prog = objectiveProgress(
+                  o.baselineValue === null ? null : Number(o.baselineValue),
+                  o.targetValue === null ? null : Number(o.targetValue),
+                  o.currentValue === null ? null : Number(o.currentValue),
+                );
+                const late = o.nextReviewDate && o.nextReviewDate < now && !FINAL_STATUSES.includes(o.status) && o.status !== "CANCELLED";
+                return (
+                  <tr key={o.id} className={o.active ? "" : "text-neutral-400"}>
+                    <td className="font-mono text-xs whitespace-nowrap">
+                      <Link href={`/doelstellingen/${o.id}`}>{objectiveDisplayCode(o)}</Link>
+                    </td>
+                    <td>
+                      <Link href={`/doelstellingen/${o.id}`} className="font-medium">
+                        {o.title}
+                      </Link>
+                      {(o.indicator || o.targetText) && (
+                        <div className="text-xs text-neutral-500">{[o.indicator, o.targetText && `doel: ${o.targetText}`].filter(Boolean).join(" · ")}</div>
+                      )}
+                    </td>
+                    <td>
+                      <Badge className={OBJECTIVE_CATEGORY_CLASS[o.category]}>{OBJECTIVE_CATEGORY_LABEL[o.category]}</Badge>
+                      {o.discipline && <div className="text-xs text-neutral-500">{o.discipline.name}</div>}
+                    </td>
+                    <td>
+                      <SmartBadge o={o} />
+                    </td>
+                    <td className="text-xs">{o.owner?.name ?? o.ownerText ?? "—"}</td>
+                    <td className="text-xs whitespace-nowrap">{o.deadline ? formatDate(o.deadline) : (o.termText ?? "—")}</td>
+                    <td>{prog ? <ProgressBar value={prog.pct} /> : <span className="text-xs text-neutral-400">—</span>}</td>
+                    <td>
+                      <Badge className={OBJECTIVE_STATUS_CLASS[o.status]}>{OBJECTIVE_STATUS_LABEL[o.status]}</Badge>
+                    </td>
+                    <td className={`text-xs whitespace-nowrap ${late ? "font-semibold text-brand-red" : ""}`}>
+                      {FINAL_STATUSES.includes(o.status) ? "—" : formatDate(o.nextReviewDate)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
       <p className="mt-2 text-xs text-neutral-500">
-        {list.length} doelstelling(en). De status verandert alleen via een beoordeling op de detailpagina (door QHSE of de eigenaar).
+        {shown.length} doelstelling(en). De status verandert alleen via een beoordeling op de detailpagina (door QHSE of de eigenaar).
       </p>
     </>
   );

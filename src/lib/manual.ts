@@ -338,7 +338,7 @@ In de lijst staat een document pas op **Revisie** (het moet herzien worden) als 
       },
       {
         title: "Wat en wanneer",
-        text: `- Een doelstelling is **SMART**: specifiek, meetbaar (indicator, nulmeting en streefwaarde), acceptabel (eigenaar), realistisch (onderbouwing) en tijdgebonden (deadline). De app controleert dat.
+        text: `- Een doelstelling is **SMART**: specifiek (wat, waarom en wie is eigenaar), meetbaar (indicator, nulmeting en streefwaarde), acceptabel (draagvlak: met wie is het afgestemd), realistisch (onderbouwing) en tijdgebonden (deadline). De app controleert dat. Op de pagina van een doelstelling staat bovenaan het blok **SMART** met per letter wat er is vastgelegd (een oranje gestippelde letter = nog invullen). Het tabblad **SMART-overzicht** op de pagina Doelstellingen zet alle doelstellingen met hun S, M, A, R en T in één tabel, zoals de dia in de directiebeoordeling; die kun je afdrukken of als Excel of Word downloaden.
 - De eigenaar **beoordeelt de voortgang** regelmatig, standaard elke 3 maanden. Vanaf 90 dagen vooraf staat het op Mijn werk.
 - Maatregelen om het doel te halen leg je vast als **acties** bij de doelstelling.
 - Aan het eind: behaald, deels behaald of niet behaald, met de reden.`,

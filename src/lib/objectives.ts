@@ -163,9 +163,9 @@ export type SmartInput = {
   termText?: string | null;
 };
 export const SMART_LETTERS = [
-  { key: "S", label: "Specifiek", hint: "wat precies (doelstelling + toelichting)" },
+  { key: "S", label: "Specifiek", hint: "wat precies, waarom en wie is eigenaar (doelstelling, toelichting, eigenaar)" },
   { key: "M", label: "Meetbaar", hint: "indicator en streefwaarde" },
-  { key: "A", label: "Acceptabel", hint: "eigenaar die het heeft aangenomen" },
+  { key: "A", label: "Acceptabel", hint: "draagvlak: met wie is het afgestemd en wie heeft het aanvaard" },
   { key: "R", label: "Realistisch", hint: "onderbouwing haalbaarheid en middelen" },
   { key: "T", label: "Tijdgebonden", hint: "deadline of termijn" },
 ] as const;
@@ -175,9 +175,9 @@ const filled = (v: unknown) => v !== null && v !== undefined && String(v).trim()
 
 export function smartCheck(o: SmartInput): { ok: boolean; letters: Record<SmartKey, boolean>; missing: string[] } {
   const letters: Record<SmartKey, boolean> = {
-    S: filled(o.title) && filled(o.description),
+    S: filled(o.title) && filled(o.description) && (filled(o.ownerId) || filled(o.ownerText)),
     M: filled(o.indicator) && (filled(o.targetText) || filled(o.targetValue)),
-    A: filled(o.ownerId) || filled(o.ownerText),
+    A: filled(o.acceptance),
     R: filled(o.feasibility),
     T: !!o.deadline || filled(o.termText),
   };

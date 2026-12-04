@@ -21,7 +21,7 @@ import { ChartCard } from "@/components/charts";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ObjectiveForm } from "@/components/objective-form";
-import { SmartBadge } from "@/components/smart-badge";
+import { SmartCard } from "@/components/smart-card";
 import { createObjectiveAction, deleteObjective, reviewObjective, updateObjective } from "../actions";
 import type { ObjectiveStatus } from "@prisma/client";
 import { RichTextarea } from "@/components/rich-textarea";
@@ -90,74 +90,56 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <section className="card lg:col-span-2">
-          <div className="mb-4">
-            <SmartBadge o={o} showMissing />
-          </div>
-          <RichText as="p" className="mb-4 text-sm text-neutral-700" text={o.description} />
-          <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-neutral-500">Indicator</dt>
-            <dd>{o.indicator ?? "—"}</dd>
-            <dt className="text-neutral-500">Nulmeting</dt>
-            <dd>{o.baselineText ?? fmt(base, o.unit)}</dd>
-            <dt className="text-neutral-500">Streefwaarde</dt>
-            <dd className="font-medium">{o.targetText ?? fmt(target, o.unit)}</dd>
-            <dt className="text-neutral-500">Laatst gemeten</dt>
-            <dd>{fmt(current, o.unit)}</dd>
-            <dt className="text-neutral-500">Voortgang</dt>
-            <dd className="max-w-xs">
-              {progressPct !== null ? (
-                <ProgressBar value={progressPct} />
-              ) : (
-                <span className="text-neutral-400">nog niet te berekenen (vul getallen in of geef een % bij de beoordeling)</span>
+        <div className="space-y-6 lg:col-span-2">
+          <SmartCard o={o} />
+          <section className="card">
+            <h2 className="mb-3">Voortgang en gegevens</h2>
+            <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-neutral-500">Laatst gemeten</dt>
+              <dd>{fmt(current, o.unit)}</dd>
+              <dt className="text-neutral-500">Voortgang</dt>
+              <dd className="max-w-xs">
+                {progressPct !== null ? (
+                  <ProgressBar value={progressPct} />
+                ) : (
+                  <span className="text-neutral-400">nog niet te berekenen (vul getallen in of geef een % bij de beoordeling)</span>
+                )}
+              </dd>
+              <dt className="text-neutral-500">Bedrijfsonderdeel</dt>
+              <dd>{o.discipline?.name ?? "Hele groep"}</dd>
+              <dt className="text-neutral-500">Beoordeling</dt>
+              <dd>
+                laatst {formatDate(o.lastReviewDate)} · volgende {FINAL_STATUSES.includes(o.status) ? "—" : formatDate(o.nextReviewDate)}
+              </dd>
+              {o.norms.length > 0 && (
+                <>
+                  <dt className="text-neutral-500">Geldt voor</dt>
+                  <dd>{o.norms.map((x) => x.code).join(", ")}</dd>
+                </>
               )}
-            </dd>
-            <dt className="text-neutral-500">Eigenaar</dt>
-            <dd>{o.owner?.name ?? o.ownerText ?? "—"}</dd>
-            <dt className="text-neutral-500">Afgestemd met</dt>
-            <dd>{o.acceptance ?? "—"}</dd>
-            <dt className="text-neutral-500">Realistisch omdat</dt>
-            <RichText as="dd" text={o.feasibility} empty="—" />
-            <dt className="text-neutral-500">Termijn</dt>
-            <dd>
-              {o.startDate && `${formatDate(o.startDate)} – `}
-              {o.deadline ? formatDate(o.deadline) : (o.termText ?? "—")}
-            </dd>
-            <dt className="text-neutral-500">Bedrijfsonderdeel</dt>
-            <dd>{o.discipline?.name ?? "Hele groep"}</dd>
-            <dt className="text-neutral-500">Beoordelen</dt>
-            <dd>
-              elke {o.reviewIntervalMonths} maand(en) · laatst {formatDate(o.lastReviewDate)} · volgende{" "}
-              {FINAL_STATUSES.includes(o.status) ? "—" : formatDate(o.nextReviewDate)}
-            </dd>
-            {o.norms.length > 0 && (
-              <>
-                <dt className="text-neutral-500">Geldt voor</dt>
-                <dd>{o.norms.map((x) => x.code).join(", ")}</dd>
-              </>
-            )}
-            {o.requirements.length > 0 && (
-              <>
-                <dt className="text-neutral-500">Normeisen</dt>
-                <dd className="space-y-0.5">
-                  {o.requirements.map((r) => (
-                    <div key={r.id}>
-                      {r.norm.code} {r.clause} {r.title}
-                    </div>
-                  ))}
-                </dd>
-              </>
-            )}
-            {o.reductionTarget && (
-              <>
-                <dt className="text-neutral-500">CO2-reductiedoel</dt>
-                <dd>
-                  <Link href={`/co2/doelstellingen/${o.reductionTarget.id}`}>{o.reductionTarget.title}</Link>
-                </dd>
-              </>
-            )}
-          </dl>
-        </section>
+              {o.requirements.length > 0 && (
+                <>
+                  <dt className="text-neutral-500">Normeisen</dt>
+                  <dd className="space-y-0.5">
+                    {o.requirements.map((r) => (
+                      <div key={r.id}>
+                        {r.norm.code} {r.clause} {r.title}
+                      </div>
+                    ))}
+                  </dd>
+                </>
+              )}
+              {o.reductionTarget && (
+                <>
+                  <dt className="text-neutral-500">CO2-reductiedoel</dt>
+                  <dd>
+                    <Link href={`/co2/doelstellingen/${o.reductionTarget.id}`}>{o.reductionTarget.title}</Link>
+                  </dd>
+                </>
+              )}
+            </dl>
+          </section>
+        </div>
 
         <aside className="space-y-4">
           {canReview && (
