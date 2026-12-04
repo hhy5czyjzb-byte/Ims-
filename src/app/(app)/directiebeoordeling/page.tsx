@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/page-header";
 import { reviewDocumentComparator } from "@/lib/review-documents";
 import { getChoices } from "@/lib/choices";
 import { ReviewNav } from "./review-nav";
+import { deleteReview } from "./actions";
+import { ActionButton } from "@/components/action-button";
 
 export const metadata = { title: "Directiebeoordeling" };
 
@@ -80,7 +82,18 @@ export default async function ReviewsPage() {
                         </span>
                       </>
                     ) : (
-                      <Badge className="bg-amber-100 text-amber-900">Concept</Badge>
+                      <>
+                        <Badge className="bg-amber-100 text-amber-900">Concept</Badge>
+                        {canEdit && (
+                          <span className="mt-1 block print:hidden">
+                            <ActionButton
+                              action={deleteReview.bind(null, r.id)}
+                              label="Verwijderen"
+                              confirm={`Concept "${r.title}" verwijderen?${r._count.slides ? ` Ook de ${r._count.slides} dia's worden verwijderd.` : ""} De bestanden in SharePoint blijven bestaan.`}
+                            />
+                          </span>
+                        )}
+                      </>
                     )}
                   </td>
                   <td>

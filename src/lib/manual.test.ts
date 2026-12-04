@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { NAV } from "./menu";
 import { addedSectionKey, buildManual, defaultSection, defaultSectionKey, MANUAL, parseManualEdits, searchManual } from "./manual";
 
 test("handleiding: elke link gaat naar een bestaande pagina, ids en sleutels zijn uniek", () => {
@@ -23,6 +24,20 @@ test("handleiding: inlezen staat alleen bij de eerste inrichting", () => {
       assert.doesNotMatch(s.text, /\binlezen|\bimport/i, `${c.id}: ${s.title}`);
       for (const l of s.links ?? []) assert.doesNotMatch(l.href, /import/, `${c.id}: ${l.href}`);
     }
+});
+
+test("handleiding: hoofdstukken in de volgorde van het menu, eerste inrichting als laatste", () => {
+  const chapterFor: Record<string, string> = { "/beheer": "stamgegevens" };
+  const positions = NAV.flatMap((g) => g.items)
+    .map((i) => MANUAL.findIndex((c) => c.id === (chapterFor[i.href] ?? i.href.slice(1))))
+    .filter((i) => i >= 0);
+  assert.ok(positions.length >= 15, "de meeste menu-onderdelen hebben een hoofdstuk");
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b),
+    "volgorde wijkt af van het menu",
+  );
+  assert.equal(MANUAL.at(-1)?.id, "inrichting");
 });
 
 test("searchManual: alle woorden moeten voorkomen, alleen de treffers blijven over", () => {

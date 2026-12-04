@@ -150,53 +150,147 @@ Bovenaan staat **Eerst doen**: wat te laat is of deze week aan de beurt is. Klik
     ],
   },
   {
-    id: "wetgeving",
-    title: "Wet- en regelgeving",
-    summary: "Wettelijke eisen periodiek toetsen en de naleving aantonen.",
+    id: "normen",
+    title: "Normenbeheer",
+    summary: "Normeisen en de dekking met bewijs.",
     sections: [
       {
-        title: "Waarom",
-        text: `ISO 14001 (6.1.3 en 9.1.2) en VCA vragen dat we weten welke wet- en regelgeving voor ons geldt, en dat we **regelmatig controleren of we eraan voldoen**: de evaluatie van de naleving. Het is niet genoeg om een lijst te hebben; we moeten kunnen laten zien wanneer we getoetst hebben, door wie, met welke uitkomst en wat we deden als we niet voldeden.`,
+        title: "Normen en dekking",
+        text: `Per norm staan de eisen in een boom (hoofdstuk → paragraaf → deel-eis). Bij elke eis zie je welk bewijs eraan hangt. De **dekking** is het deel van de eisen waar minstens één bewijsstuk aan gekoppeld is: groen vanaf 80%, oranje vanaf 50%.
+
+Bewijs is: een document, proces of processtap, risico of kans, wettelijke eis, milieuaspect, doelstelling, of een **bewijsbron** zoals de context- en stakeholderanalyse (zie hieronder).
+
+Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE die op **niet van toepassing**, met de reden. Die eis telt dan niet mee.`,
+        links: [{ href: "/normen", label: "Normenbeheer" }],
       },
       {
-        title: "Wat en wanneer",
-        text: `- Elke wettelijke eis heeft een **eigenaar** en een **toetsfrequentie** (standaard elke 12 maanden).
-- De eigenaar **toetst** de eis vóór de datum "Volgende toetsing". Vanaf 90 dagen vooraf staat de eis op Mijn werk.
-- Is de datum verstreken, dan staat de eis op **Toetsing te laat** (rood op het dashboard en in het register).
-- Komt er een nieuwe wet of wijziging bij, dan voegt QHSE die toe aan het register, met eigenaar en frequentie.`,
-      },
-      {
-        title: "Zo toets je een wettelijke eis",
-        text: `1. Open de eis via **Mijn werk** of via Wet- en regelgeving (filter op toetsing verlopen).
-2. Lees wat de eis vraagt en bij **Bewijslast** wat je moet controleren, bijvoorbeeld een vergunning, keuring, melding of registratie.
-3. Controleer of we voldoen: zoek het bewijs op en kijk of het actueel is.
-4. Vul onder **Toetsing vastleggen** in:
-   - **Datum toetsing**: de dag dat je het controleerde.
-   - **Uitkomst**: voldoet, voldoet deels, voldoet niet of niet van toepassing.
-   - **Toelichting / bewijs**: wat je hebt bekeken en waar het bewijs staat (bijv. "keuringsrapport 2026 in SharePoint, map Keuringen").
-   - **Volgende toetsing**: wordt voorgesteld op basis van de toetsfrequentie.
-5. **Voldoet niet**: vul een actie in (wat, eigenaar, deadline). Dat is verplicht. **Voldoet deels**: maak ook een actie als er iets moet gebeuren.
-6. **Voldoet** of **n.v.t.**: lopende acties bij de eis kun je in dezelfde stap op Gereed zetten.
-7. Klik op **Toetsing opslaan**. De status, "laatst getoetst" en de volgende toetsing worden bijgewerkt.`,
+        title: "Relatiematrix",
+        text: `Sommige normen (bijvoorbeeld SVMS-007) vragen een **relatiematrix**: per normeis welke documenten van het handboek hem afdekken. In het IMS staat die apart in **Normenbeheer → Relatiematrix**, opgemaakt zoals de relatietabellen in het handboek. Kies bovenaan de norm.
+
+- Links staan de normeisen (rode regels = hoofdstukken van de norm), bovenaan alle documenten van het handboek, gegroepeerd per hoofdstuk van het handboek.
+- **Hoofdstukken als kolom**: QHSE kiest boven de matrix bij **Hoofdstukken** of de hoofdstukken van het handboek als **grijze kolom**, als **gewone kolom** (zoals in Excel) of **niet** worden getoond. Dat geldt voor iedereen en ook voor de afdruk. Is een kolom ten onrechte als hoofdstuk herkend, klik er dan in de bewerkmodus op en kies **Dit is een document, geen hoofdstuk**; de kolom blijft op dezelfde plek. Omgekeerd maakt **Dit is een hoofdstuk** (bij een kolomkop zonder kruisjes) van een kolom een hoofdstuk.
+- **Niet in de handboekindeling** is geen hoofdstuk: daar staan documenten die wel kruisjes bij deze norm hebben (bijvoorbeeld gekoppeld in Documentbeheer), maar geen plek in de handboekindeling. Klik er in de bewerkmodus op en zet elk document in een hoofdstuk, of kies **Kruisjes bij … weghalen**. Staat er niets meer onder, dan verdwijnt de kolom vanzelf.
+- Een **kruisje** betekent: dit document dekt deze normeis af. Het is dezelfde koppeling als bij het document (Koppelingen wijzigen) en telt mee in de **normdekking**.
+- De kolom **Niet van toepassing** zet een normeis op n.v.t.; die telt dan niet mee. Bij een paragraaf met onderliggende eisen geldt dat voor alles eronder.
+- **Grijze regels zijn kopregels**: een paragraaf met onderliggende eisen (bijvoorbeeld 2.1 met 2.1.1, 2.1.2 …) is vanzelf grijs; de regels eronder zijn de invulling en alleen die tellen mee. Is een regel zonder onderliggende eisen toch alleen een kopje, klik dan in de bewerkmodus op **kop** bij het nummer: de regel wordt grijs en telt niet mee. Nogmaals klikken maakt er weer een gewone normeis van.
+- **Matrix bewerken** (QHSE): klik op de knop **✎ Matrix bewerken**. Dan klik je op een vakje om een kruisje te zetten of weg te halen, op een **kolomkop** om het document te wijzigen (titel, nummer, link, hoofdstuk, verschuiven, uit de matrix halen), op een **hoofdstukkolom** om het hoofdstuk te wijzigen en op een **regel** om de normeis te wijzigen, een regel toe te voegen of een losse regel te verwijderen. Met **+ Kolom**, **+ Hoofdstuk** en **+ Regel** voeg je iets toe. Alles wordt direct opgeslagen en staat in het logboek. Klaar? **✓ Klaar met bewerken**.
+- **Koppelen aan een bestaand document**: een kolom met een oranje streep onder de kop heeft nog geen link naar SharePoint. Staat het document al in Documentbeheer, klik dan op de kolomkop en kies bij "Staat dit document al in Documentbeheer?" het bestaande document (het IMS stelt het best passende voor) en klik op **Koppelen**. De kruisjes gaan mee, het bestaande document krijgt deze plek in de matrix en het dubbele document verdwijnt. Hetzelfde kan op de pagina van het document in Documentbeheer.
+- Een rode stip (●) betekent: nog geen document. Met "normeisen zonder document" zie je alleen die; met "Alleen kolommen met een kruisje" wordt de matrix smaller.
+- De kolommen (hoofdstukken van het handboek en de documenten eronder) stelt QHSE in onder **Handboekindeling**: hoofdstuk toevoegen of hernoemen, een document in een ander hoofdstuk zetten of verschuiven. Die indeling geldt voor de matrix van elke norm.
+- Met **Afdrukken / PDF** of **Excel** maak je de matrix voor het handboek of de auditor.
+
+Documenten zonder link naar SharePoint staan in Documentbeheer als "Nog geen link": koppel ze aan het bestaande document of vul de link aan.`,
         links: [
-          { href: "/wetgeving", label: "Wet- en regelgeving" },
-          { href: "/wetgeving?toetsing=verlopen", label: "Toetsingen te laat" },
+          { href: "/normen/relatiematrix", label: "Relatiematrix" },
+          { href: "/normen/relatiematrix/indeling", label: "Handboekindeling" },
+          { href: "/documenten?filter=zonderlink", label: "Documenten zonder link" },
         ],
       },
       {
-        title: "Compliance-audit per vestiging",
-        text: `Naast de toetsing per eis kijken we eens per jaar **per vestiging** of de regels in de praktijk worden nageleefd.
-1. QHSE plant de audit bij Compliance-audits (vestiging, datum, auditor). De audit krijgt de vragen uit de vragenbank.
-2. De auditor klikt **Audit starten**, loopt de vragen langs op de vestiging en geeft per vraag een oordeel met de bevinding.
-3. Bij **voldoet niet** maakt de auditor een actie.
-4. Klaar? **Audit afronden** (kan pas als alles beoordeeld is en elke "voldoet niet" een actie heeft).
+        title: "Eigen bewijsbronnen",
+        text: `Sommige onderdelen van het IMS zijn zelf het bewijs voor een normeis, zonder dat er een document aan hangt: de context- en stakeholderanalyse (4.1 en 4.2), de leveranciersbeoordeling (ISO 9001 8.4), de interne audits (9.2), de directiebeoordeling (9.3), de meldingen met corrigerende maatregelen (10.2). Hetzelfde geldt voor registraties buiten het IMS, zoals een keuringsregister of de toolboxregistratie in Appy. Die leg je zelf vast als **bewijsbron**; daar hoeft niets voor geprogrammeerd te worden.
 
-Het oordeel per vestiging verandert de status van de wettelijke eis niet vanzelf. Gebruik het als input bij de volgende toetsing van die eis.`,
-        links: [{ href: "/wetgeving/vestigingen", label: "Compliance-audits" }],
+**Wat en wanneer**: QHSE, bij het inrichten en als er een onderdeel of registratie bijkomt. Bekijk het lijstje bij de jaarlijkse voorbereiding op de externe audit.
+
+**Zo doe je het**
+1. Ga naar **Normenbeheer** → **Bewijsbronnen**.
+2. De eerste keer: klik **Voorstel toevoegen**. Dan komen (naast de context) de leveranciersbeoordeling, audits, directiebeoordeling, meldingen en de compliance-audit per vestiging erin, gekoppeld aan de paragrafen die erbij horen. Pas ze daarna aan of verwijder wat je niet wilt.
+3. Iets anders toevoegen: **Bewijsbron toevoegen**. Vul een naam in, kies het **onderdeel van het IMS** (of laat leeg als het bewijs erbuiten staat), eventueel een **link** (een pagina in het IMS, bijvoorbeeld /wetgeving/vestigingen, of een SharePoint-/Appy-adres) en een omschrijving: wat is het bewijs en waar vindt de auditor het. Vink de **normeisen** aan. Kies je een hoofdstuk, dan worden de paragrafen eronder meegekoppeld.
+4. Je kunt ook vanaf de pagina van een normeis een bron koppelen of loskoppelen (blok **Bewijsbronnen**).
+5. Bij **Context en stakeholders** staat onderaan het blok **Normeisen**: dat is dezelfde bewijsbron ("Context- en stakeholderanalyse"), dus wat je daar aanvinkt zie je ook onder Bewijsbronnen en omgekeerd. De context staat er vanaf het begin in (4.1 en 4.2); bij de andere onderdelen voeg je de bron zelf toe.
+
+Een bron die je op **niet actief** zet, blijft bewaard maar telt niet meer mee in de dekking.
+
+**Bewijs voor de auditor**: bij de normeis staat welke bron het bewijs levert, met een link ernaartoe. Wijzigingen staan in het logboek.`,
+        links: [{ href: "/normen/bewijsbronnen", label: "Bewijsbronnen" }],
       },
       {
-        title: "Bewijs voor de auditor",
-        text: `De auditor kijkt naar: is het register compleet en actueel, is elke eis op tijd getoetst, staat bij de toetsing wat er bekeken is, en is er bij "voldoet niet" een actie die is uitgevoerd. De historie van toetsingen bij elke eis is dat bewijs. Toetsingen te laat zijn een veelvoorkomende bevinding.`,
+        title: "Normmatrix en audit-ready-score",
+        text: `Vóór een externe audit wil je weten: zijn we klaar? Open **Normenbeheer** → tabblad **Audit-ready-score**. Per norm zie je:
+
+- **Bewijs gekoppeld**: hoeveel eisen minstens één bewijsstuk hebben;
+- **Getoetst in de cyclus**: hoeveel eisen dit jaar of de 2 jaren ervoor in een afgeronde audit zijn getoetst (en hoeveel er gepland zijn);
+- **Open bevindingen**: major, minor en observaties die nog openstaan.
+
+De **score** (0–100) telt die drie samen: 50% bewijs, 30% getoetst en 20% bevindingen (min 25 per open major, min 10 per open minor). Vanaf 85 en zonder open major is een norm **audit-ready**, vanaf 65 **bijna**. Onder de score staat wat het meeste oplevert. Met **Eisen bekijken** of **Alleen aandachtspunten** zie je per eis wat ontbreekt, met links naar de eis en de audit. Eisen die niet van toepassing zijn tellen niet mee.
+
+**Bewijs voor de auditor**: de matrix laat per eis zien waar het bewijs staat en wanneer hij voor het laatst is getoetst.`,
+        links: [{ href: "/normen/matrix", label: "Normmatrix" }],
+      },
+    ],
+  },
+  {
+    id: "context",
+    title: "Context en stakeholders",
+    summary: "De contextanalyse jaarlijks herbeoordelen en vaststellen.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `ISO 9001 en ISO 14001 (4.1 en 4.2) vragen dat we weten wat er binnen en buiten de organisatie speelt (de **contextfactoren**), wie onze **stakeholders** zijn en wat ze van ons verwachten. Daaruit volgen de risico's en kansen en de verplichtingen.`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- De contextanalyse wordt **elk jaar** herbeoordeeld (en eerder bij een grote verandering, zoals een overname of nieuwe activiteit). De datum staat bij de versie; het dashboard waarschuwt.
+- Een **vastgestelde** versie kan niet meer worden gewijzigd: dat is het bewijs van wat er op dat moment gold.`,
+      },
+      {
+        title: "Zo herbeoordeel je de contextanalyse",
+        text: `1. Open Context en kies **Wijzigen (nieuwe conceptversie maken)**.
+2. Loop de paragrafen langs en pas aan wat veranderd is (**Paragraaf opslaan**).
+3. Werk de contextfactoren en stakeholders bij. Leidt een nieuwe factor tot een risico of kans? Voeg die toe in het risicoregister.
+4. Directie of QHSE klikt **Vaststellen**. De vorige versie blijft bewaard als vervangen versie.`,
+        links: [
+          { href: "/context", label: "Context" },
+          { href: "/context/versies", label: "Versies" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "processen",
+    title: "Processen",
+    summary: "Werkwijzen vastleggen, wijzigen en vrijgeven.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `ISO 9001 (4.4) vraagt dat we onze processen kennen: wat er gebeurt, in welke volgorde, wie verantwoordelijk is en hoe we weten of het goed gaat. Een proces in het IMS laat dat zien met een schema, een RACI (**R** uitvoeren, **A** eindverantwoordelijk, **C** raadplegen, **I** informeren) en termijnen.`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- Iedereen ziet de laatst **vrijgegeven** versie.
+- Verandert een werkwijze, dan past QHSE het proces aan en geeft het opnieuw vrij. Zo is altijd terug te zien wat wanneer gold.`,
+      },
+      {
+        title: "Zo pas je een proces aan (QHSE)",
+        text: `1. Klik op **Bewerken**. Je ziet een lijst met één regel per stap.
+2. Klik bij een stap op **Wijzigen** en beantwoord de vragen (naam, soort, wat daarna, wie). Klik op Opslaan.
+3. Bovenaan staan de controles, bijvoorbeeld "precies één A per stap".
+4. Klaar? **Vrijgeven**: kies kleine wijziging of grote wijziging en beschrijf wat er is veranderd.`,
+        links: [{ href: "/processen", label: "Processen" }],
+      },
+    ],
+  },
+  {
+    id: "documenten",
+    title: "Documentbeheer",
+    summary: "Documenten actueel houden en koppelen als bewijs.",
+    sections: [
+      {
+        title: "Waarom en hoe",
+        text: `ISO 9001 en ISO 14001 (7.5) vragen dat documenten actueel, goedgekeurd en vindbaar zijn. De documenten zelf staan in **SharePoint**. Het IMS bewaart een verwijzing met nummer, versie, eigenaar en revisiedatum, en koppelt het document aan normeisen en processen.
+
+Na een revisie van een document werk je in het IMS de **versie** en **revisiedatum** bij. Een nieuw document registreer je met **Registreren** en een link naar SharePoint.`,
+        links: [{ href: "/documenten", label: "Documentbeheer" }],
+      },
+      {
+        title: "Revisietermijn",
+        text: `De **revisiedatum** is de datum waarop een document voor het laatst is herzien. De **volgende revisie** is die datum plus de **revisietermijn**: standaard 12 maanden (eens per jaar). QHSE stelt de termijn in bij **Stamgegevens → Documenten**.
+
+In de lijst staat een document pas op **Revisie** (het moet herzien worden) als de volgende revisie voorbij is, en op **Binnenkort** als die binnen 30 dagen valt. Met het filter "Revisie nu of binnen 30 dagen" zie je wat aan de beurt is; het dashboard telt hetzelfde.`,
+        links: [
+          { href: "/beheer/documenten", label: "Revisietermijn instellen" },
+          { href: "/documenten?filter=revisie", label: "Documenten aan de beurt" },
+        ],
       },
     ],
   },
@@ -265,83 +359,6 @@ Het oordeel per vestiging verandert de status van de wettelijke eis niet vanzelf
     ],
   },
   {
-    id: "meldingen",
-    title: "Meldingen",
-    summary: "Ongevallen, incidenten, klachten en afwijkingen melden, onderzoeken en afsluiten.",
-    sections: [
-      {
-        title: "Waarom",
-        text: `ISO 9001 en ISO 14001 (10.2) en VCA vragen dat we afwijkingen, klachten, ongevallen en incidenten registreren, de **oorzaak onderzoeken**, maatregelen nemen zodat het niet opnieuw gebeurt, en controleren of die maatregelen **effectief** zijn. Het proces "Afwijkingen en corrigerende maatregelen" beschrijft de stappen en termijnen.`,
-        links: [{ href: "/processen", label: "Processen" }],
-      },
-      {
-        title: "Melden",
-        text: `**Iedereen mag melden**, en liever een melding te veel dan te weinig. Een bijna-ongeval of onveilige situatie melden voorkomt een ongeval.
-1. Ga naar Meldingen en kies het soort melding.
-2. Beschrijf **wat er is gebeurd**, waar en wanneer.
-3. Vul de **directe maatregel / correctie** in: wat je meteen hebt gedaan om het op te lossen of veilig te maken.
-4. Bij een ongeval: letsel, verzuim en of het **meldplichtig** is (ernstig letsel moet direct bij de Arbeidsinspectie gemeld worden).`,
-        links: [{ href: "/meldingen", label: "Meldingen" }],
-      },
-      {
-        title: "Afhandelen",
-        text: `1. QHSE of de behandelaar klikt **In behandeling nemen**. Is de melding niet terecht, dan **Afwijzen** met een toelichting.
-2. Doe de **oorzaakanalyse**: waarom kon dit gebeuren? Vraag een paar keer door ("waarom?") tot je bij de echte oorzaak komt, niet alleen "niet opgelet".
-3. Maak **acties**: een correctie om het nu op te lossen, en een **corrigerende maatregel** die de oorzaak wegneemt.
-4. Als de acties klaar zijn en er wat tijd overheen is gegaan: controleer of het gewerkt heeft en vul **Effectiviteit** in. Is het niet effectief, ga dan terug naar de oorzaakanalyse.
-5. **Melding afsluiten**. Dat kan pas als alle acties gereed zijn en (behalve bij een verbetervoorstel) de oorzaak en de effectiviteit zijn ingevuld.`,
-      },
-      {
-        title: "Bewijs voor de auditor",
-        text: `De auditor kijkt naar een paar meldingen: is de oorzaak echt onderzocht, past de maatregel bij de oorzaak, is de effectiviteit gecontroleerd en zijn de termijnen gehaald? Ook trends tellen: komen dezelfde soort meldingen steeds terug?`,
-      },
-    ],
-  },
-  {
-    id: "acties",
-    title: "Actielijst",
-    summary: "Acties uitvoeren, afsluiten en de effectiviteit controleren.",
-    sections: [
-      {
-        title: "Waarom",
-        text: `Alles wat beter moet, komt uiteindelijk uit op een actie: uit audits, meldingen, toetsingen, risico's, doelstellingen, leveranciers, CO2 en de directiebeoordeling. De actielijst laat zien dat we dingen ook echt **afmaken**. Open acties die ver over hun deadline zijn, zijn voor een auditor een teken dat het systeem niet werkt.`,
-      },
-      {
-        title: "Correctie of corrigerende maatregel?",
-        text: `- Een **correctie** lost het probleem nu op (de schade herstellen, het lek dichten).
-- Een **corrigerende maatregel** neemt de **oorzaak** weg, zodat het niet opnieuw gebeurt (de werkwijze aanpassen, een instructie geven).
-
-Bij een corrigerende maatregel moet de oorzaak zijn ingevuld voordat hij op Gereed kan. Bij het aanmaken hoeft dat nog niet; vaak weet je de oorzaak dan nog niet.`,
-      },
-      {
-        title: "Zo werk je een actie af",
-        text: `1. Open de actie via Mijn werk of de actielijst. Bij de herkomst zie je waar hij vandaan komt.
-2. Klik **Start uitvoering** als je begint.
-3. Bij een corrigerende maatregel: vul de **oorzaak** in en klik **Oorzaak opslaan**.
-4. Klaar? Klik **Gereed melden** en beschrijf bij **Resultaat / evaluatie** wat er gedaan is.
-5. Na een tijdje controleert QHSE of de eigenaar of het gewerkt heeft: **Effectiviteit gecontroleerd op** en **Uitkomst controle effectiviteit** in het wijzigformulier.
-
-Lukt de deadline niet? Pas de deadline aan met een reden, in plaats van de actie te laten verlopen.`,
-        links: [
-          { href: "/acties", label: "Actielijst" },
-          { href: "/acties?tab=audit", label: "Auditbevindingen" },
-        ],
-      },
-      {
-        title: "Meerdere acties tegelijk wijzigen",
-        text: `Na een audit of directiebeoordeling wil je vaak een hele reeks acties dezelfde eigenaar of deadline geven. Dat hoeft niet één voor één.
-
-1. Filter de actielijst zo dat je de acties ziet die je wilt wijzigen (bijv. bron Audit of status Lopend).
-2. Zet een **vinkje** voor de acties. Met het vinkje in de kop of **alles** kies je alle getoonde acties.
-3. Kies in de balk boven de lijst wat er verandert: **Eigenaar**, **Deadline** (of **weghalen**), **Status** en/of **Prioriteit**. Wat op "niet wijzigen" blijft staan, blijft zoals het was.
-4. Klik **Toepassen op … acties**. Je ziet direct hoeveel acties zijn gewijzigd.
-
-Een corrigerende maatregel zonder oorzaak gaat niet op Gereed; die wordt overgeslagen en genoemd in de melding. QHSE kan alle acties zo wijzigen, anderen alleen hun eigen acties (alleen die hebben een vinkje). Elke wijziging staat per actie in het logboek.`,
-        links: [{ href: "/acties", label: "Actielijst" }],
-      },
-    ],
-  },
-  {
     id: "audits",
     title: "Interne audits",
     summary: "Het auditprogramma plannen, audits uitvoeren en bevindingen afhandelen.",
@@ -385,29 +402,53 @@ Het tabblad **Terugkerende bevindingen** laat zien waar dezelfde soort bevinding
     ],
   },
   {
-    id: "context",
-    title: "Context en stakeholders",
-    summary: "De contextanalyse jaarlijks herbeoordelen en vaststellen.",
+    id: "wetgeving",
+    title: "Wet- en regelgeving",
+    summary: "Wettelijke eisen periodiek toetsen en de naleving aantonen.",
     sections: [
       {
         title: "Waarom",
-        text: `ISO 9001 en ISO 14001 (4.1 en 4.2) vragen dat we weten wat er binnen en buiten de organisatie speelt (de **contextfactoren**), wie onze **stakeholders** zijn en wat ze van ons verwachten. Daaruit volgen de risico's en kansen en de verplichtingen.`,
+        text: `ISO 14001 (6.1.3 en 9.1.2) en VCA vragen dat we weten welke wet- en regelgeving voor ons geldt, en dat we **regelmatig controleren of we eraan voldoen**: de evaluatie van de naleving. Het is niet genoeg om een lijst te hebben; we moeten kunnen laten zien wanneer we getoetst hebben, door wie, met welke uitkomst en wat we deden als we niet voldeden.`,
       },
       {
         title: "Wat en wanneer",
-        text: `- De contextanalyse wordt **elk jaar** herbeoordeeld (en eerder bij een grote verandering, zoals een overname of nieuwe activiteit). De datum staat bij de versie; het dashboard waarschuwt.
-- Een **vastgestelde** versie kan niet meer worden gewijzigd: dat is het bewijs van wat er op dat moment gold.`,
+        text: `- Elke wettelijke eis heeft een **eigenaar** en een **toetsfrequentie** (standaard elke 12 maanden).
+- De eigenaar **toetst** de eis vóór de datum "Volgende toetsing". Vanaf 90 dagen vooraf staat de eis op Mijn werk.
+- Is de datum verstreken, dan staat de eis op **Toetsing te laat** (rood op het dashboard en in het register).
+- Komt er een nieuwe wet of wijziging bij, dan voegt QHSE die toe aan het register, met eigenaar en frequentie.`,
       },
       {
-        title: "Zo herbeoordeel je de contextanalyse",
-        text: `1. Open Context en kies **Wijzigen (nieuwe conceptversie maken)**.
-2. Loop de paragrafen langs en pas aan wat veranderd is (**Paragraaf opslaan**).
-3. Werk de contextfactoren en stakeholders bij. Leidt een nieuwe factor tot een risico of kans? Voeg die toe in het risicoregister.
-4. Directie of QHSE klikt **Vaststellen**. De vorige versie blijft bewaard als vervangen versie.`,
+        title: "Zo toets je een wettelijke eis",
+        text: `1. Open de eis via **Mijn werk** of via Wet- en regelgeving (filter op toetsing verlopen).
+2. Lees wat de eis vraagt en bij **Bewijslast** wat je moet controleren, bijvoorbeeld een vergunning, keuring, melding of registratie.
+3. Controleer of we voldoen: zoek het bewijs op en kijk of het actueel is.
+4. Vul onder **Toetsing vastleggen** in:
+   - **Datum toetsing**: de dag dat je het controleerde.
+   - **Uitkomst**: voldoet, voldoet deels, voldoet niet of niet van toepassing.
+   - **Toelichting / bewijs**: wat je hebt bekeken en waar het bewijs staat (bijv. "keuringsrapport 2026 in SharePoint, map Keuringen").
+   - **Volgende toetsing**: wordt voorgesteld op basis van de toetsfrequentie.
+5. **Voldoet niet**: vul een actie in (wat, eigenaar, deadline). Dat is verplicht. **Voldoet deels**: maak ook een actie als er iets moet gebeuren.
+6. **Voldoet** of **n.v.t.**: lopende acties bij de eis kun je in dezelfde stap op Gereed zetten.
+7. Klik op **Toetsing opslaan**. De status, "laatst getoetst" en de volgende toetsing worden bijgewerkt.`,
         links: [
-          { href: "/context", label: "Context" },
-          { href: "/context/versies", label: "Versies" },
+          { href: "/wetgeving", label: "Wet- en regelgeving" },
+          { href: "/wetgeving?toetsing=verlopen", label: "Toetsingen te laat" },
         ],
+      },
+      {
+        title: "Compliance-audit per vestiging",
+        text: `Naast de toetsing per eis kijken we eens per jaar **per vestiging** of de regels in de praktijk worden nageleefd.
+1. QHSE plant de audit bij Compliance-audits (vestiging, datum, auditor). De audit krijgt de vragen uit de vragenbank.
+2. De auditor klikt **Audit starten**, loopt de vragen langs op de vestiging en geeft per vraag een oordeel met de bevinding.
+3. Bij **voldoet niet** maakt de auditor een actie.
+4. Klaar? **Audit afronden** (kan pas als alles beoordeeld is en elke "voldoet niet" een actie heeft).
+
+Het oordeel per vestiging verandert de status van de wettelijke eis niet vanzelf. Gebruik het als input bij de volgende toetsing van die eis.`,
+        links: [{ href: "/wetgeving/vestigingen", label: "Compliance-audits" }],
+      },
+      {
+        title: "Bewijs voor de auditor",
+        text: `De auditor kijkt naar: is het register compleet en actueel, is elke eis op tijd getoetst, staat bij de toetsing wat er bekeken is, en is er bij "voldoet niet" een actie die is uitgevoerd. De historie van toetsingen bij elke eis is dat bewijs. Toetsingen te laat zijn een veelvoorkomende bevinding.`,
       },
     ],
   },
@@ -473,6 +514,39 @@ Het tabblad **Berekening** laat de auditor stap voor stap zien hoe elk getal tot
     ],
   },
   {
+    id: "meldingen",
+    title: "Meldingen",
+    summary: "Ongevallen, incidenten, klachten en afwijkingen melden, onderzoeken en afsluiten.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `ISO 9001 en ISO 14001 (10.2) en VCA vragen dat we afwijkingen, klachten, ongevallen en incidenten registreren, de **oorzaak onderzoeken**, maatregelen nemen zodat het niet opnieuw gebeurt, en controleren of die maatregelen **effectief** zijn. Het proces "Afwijkingen en corrigerende maatregelen" beschrijft de stappen en termijnen.`,
+        links: [{ href: "/processen", label: "Processen" }],
+      },
+      {
+        title: "Melden",
+        text: `**Iedereen mag melden**, en liever een melding te veel dan te weinig. Een bijna-ongeval of onveilige situatie melden voorkomt een ongeval.
+1. Ga naar Meldingen en kies het soort melding.
+2. Beschrijf **wat er is gebeurd**, waar en wanneer.
+3. Vul de **directe maatregel / correctie** in: wat je meteen hebt gedaan om het op te lossen of veilig te maken.
+4. Bij een ongeval: letsel, verzuim en of het **meldplichtig** is (ernstig letsel moet direct bij de Arbeidsinspectie gemeld worden).`,
+        links: [{ href: "/meldingen", label: "Meldingen" }],
+      },
+      {
+        title: "Afhandelen",
+        text: `1. QHSE of de behandelaar klikt **In behandeling nemen**. Is de melding niet terecht, dan **Afwijzen** met een toelichting.
+2. Doe de **oorzaakanalyse**: waarom kon dit gebeuren? Vraag een paar keer door ("waarom?") tot je bij de echte oorzaak komt, niet alleen "niet opgelet".
+3. Maak **acties**: een correctie om het nu op te lossen, en een **corrigerende maatregel** die de oorzaak wegneemt.
+4. Als de acties klaar zijn en er wat tijd overheen is gegaan: controleer of het gewerkt heeft en vul **Effectiviteit** in. Is het niet effectief, ga dan terug naar de oorzaakanalyse.
+5. **Melding afsluiten**. Dat kan pas als alle acties gereed zijn en (behalve bij een verbetervoorstel) de oorzaak en de effectiviteit zijn ingevuld.`,
+      },
+      {
+        title: "Bewijs voor de auditor",
+        text: `De auditor kijkt naar een paar meldingen: is de oorzaak echt onderzocht, past de maatregel bij de oorzaak, is de effectiviteit gecontroleerd en zijn de termijnen gehaald? Ook trends tellen: komen dezelfde soort meldingen steeds terug?`,
+      },
+    ],
+  },
+  {
     id: "leveranciers",
     title: "Leveranciers",
     summary: "De jaarlijkse beoordeling van kritische leveranciers en onderaannemers.",
@@ -504,50 +578,46 @@ Veiligheidsvragen vervallen bij een geldig VCA-certificaat.`,
     ],
   },
   {
-    id: "processen",
-    title: "Processen",
-    summary: "Werkwijzen vastleggen, wijzigen en vrijgeven.",
+    id: "acties",
+    title: "Actielijst",
+    summary: "Acties uitvoeren, afsluiten en de effectiviteit controleren.",
     sections: [
       {
         title: "Waarom",
-        text: `ISO 9001 (4.4) vraagt dat we onze processen kennen: wat er gebeurt, in welke volgorde, wie verantwoordelijk is en hoe we weten of het goed gaat. Een proces in het IMS laat dat zien met een schema, een RACI (**R** uitvoeren, **A** eindverantwoordelijk, **C** raadplegen, **I** informeren) en termijnen.`,
+        text: `Alles wat beter moet, komt uiteindelijk uit op een actie: uit audits, meldingen, toetsingen, risico's, doelstellingen, leveranciers, CO2 en de directiebeoordeling. De actielijst laat zien dat we dingen ook echt **afmaken**. Open acties die ver over hun deadline zijn, zijn voor een auditor een teken dat het systeem niet werkt.`,
       },
       {
-        title: "Wat en wanneer",
-        text: `- Iedereen ziet de laatst **vrijgegeven** versie.
-- Verandert een werkwijze, dan past QHSE het proces aan en geeft het opnieuw vrij. Zo is altijd terug te zien wat wanneer gold.`,
-      },
-      {
-        title: "Zo pas je een proces aan (QHSE)",
-        text: `1. Klik op **Bewerken**. Je ziet een lijst met één regel per stap.
-2. Klik bij een stap op **Wijzigen** en beantwoord de vragen (naam, soort, wat daarna, wie). Klik op Opslaan.
-3. Bovenaan staan de controles, bijvoorbeeld "precies één A per stap".
-4. Klaar? **Vrijgeven**: kies kleine wijziging of grote wijziging en beschrijf wat er is veranderd.`,
-        links: [{ href: "/processen", label: "Processen" }],
-      },
-    ],
-  },
-  {
-    id: "documenten",
-    title: "Documentbeheer",
-    summary: "Documenten actueel houden en koppelen als bewijs.",
-    sections: [
-      {
-        title: "Waarom en hoe",
-        text: `ISO 9001 en ISO 14001 (7.5) vragen dat documenten actueel, goedgekeurd en vindbaar zijn. De documenten zelf staan in **SharePoint**. Het IMS bewaart een verwijzing met nummer, versie, eigenaar en revisiedatum, en koppelt het document aan normeisen en processen.
+        title: "Correctie of corrigerende maatregel?",
+        text: `- Een **correctie** lost het probleem nu op (de schade herstellen, het lek dichten).
+- Een **corrigerende maatregel** neemt de **oorzaak** weg, zodat het niet opnieuw gebeurt (de werkwijze aanpassen, een instructie geven).
 
-Na een revisie van een document werk je in het IMS de **versie** en **revisiedatum** bij. Een nieuw document registreer je met **Registreren** en een link naar SharePoint.`,
-        links: [{ href: "/documenten", label: "Documentbeheer" }],
+Bij een corrigerende maatregel moet de oorzaak zijn ingevuld voordat hij op Gereed kan. Bij het aanmaken hoeft dat nog niet; vaak weet je de oorzaak dan nog niet.`,
       },
       {
-        title: "Revisietermijn",
-        text: `De **revisiedatum** is de datum waarop een document voor het laatst is herzien. De **volgende revisie** is die datum plus de **revisietermijn**: standaard 12 maanden (eens per jaar). QHSE stelt de termijn in bij **Stamgegevens → Documenten**.
+        title: "Zo werk je een actie af",
+        text: `1. Open de actie via Mijn werk of de actielijst. Bij de herkomst zie je waar hij vandaan komt.
+2. Klik **Start uitvoering** als je begint.
+3. Bij een corrigerende maatregel: vul de **oorzaak** in en klik **Oorzaak opslaan**.
+4. Klaar? Klik **Gereed melden** en beschrijf bij **Resultaat / evaluatie** wat er gedaan is.
+5. Na een tijdje controleert QHSE of de eigenaar of het gewerkt heeft: **Effectiviteit gecontroleerd op** en **Uitkomst controle effectiviteit** in het wijzigformulier.
 
-In de lijst staat een document pas op **Revisie** (het moet herzien worden) als de volgende revisie voorbij is, en op **Binnenkort** als die binnen 30 dagen valt. Met het filter "Revisie nu of binnen 30 dagen" zie je wat aan de beurt is; het dashboard telt hetzelfde.`,
+Lukt de deadline niet? Pas de deadline aan met een reden, in plaats van de actie te laten verlopen.`,
         links: [
-          { href: "/beheer/documenten", label: "Revisietermijn instellen" },
-          { href: "/documenten?filter=revisie", label: "Documenten aan de beurt" },
+          { href: "/acties", label: "Actielijst" },
+          { href: "/acties?tab=audit", label: "Auditbevindingen" },
         ],
+      },
+      {
+        title: "Meerdere acties tegelijk wijzigen",
+        text: `Na een audit of directiebeoordeling wil je vaak een hele reeks acties dezelfde eigenaar of deadline geven. Dat hoeft niet één voor één.
+
+1. Filter de actielijst zo dat je de acties ziet die je wilt wijzigen (bijv. bron Audit of status Lopend).
+2. Zet een **vinkje** voor de acties. Met het vinkje in de kop of **alles** kies je alle getoonde acties.
+3. Kies in de balk boven de lijst wat er verandert: **Eigenaar**, **Deadline** (of **weghalen**), **Status** en/of **Prioriteit**. Wat op "niet wijzigen" blijft staan, blijft zoals het was.
+4. Klik **Toepassen op … acties**. Je ziet direct hoeveel acties zijn gewijzigd.
+
+Een corrigerende maatregel zonder oorzaak gaat niet op Gereed; die wordt overgeslagen en genoemd in de melding. QHSE kan alle acties zo wijzigen, anderen alleen hun eigen acties (alleen die hebben een vinkje). Elke wijziging staat per actie in het logboek.`,
+        links: [{ href: "/acties", label: "Actielijst" }],
       },
     ],
   },
@@ -576,80 +646,11 @@ In de lijst staat een document pas op **Revisie** (het moet herzien worden) als 
 - Aanmaken gebeurt op een apart tabblad, **Nieuwe directiebeoordeling**, zodat het overzicht rustig blijft.
 - Bij elke beoordeling horen **meerdere bestanden**: presentatie, notulen, verslag, actielijst, bijlagen. Welke soorten er zijn (en in welke volgorde) stelt QHSE in onder [Stamgegevens → Keuzelijsten](/beheer/keuzelijsten) bij "Soort bestand"; hernoemen werkt door in de bestaande bestanden. Open de beoordeling, kies onder **Bestanden in SharePoint** de soort en vul de link in (in SharePoint: Delen → Link kopiëren) en klik op **Bestand toevoegen**. Zonder titel neemt het IMS de bestandsnaam. Soort, titel en link wijzig je direct in de lijst; ✕ haalt alleen de link weg, het bestand in SharePoint blijft.
 - Bestanden kun je ook na het vaststellen nog toevoegen, bijvoorbeeld de notulen.
+- Een **concept** dat je niet meer nodig hebt, verwijder je met **Verwijderen** in het overzicht (onder 'Concept') of met **Concept verwijderen** bovenaan de beoordeling. De bestanden in SharePoint blijven bestaan; acties blijven in de actielijst. Een vastgestelde beoordeling is bewijs en kun je niet verwijderen (eerst de vaststelling intrekken).
 - Een beoordeling die alleen in SharePoint staat (bijvoorbeeld van eerdere jaren) leg je vast op het tabblad **Nieuwe directiebeoordeling** met **Directiebeoordeling vastleggen die in SharePoint staat**: titel, jaar, datum, vastgesteld en het eerste bestand. Daarna voeg je de overige bestanden toe.
 
 **Bewijs voor de auditor**: het overzicht toont per jaar dat de beoordeling is gehouden en vastgesteld, met de stukken in SharePoint en de acties die eruit voortkomen.`,
         links: [{ href: "/directiebeoordeling", label: "Directiebeoordeling" }],
-      },
-    ],
-  },
-  {
-    id: "normen",
-    title: "Normenbeheer",
-    summary: "Normeisen en de dekking met bewijs.",
-    sections: [
-      {
-        title: "Normen en dekking",
-        text: `Per norm staan de eisen in een boom (hoofdstuk → paragraaf → deel-eis). Bij elke eis zie je welk bewijs eraan hangt. De **dekking** is het deel van de eisen waar minstens één bewijsstuk aan gekoppeld is: groen vanaf 80%, oranje vanaf 50%.
-
-Bewijs is: een document, proces of processtap, risico of kans, wettelijke eis, milieuaspect, doelstelling, of een **bewijsbron** zoals de context- en stakeholderanalyse (zie hieronder).
-
-Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE die op **niet van toepassing**, met de reden. Die eis telt dan niet mee.`,
-        links: [{ href: "/normen", label: "Normenbeheer" }],
-      },
-      {
-        title: "Relatiematrix",
-        text: `Sommige normen (bijvoorbeeld SVMS-007) vragen een **relatiematrix**: per normeis welke documenten van het handboek hem afdekken. In het IMS staat die apart in **Normenbeheer → Relatiematrix**, opgemaakt zoals de relatietabellen in het handboek. Kies bovenaan de norm.
-
-- Links staan de normeisen (rode regels = hoofdstukken van de norm), bovenaan alle documenten van het handboek, gegroepeerd per hoofdstuk van het handboek.
-- **Hoofdstukken als kolom**: QHSE kiest boven de matrix bij **Hoofdstukken** of de hoofdstukken van het handboek als **grijze kolom**, als **gewone kolom** (zoals in Excel) of **niet** worden getoond. Dat geldt voor iedereen en ook voor de afdruk. Is een kolom ten onrechte als hoofdstuk herkend, klik er dan in de bewerkmodus op en kies **Dit is een document, geen hoofdstuk**; de kolom blijft op dezelfde plek. Omgekeerd maakt **Dit is een hoofdstuk** (bij een kolomkop zonder kruisjes) van een kolom een hoofdstuk.
-- **Niet in de handboekindeling** is geen hoofdstuk: daar staan documenten die wel kruisjes bij deze norm hebben (bijvoorbeeld gekoppeld in Documentbeheer), maar geen plek in de handboekindeling. Klik er in de bewerkmodus op en zet elk document in een hoofdstuk, of kies **Kruisjes bij … weghalen**. Staat er niets meer onder, dan verdwijnt de kolom vanzelf.
-- Een **kruisje** betekent: dit document dekt deze normeis af. Het is dezelfde koppeling als bij het document (Koppelingen wijzigen) en telt mee in de **normdekking**.
-- De kolom **Niet van toepassing** zet een normeis op n.v.t.; die telt dan niet mee. Bij een paragraaf met onderliggende eisen geldt dat voor alles eronder.
-- **Grijze regels zijn kopregels**: een paragraaf met onderliggende eisen (bijvoorbeeld 2.1 met 2.1.1, 2.1.2 …) is vanzelf grijs; de regels eronder zijn de invulling en alleen die tellen mee. Is een regel zonder onderliggende eisen toch alleen een kopje, klik dan in de bewerkmodus op **kop** bij het nummer: de regel wordt grijs en telt niet mee. Nogmaals klikken maakt er weer een gewone normeis van.
-- **Matrix bewerken** (QHSE): klik op de knop **✎ Matrix bewerken**. Dan klik je op een vakje om een kruisje te zetten of weg te halen, op een **kolomkop** om het document te wijzigen (titel, nummer, link, hoofdstuk, verschuiven, uit de matrix halen), op een **hoofdstukkolom** om het hoofdstuk te wijzigen en op een **regel** om de normeis te wijzigen, een regel toe te voegen of een losse regel te verwijderen. Met **+ Kolom**, **+ Hoofdstuk** en **+ Regel** voeg je iets toe. Alles wordt direct opgeslagen en staat in het logboek. Klaar? **✓ Klaar met bewerken**.
-- **Koppelen aan een bestaand document**: een kolom met een oranje streep onder de kop heeft nog geen link naar SharePoint. Staat het document al in Documentbeheer, klik dan op de kolomkop en kies bij "Staat dit document al in Documentbeheer?" het bestaande document (het IMS stelt het best passende voor) en klik op **Koppelen**. De kruisjes gaan mee, het bestaande document krijgt deze plek in de matrix en het dubbele document verdwijnt. Hetzelfde kan op de pagina van het document in Documentbeheer.
-- Een rode stip (●) betekent: nog geen document. Met "normeisen zonder document" zie je alleen die; met "Alleen kolommen met een kruisje" wordt de matrix smaller.
-- De kolommen (hoofdstukken van het handboek en de documenten eronder) stelt QHSE in onder **Handboekindeling**: hoofdstuk toevoegen of hernoemen, een document in een ander hoofdstuk zetten of verschuiven. Die indeling geldt voor de matrix van elke norm.
-- Met **Afdrukken / PDF** of **Excel** maak je de matrix voor het handboek of de auditor.
-
-Documenten zonder link naar SharePoint staan in Documentbeheer als "Nog geen link": koppel ze aan het bestaande document of vul de link aan.`,
-        links: [
-          { href: "/normen/relatiematrix", label: "Relatiematrix" },
-          { href: "/normen/relatiematrix/indeling", label: "Handboekindeling" },
-          { href: "/documenten?filter=zonderlink", label: "Documenten zonder link" },
-        ],
-      },
-      {
-        title: "Eigen bewijsbronnen",
-        text: `Sommige onderdelen van het IMS zijn zelf het bewijs voor een normeis, zonder dat er een document aan hangt: de context- en stakeholderanalyse (4.1 en 4.2), de leveranciersbeoordeling (ISO 9001 8.4), de interne audits (9.2), de directiebeoordeling (9.3), de meldingen met corrigerende maatregelen (10.2). Hetzelfde geldt voor registraties buiten het IMS, zoals een keuringsregister of de toolboxregistratie in Appy. Die leg je zelf vast als **bewijsbron**; daar hoeft niets voor geprogrammeerd te worden.
-
-**Wat en wanneer**: QHSE, bij het inrichten en als er een onderdeel of registratie bijkomt. Bekijk het lijstje bij de jaarlijkse voorbereiding op de externe audit.
-
-**Zo doe je het**
-1. Ga naar **Normenbeheer** → **Bewijsbronnen**.
-2. De eerste keer: klik **Voorstel toevoegen**. Dan komen (naast de context) de leveranciersbeoordeling, audits, directiebeoordeling, meldingen en de compliance-audit per vestiging erin, gekoppeld aan de paragrafen die erbij horen. Pas ze daarna aan of verwijder wat je niet wilt.
-3. Iets anders toevoegen: **Bewijsbron toevoegen**. Vul een naam in, kies het **onderdeel van het IMS** (of laat leeg als het bewijs erbuiten staat), eventueel een **link** (een pagina in het IMS, bijvoorbeeld /wetgeving/vestigingen, of een SharePoint-/Appy-adres) en een omschrijving: wat is het bewijs en waar vindt de auditor het. Vink de **normeisen** aan. Kies je een hoofdstuk, dan worden de paragrafen eronder meegekoppeld.
-4. Je kunt ook vanaf de pagina van een normeis een bron koppelen of loskoppelen (blok **Bewijsbronnen**).
-5. Bij **Context en stakeholders** staat onderaan het blok **Normeisen**: dat is dezelfde bewijsbron ("Context- en stakeholderanalyse"), dus wat je daar aanvinkt zie je ook onder Bewijsbronnen en omgekeerd. De context staat er vanaf het begin in (4.1 en 4.2); bij de andere onderdelen voeg je de bron zelf toe.
-
-Een bron die je op **niet actief** zet, blijft bewaard maar telt niet meer mee in de dekking.
-
-**Bewijs voor de auditor**: bij de normeis staat welke bron het bewijs levert, met een link ernaartoe. Wijzigingen staan in het logboek.`,
-        links: [{ href: "/normen/bewijsbronnen", label: "Bewijsbronnen" }],
-      },
-      {
-        title: "Normmatrix en audit-ready-score",
-        text: `Vóór een externe audit wil je weten: zijn we klaar? Open **Normenbeheer** → tabblad **Audit-ready-score**. Per norm zie je:
-
-- **Bewijs gekoppeld**: hoeveel eisen minstens één bewijsstuk hebben;
-- **Getoetst in de cyclus**: hoeveel eisen dit jaar of de 2 jaren ervoor in een afgeronde audit zijn getoetst (en hoeveel er gepland zijn);
-- **Open bevindingen**: major, minor en observaties die nog openstaan.
-
-De **score** (0–100) telt die drie samen: 50% bewijs, 30% getoetst en 20% bevindingen (min 25 per open major, min 10 per open minor). Vanaf 85 en zonder open major is een norm **audit-ready**, vanaf 65 **bijna**. Onder de score staat wat het meeste oplevert. Met **Eisen bekijken** of **Alleen aandachtspunten** zie je per eis wat ontbreekt, met links naar de eis en de audit. Eisen die niet van toepassing zijn tellen niet mee.
-
-**Bewijs voor de auditor**: de matrix laat per eis zien waar het bewijs staat en wanneer hij voor het laatst is getoetst.`,
-        links: [{ href: "/normen/matrix", label: "Normmatrix" }],
       },
     ],
   },

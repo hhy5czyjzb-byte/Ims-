@@ -66,6 +66,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     return n + (safeSlideData("CONTENT", s.data) as ContentData).elements.filter((e) => "source" in e && e.source).length;
   }, 0);
 
+  const deleteConfirm = `"${review.title}" verwijderen, met ${review.slides.length} dia's en ${review.documents.length} bestandslink(s)? De bestanden in SharePoint blijven bestaan.${
+    review.actions.length ? ` De ${review.actions.length} actie(s) blijven in de actielijst, zonder koppeling aan deze beoordeling.` : ""
+  }`;
   return (
     <>
       <PageHeader
@@ -116,16 +119,28 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
           )}
         </p>
       ) : (
-        can(user, "review.approve") && (
-          <Disclosure compact summary="Vaststellen door de directie">
-            <Form action={approveReview.bind(null, review.id)} className="mt-2 flex flex-wrap items-end gap-3">
-              <Field label="Datum vergadering">
-                <input type="date" name="meetingDate" className="input" defaultValue={toDateInput(review.meetingDate ?? new Date())} />
-              </Field>
-              <SubmitButton confirm="Directiebeoordeling vaststellen? Daarna is hij niet meer te wijzigen.">Vaststellen</SubmitButton>
-            </Form>
-          </Disclosure>
-        )
+        <>
+          {canEdit && (
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <span>Concept: nog niet vastgesteld. Niet meer nodig?</span>
+              <Form action={deleteReview.bind(null, review.id)}>
+                <SubmitButton variant="link" confirm={deleteConfirm}>
+                  Concept verwijderen
+                </SubmitButton>
+              </Form>
+            </div>
+          )}
+          {can(user, "review.approve") && (
+            <Disclosure compact summary="Vaststellen door de directie">
+              <Form action={approveReview.bind(null, review.id)} className="mt-2 flex flex-wrap items-end gap-3">
+                <Field label="Datum vergadering">
+                  <input type="date" name="meetingDate" className="input" defaultValue={toDateInput(review.meetingDate ?? new Date())} />
+                </Field>
+                <SubmitButton confirm="Directiebeoordeling vaststellen? Daarna is hij niet meer te wijzigen.">Vaststellen</SubmitButton>
+              </Form>
+            </Disclosure>
+          )}
+        </>
       )}
 
       {canEdit && (
@@ -150,11 +165,6 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <div className="flex gap-3">
                 <SubmitButton>Opslaan</SubmitButton>
               </div>
-            </Form>
-            <Form action={deleteReview.bind(null, review.id)} className="mt-3">
-              <SubmitButton variant="link" confirm={`"${review.title}" met alle dia's verwijderen?`}>
-                Directiebeoordeling verwijderen
-              </SubmitButton>
             </Form>
           </Disclosure>
         </div>

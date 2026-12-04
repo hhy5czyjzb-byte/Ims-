@@ -8,44 +8,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { setViewAs } from "@/app/(app)/view-as-actions";
 import { brand } from "@/theme/brand";
 import { AppVersion } from "./app-version";
-import { MENU_COOKIE } from "@/lib/menu";
-
-type NavItem = { href: string; label: string; soon?: boolean };
-
-const NAV: { title?: string; items: NavItem[] }[] = [
-  {
-    items: [
-      { href: "/", label: "Dashboard" },
-      { href: "/mijn-werk", label: "Mijn werk" },
-    ],
-  },
-  {
-    title: "Systeem",
-    items: [
-      { href: "/normen", label: "Normenbeheer" },
-      { href: "/context", label: "Context en stakeholders" },
-      { href: "/processen", label: "Processen" },
-      { href: "/documenten", label: "Documentbeheer" },
-      { href: "/risicos", label: "Risico's en kansen" },
-      { href: "/doelstellingen", label: "Doelstellingen" },
-      { href: "/audits", label: "Audits" },
-      { href: "/wetgeving", label: "Wet- en regelgeving" },
-      { href: "/milieuaspecten", label: "Milieuaspecten" },
-      { href: "/co2", label: "CO2-prestatieladder" },
-      { href: "/meldingen", label: "Meldingen" },
-      { href: "/leveranciers", label: "Leveranciers" },
-      { href: "/acties", label: "Actielijst" },
-      { href: "/directiebeoordeling", label: "Directiebeoordeling" },
-    ],
-  },
-  {
-    title: "Instellingen",
-    items: [
-      { href: "/beheer", label: "Stamgegevens" },
-      { href: "/handleiding", label: "Handleiding" },
-    ],
-  },
-];
+import { MENU_COOKIE, NAV } from "@/lib/menu";
 
 type ViewAs = { currentId: string; users: { id: string; label: string; isSelf: boolean; realId: string }[] } | null;
 
