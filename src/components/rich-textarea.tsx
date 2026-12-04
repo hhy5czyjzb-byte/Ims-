@@ -44,9 +44,17 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
   // Werkbalk vast op het scherm (position: fixed) boven het vak, of eronder als er boven geen ruimte is. Zo valt hij ook in
   // tabellen en scrollvakken nooit weg en verspringt er niets.
   const [bar, setBar] = useState<{ top: number; right: number } | null>(null);
+  // Op een aanraakscherm (iPad, telefoon) staat de werkbalk gewoon boven het vak in de pagina: met het schermtoetsenbord open
+  // klopt een vaste (fixed) positie in Safari niet en kwam de balk over andere invulvelden te liggen.
+  const [inline, setInline] = useState(false);
+  useEffect(() => setInline(window.matchMedia("(pointer: coarse)").matches), []);
   const place = () => {
     const el = editor.current;
     if (!el) return;
+    if (inline) {
+      setBar({ top: 0, right: 0 });
+      return;
+    }
     const r = el.getBoundingClientRect();
     const above = r.top - 40;
     setBar({ top: above >= 4 ? above : Math.min(r.bottom + 4, window.innerHeight - 40), right: Math.max(4, window.innerWidth - r.right) });
@@ -175,8 +183,8 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
       />
       {/* Zwevend boven het vak (rechts), zodat het verschijnen ervan niets laat verspringen. */}
       <div
-        className={`fixed z-50 flex-wrap items-center gap-1 rounded-md border border-neutral-200 bg-white p-1 shadow-md print:hidden ${bar ? "flex" : "hidden"}`}
-        style={bar ? { top: bar.top, right: bar.right } : undefined}
+        className={`${inline ? "mb-1 w-fit" : "fixed z-50 shadow-md"} flex-wrap items-center gap-1 rounded-md border border-neutral-200 bg-white p-1 print:hidden ${bar ? "flex" : "hidden"}`}
+        style={bar && !inline ? { top: bar.top, right: bar.right } : undefined}
         role="toolbar"
         aria-label="Opmaak"
       >

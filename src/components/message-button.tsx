@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/confirm-dialog";
 import { useState, useTransition } from "react";
 import type { MessageResult } from "@/lib/message-action";
 
@@ -21,8 +22,8 @@ export function MessageButton(props: {
         className={props.primary ? "btn" : "btn-secondary"}
         title={props.title}
         disabled={props.disabled || pending}
-        onClick={() => {
-          if (props.confirm && !confirm(props.confirm)) return;
+        onClick={async () => {
+          if (props.confirm && !(await askConfirm(props.confirm))) return;
           setResult(null);
           start(async () => setResult(await props.action()));
         }}

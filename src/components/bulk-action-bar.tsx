@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/confirm-dialog";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 import type { MessageResult } from "@/lib/message-action";
 import { BULK_FORM_ID } from "@/lib/action-bulk";
@@ -65,7 +66,7 @@ export function BulkActionBar(props: {
   const [result, setResult] = useState<MessageResult | null>(null);
   const [clearDeadline, setClearDeadline] = useState(false);
 
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     const form = e.currentTarget;
@@ -73,7 +74,7 @@ export function BulkActionBar(props: {
     const status = data.get("status");
     if (status === "DONE" || status === "CANCELLED") {
       const label = status === "DONE" ? "Gereed" : "Vervallen";
-      if (!confirm(`${checked} ${checked === 1 ? "actie" : "acties"} op ${label} zetten?`)) return;
+      if (!(await askConfirm(`${checked} ${checked === 1 ? "actie" : "acties"} op ${label} zetten?`))) return;
     }
     setResult(null);
     start(async () => {

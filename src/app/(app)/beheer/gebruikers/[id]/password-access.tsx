@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/confirm-dialog";
 import { useState, useTransition } from "react";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
@@ -174,8 +175,8 @@ export function PasswordAccess(props: {
             type="button"
             className="btn-secondary"
             disabled={pending}
-            onClick={() => {
-              if (!confirm("Wachtwoord intrekken? De persoon kan daarna niet meer inloggen.")) return;
+            onClick={async () => {
+              if (!(await askConfirm("Wachtwoord intrekken? De persoon kan daarna niet meer inloggen."))) return;
               start(async () => {
                 const r = await revokeUserPassword(props.userId);
                 setRevokeError(r?.error ?? null);

@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/confirm-dialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
@@ -799,7 +800,11 @@ export function SlideEditor({
           <Link
             href={backHref}
             className="btn-link text-sm"
-            onClick={(ev) => dirty && !confirm("Niet opgeslagen wijzigingen gaan verloren. Doorgaan?") && ev.preventDefault()}
+            onClick={(ev) => {
+              if (!dirty) return;
+              ev.preventDefault();
+              void askConfirm("Niet opgeslagen wijzigingen gaan verloren. Doorgaan?").then((ok) => ok && router.push(backHref));
+            }}
           >
             Terug naar overzicht
           </Link>
@@ -983,10 +988,10 @@ export function SlideEditor({
                         <button
                           type="button"
                           className="btn-link text-brand-red"
-                          onClick={() =>
-                            confirm(`${ELEMENT_LABEL[e.type]} verwijderen?`) &&
-                            update<ContentData>((d) => ({ ...d, elements: d.elements.filter((x) => x.id !== e.id) }))
-                          }
+                          onClick={async () => {
+                            if (await askConfirm(`${ELEMENT_LABEL[e.type]} verwijderen?`))
+                              update<ContentData>((d) => ({ ...d, elements: d.elements.filter((x) => x.id !== e.id) }));
+                          }}
                         >
                           Verwijderen
                         </button>

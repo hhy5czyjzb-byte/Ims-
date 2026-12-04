@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/confirm-dialog";
 import { useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -14,8 +15,8 @@ export function ActionButton(props: { action: () => Promise<ActionResult>; label
         className="btn-secondary px-2 py-1 text-xs"
         title={props.title}
         disabled={props.disabled || pending}
-        onClick={() => {
-          if (props.confirm && !confirm(props.confirm)) return;
+        onClick={async () => {
+          if (props.confirm && !(await askConfirm(props.confirm))) return;
           setError(null);
           start(async () => {
             const r = await props.action();

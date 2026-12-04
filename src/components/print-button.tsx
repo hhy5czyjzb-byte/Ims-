@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/confirm-dialog";
 import { useEffect, useState } from "react";
 
 /**
@@ -51,9 +52,9 @@ export function ExportButtons({ excelHref }: { excelHref?: string } = {}) {
     if (!main) return;
     if (document.querySelector('nav[aria-label="Pagina\'s"]') && !location.search.includes("pagina=alle")) {
       if (
-        !confirm(
+        !(await askConfirm(
           "Deze lijst staat verdeeld over pagina's; alleen de getoonde regels worden meegenomen. Kies eerst 'Alles tonen' voor de volledige lijst.\n\nToch doorgaan?",
-        )
+        ))
       )
         return;
     }
