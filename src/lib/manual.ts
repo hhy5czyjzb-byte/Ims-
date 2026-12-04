@@ -1,8 +1,11 @@
 /**
  * Handleiding van de app (`/handleiding`): uitleg in gewone taal per onderdeel. Teksten in de eenvoudige opmaaktaal van
  * `rich-text.ts` (`**vet**`, regels met `- ` of `1. `). Houd dit bij als een onderdeel verandert of erbij komt;
- * `manual.test.ts` controleert dat elke link naar een bestaande pagina gaat.
+ * `manual.test.ts` controleert dat elke link naar een bestaande pagina gaat. QHSE kan de teksten in de app aanpassen,
+ * aanvullen en verbergen (`buildManual`, AppSetting `manual.edits`).
  */
+
+import { z } from "zod";
 
 export type ManualLink = { href: string; label: string };
 export type ManualSection = { title: string; text: string; links?: ManualLink[] };
@@ -76,7 +79,9 @@ Staat een lijst over meerdere pagina's verdeeld? Klik dan eerst op "Alles tonen"
       },
       {
         title: "Paginateksten",
-        text: `QHSE kan de uitleg onder de titel van elke pagina aanpassen met "✎ tekst wijzigen". De tekst geldt dan voor alle pagina's van dat soort. "Standaardtekst terugzetten" zet de oorspronkelijke tekst terug.`,
+        text: `QHSE kan de uitleg onder de titel van elke pagina aanpassen met "✎ tekst wijzigen". De tekst geldt dan voor alle pagina's van dat soort. "Standaardtekst terugzetten" zet de oorspronkelijke tekst terug.
+
+Ook deze **handleiding** kan QHSE aanpassen: tekst wijzigen, onderdelen en hoofdstukken toevoegen, of een onderdeel verbergen. Een aangepast onderdeel heeft het kenmerk "aangepast" en kan altijd terug naar de standaardtekst.`,
       },
     ],
   },
@@ -494,7 +499,7 @@ Bestaande regels worden bijgewerkt op nummer. Lege cellen wissen niets. Opnieuw 
 ];
 
 /** Hoofdstukken met alleen de onderdelen waarin de zoekterm voorkomt (titel, tekst of link). Leeg = alles. */
-export function searchManual(query: string, chapters: ManualChapter[] = MANUAL): ManualChapter[] {
+export function searchManual<C extends ManualChapter>(query: string, chapters: C[]): C[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return chapters;
   const hit = (s: string) => {
@@ -509,5 +514,79 @@ export function searchManual(query: string, chapters: ManualChapter[] = MANUAL):
     .filter((c) => c.sections.length);
 }
 
+// ─── Bewerken door QHSE ────────────────────────────────────────────────────────────────────────────────────────────
+// De standaardtekst staat hierboven in de code (en wordt met updates bijgewerkt); wat QHSE wijzigt, toevoegt of verbergt
+// staat apart in AppSetting `manual.edits`. Een aangepast onderdeel blijft aangepast, ook als de standaardtekst verandert;
+// "Standaardtekst terugzetten" haalt de aanpassing weg.
+
+export const MANUAL_EDITS_KEY = "manual.edits";
+export const MANUAL_TEXT_MAX = 20000;
+
+const editsSchema = z.object({
+  sections: z.record(z.string(), z.object({ title: z.string(), text: z.string() })).default({}),
+  hidden: z.array(z.string()).default([]),
+  added: z.array(z.object({ id: z.string(), chapterId: z.string(), title: z.string(), text: z.string() })).default([]),
+  chapters: z.record(z.string(), z.object({ title: z.string(), summary: z.string() })).default({}),
+  addedChapters: z.array(z.object({ id: z.string(), title: z.string(), summary: z.string() })).default([]),
+});
+export type ManualEdits = z.infer<typeof editsSchema>;
+
+export function parseManualEdits(raw: string | null | undefined): ManualEdits {
+  try {
+    return editsSchema.parse(raw ? JSON.parse(raw) : {});
+  } catch {
+    return editsSchema.parse({});
+  }
+}
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+/** Vaste sleutel van een standaardonderdeel (hoofdstuk + titel); toegevoegde onderdelen: "x:<id>". */
+export const defaultSectionKey = (chapterId: string, title: string) => `${chapterId}:${slug(title)}`;
+export const addedSectionKey = (id: string) => `x:${id}`;
 /** Anker van een onderdeel binnen de pagina. */
-export const sectionAnchor = (chapterId: string, index: number) => `${chapterId}-${index + 1}`;
+export const sectionAnchor = (key: string) => key.replace(/[^a-zA-Z0-9]+/g, "-");
+
+export type ManualSectionView = ManualSection & { key: string; custom: boolean; edited: boolean; hidden: boolean };
+export type ManualChapterView = { id: string; title: string; summary: string; custom: boolean; edited: boolean; sections: ManualSectionView[] };
+
+/** De handleiding zoals hij getoond wordt: standaard + aanpassingen. Verborgen onderdelen alleen met `includeHidden`. */
+export function buildManual(edits: ManualEdits, opts: { includeHidden?: boolean } = {}, defaults: ManualChapter[] = MANUAL): ManualChapterView[] {
+  const hidden = new Set(edits.hidden);
+  const chapters: ManualChapterView[] = [
+    ...defaults.map((c) => {
+      const ch = edits.chapters[c.id];
+      return {
+        id: c.id,
+        title: ch?.title || c.title,
+        summary: ch ? ch.summary : c.summary,
+        custom: false,
+        edited: !!ch,
+        sections: c.sections.map((s) => {
+          const key = defaultSectionKey(c.id, s.title);
+          const e = edits.sections[key];
+          return { ...s, title: e?.title || s.title, text: e ? e.text : s.text, key, custom: false, edited: !!e, hidden: hidden.has(key) };
+        }),
+      };
+    }),
+    ...edits.addedChapters.map((c) => ({ ...c, custom: true, edited: false, sections: [] as ManualSectionView[] })),
+  ];
+  const byId = new Map(chapters.map((c) => [c.id, c]));
+  for (const a of edits.added) {
+    byId.get(a.chapterId)?.sections.push({ title: a.title, text: a.text, key: addedSectionKey(a.id), custom: true, edited: false, hidden: false });
+  }
+  if (opts.includeHidden) return chapters;
+  return chapters.map((c) => ({ ...c, sections: c.sections.filter((s) => !s.hidden) })).filter((c) => c.custom || c.sections.length);
+}
+
+/** Het standaardonderdeel bij een sleutel (voor terugzetten en vergelijken). */
+export function defaultSection(key: string, defaults: ManualChapter[] = MANUAL): ManualSection | undefined {
+  for (const c of defaults) for (const s of c.sections) if (defaultSectionKey(c.id, s.title) === key) return s;
+  return undefined;
+}

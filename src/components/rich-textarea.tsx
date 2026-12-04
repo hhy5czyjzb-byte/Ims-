@@ -110,7 +110,7 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
   const addLink = () => {
     const sel0 = window.getSelection();
     const saved = sel0 && sel0.rangeCount && editor.current?.contains(sel0.anchorNode) ? sel0.getRangeAt(0).cloneRange() : null;
-    const url = window.prompt("Adres van de link (https://…)", "https://");
+    const url = window.prompt("Adres van de link (https://… of een scherm in het IMS, bijv. /acties)", "https://");
     editor.current?.focus();
     if (saved) {
       window.getSelection()?.removeAllRanges();
@@ -118,7 +118,7 @@ export function RichTextarea({ name, defaultValue, rows = 2, required, placehold
     }
     if (!url || url === "https://") return;
     if (!safeHref(url)) {
-      window.alert("Een link moet beginnen met https://, http:// of mailto:");
+      window.alert("Een link moet beginnen met https://, http://, mailto: of / (een scherm in het IMS, bijv. /acties).");
       return;
     }
     const sel = window.getSelection();

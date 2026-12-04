@@ -76,7 +76,9 @@ export function inlineHtml(text: string): string {
   let s = esc(protect(text));
   s = s.replace(LINK, (m, label: string, url: string) => {
     const raw = url.replace(/&amp;/g, "&");
-    return safeHref(raw) ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>` : m;
+    if (!safeHref(raw)) return m;
+    // Een scherm in het IMS opent in hetzelfde tabblad, een website in een nieuw tabblad.
+    return raw.startsWith("/") ? `<a href="${url}">${label}</a>` : `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
   });
   s = emphasis(s, "**", "<strong>", "</strong>");
   s = emphasis(s, "*", "<em>", "</em>");

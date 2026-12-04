@@ -2,11 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { MANUAL, searchManual } from "./manual";
+import { addedSectionKey, buildManual, defaultSection, defaultSectionKey, MANUAL, parseManualEdits, searchManual } from "./manual";
 
-test("handleiding: elke link gaat naar een bestaande pagina, ids zijn uniek", () => {
+test("handleiding: elke link gaat naar een bestaande pagina, ids en sleutels zijn uniek", () => {
   const ids = MANUAL.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length);
+  const keys = MANUAL.flatMap((c) => c.sections.map((s) => defaultSectionKey(c.id, s.title)));
+  assert.equal(new Set(keys).size, keys.length);
   for (const c of MANUAL)
     for (const s of c.sections)
       for (const l of s.links ?? []) {
@@ -16,11 +18,62 @@ test("handleiding: elke link gaat naar een bestaande pagina, ids zijn uniek", ()
 });
 
 test("searchManual: alle woorden moeten voorkomen, alleen de treffers blijven over", () => {
-  assert.equal(searchManual("").length, MANUAL.length);
-  const r = searchManual("oorzaak gereed");
+  assert.equal(searchManual("", MANUAL).length, MANUAL.length);
+  const r = searchManual("oorzaak gereed", MANUAL);
   assert.ok(r.some((c) => c.id === "acties"));
   for (const c of r) assert.ok(c.sections.length > 0);
-  assert.equal(searchManual("xyzzy-bestaat-niet").length, 0);
-  const mail = searchManual("HERINNERINGSMAIL");
-  assert.ok(mail.some((c) => c.id === "mijn-werk"));
+  assert.equal(searchManual("xyzzy-bestaat-niet", MANUAL).length, 0);
+  assert.ok(searchManual("HERINNERINGSMAIL", MANUAL).some((c) => c.id === "mijn-werk"));
+});
+
+test("buildManual: aanpassingen, verbergen, toevoegen", () => {
+  assert.equal(defaultSectionKey("acties", "Correctie of corrigerende maatregel?"), "acties:correctie-of-corrigerende-maatregel");
+  const plain = buildManual(parseManualEdits(null));
+  assert.equal(plain.length, MANUAL.length);
+  assert.ok(plain.every((c) => !c.edited && c.sections.every((s) => !s.edited && !s.custom)));
+
+  const key = defaultSectionKey("start", "Wat is het IMS?");
+  const hiddenKey = defaultSectionKey("start", "Voor wie?");
+  const edits = parseManualEdits(
+    JSON.stringify({
+      sections: { [key]: { title: "Wat is dit?", text: "Eigen uitleg" } },
+      hidden: [hiddenKey],
+      added: [
+        { id: "a1", chapterId: "start", title: "Contact", text: "Bel QHSE" },
+        { id: "a2", chapterId: "h-1", title: "Stap 1", text: "Doe dit" },
+        { id: "a3", chapterId: "bestaat-niet", title: "Weg", text: "x" },
+      ],
+      chapters: { start: { title: "Welkom", summary: "" } },
+      addedChapters: [{ id: "h-1", title: "Eigen hoofdstuk", summary: "Van QHSE" }],
+    }),
+  );
+  const m = buildManual(edits);
+  const start = m.find((c) => c.id === "start")!;
+  assert.equal(start.title, "Welkom");
+  assert.equal(start.summary, "");
+  assert.equal(start.sections[0].title, "Wat is dit?");
+  assert.equal(start.sections[0].text, "Eigen uitleg");
+  assert.equal(start.sections[0].edited, true);
+  assert.ok(start.sections.find((s) => s.title === "Hoe het samenhangt")?.links?.length, "links van de standaard blijven");
+  assert.ok(!start.sections.some((s) => s.key === hiddenKey));
+  assert.equal(start.sections.at(-1)!.key, addedSectionKey("a1"));
+  assert.equal(start.sections.at(-1)!.custom, true);
+  const own = m.find((c) => c.id === "h-1")!;
+  assert.equal(own.custom, true);
+  assert.deepEqual(
+    own.sections.map((s) => s.title),
+    ["Stap 1"],
+  );
+  assert.ok(!m.some((c) => c.sections.some((s) => s.title === "Weg")));
+  // QHSE ziet verborgen onderdelen nog (om terug te zetten)
+  assert.ok(
+    buildManual(edits, { includeHidden: true })
+      .find((c) => c.id === "start")!
+      .sections.some((s) => s.key === hiddenKey && s.hidden),
+  );
+  // zoeken werkt op de aangepaste tekst
+  assert.ok(searchManual("eigen uitleg", m).some((c) => c.id === "start"));
+  assert.equal(defaultSection(key)?.title, "Wat is het IMS?");
+  assert.equal(defaultSection("x:a1"), undefined);
+  assert.deepEqual(parseManualEdits("kapot").added, []);
 });
