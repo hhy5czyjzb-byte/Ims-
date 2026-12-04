@@ -31,7 +31,7 @@ De normen vragen geen papieren systeem, maar dat we **aantoonbaar** werken volge
 - **Directie** leest mee en stelt vast: de contextanalyse, het CO2-jaarverslag en de directiebeoordeling.
 - **Auditor** (extern) mag bekijken, maar niets wijzigen.
 
-Dit is de standaard; QHSE kan per rol instellen welke onderdelen iemand ziet en wat hij mag, en zelf rollen toevoegen (Stamgegevens → Rollen en rechten). Overige medewerkers lezen de documenten via SharePoint/Appy, niet in deze app.`,
+Dit is de standaard; QHSE kan per rol instellen welke onderdelen iemand ziet en wat hij mag, zelf rollen toevoegen en met **Bekijk als rol** controleren hoe dat eruitziet (Stamgegevens → Rollen en rechten). Per persoon kan QHSE een **eigen afdeling** kiezen: de lijsten tonen dan standaard die bedrijfsonderdelen (met **Alles tonen** zie je alles). Overige medewerkers lezen de documenten via SharePoint/Appy, niet in deze app.`,
       },
       {
         title: "Hoe het samenhangt",
@@ -601,14 +601,17 @@ De **score** (0–100) telt die drie samen: 50% bewijs, 30% getoetst en 20% bevi
   {
     id: "stamgegevens",
     title: "Stamgegevens en gebruikers (QHSE)",
-    summary: "Vestigingen, bedrijfsonderdelen, gebruikers, rollen en rechten, keuzelijsten en het logboek.",
+    summary: "Vestigingen, bedrijfsonderdelen, gebruikers, rollen en rechten, keuzelijsten, revisietermijn documenten en het logboek.",
     sections: [
       {
         title: "Basisgegevens",
-        text: `Bij Stamgegevens beheert QHSE de vestigingen, bedrijfsonderdelen, functies en de **keuzelijsten** (bijvoorbeeld de categorie ongeval of het thema van een risico). Hernoem je een keuze, dan werkt dat door in alle records.`,
+        text: `Bij Stamgegevens beheert QHSE de vestigingen, bedrijfsonderdelen, functies en de **keuzelijsten** (bijvoorbeeld de categorie ongeval of het thema van een risico). Hernoem je een keuze, dan werkt dat door in alle records.
+
+Bij **Documenten** stelt QHSE de **revisietermijn** in: hoe vaak een document herzien moet worden (standaard 12 maanden). De volgende revisie van een document = de revisiedatum (laatst herzien) plus deze termijn.`,
         links: [
           { href: "/beheer", label: "Stamgegevens" },
           { href: "/beheer/keuzelijsten", label: "Keuzelijsten" },
+          { href: "/beheer/documenten", label: "Revisietermijn documenten" },
         ],
       },
       {
