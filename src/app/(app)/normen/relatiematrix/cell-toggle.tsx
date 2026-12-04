@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { ActionResult } from "@/lib/action-result";
-import { toggleDocumentRequirement, toggleRequirementNotApplicable } from "./actions";
+import { setRequirementHeading, toggleDocumentRequirement, toggleRequirementNotApplicable } from "./actions";
 
 /**
  * Vakje in de relatiematrix: klik = kruisje zetten of weghalen (direct opgeslagen). Het kruisje zelf is gewone tekst,
@@ -38,5 +38,32 @@ export function CellToggle(props: { documentId?: string; requirementId: string; 
         }}
       />
     </span>
+  );
+}
+
+/** Knopje bij het paragraafnummer (bewerkmodus): regel grijs maken als kopregel (telt niet mee) of weer gewoon. */
+export function HeadingToggle({ requirementId, on, clause }: { requirementId: string; on: boolean; clause: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      className={`rm-heading-toggle ${on ? "is-on" : ""}`}
+      aria-pressed={on}
+      disabled={pending}
+      title={
+        on
+          ? `${clause} is een kopregel (telt niet mee). Klik om er weer een gewone normeis van te maken.`
+          : `${clause} grijs maken als kopregel (telt niet mee)`
+      }
+      aria-label={on ? `${clause}: weer gewone normeis` : `${clause}: kopregel maken`}
+      onClick={() =>
+        start(async () => {
+          const r = await setRequirementHeading(requirementId, !on);
+          if (r?.error) alert(r.error);
+        })
+      }
+    >
+      {on ? "kop ✓" : "kop"}
+    </button>
   );
 }

@@ -47,7 +47,7 @@ export default async function DocumentSettingsPage() {
         <h2 className="mb-2">Revisietermijn</h2>
         <p className="mb-3 text-sm text-neutral-700">
           De <strong>revisiedatum</strong> van een document is de datum waarop het voor het laatst is herzien. De <strong>volgende revisie</strong> is die datum
-          plus de revisietermijn. Een document staat pas op <strong>verlopen</strong> als de volgende revisie voorbij is, en op <strong>binnenkort</strong> als
+          plus de revisietermijn. Een document staat pas op <strong>revisie</strong> als de volgende revisie voorbij is, en op <strong>binnenkort</strong> als
           die binnen {REVIEW_SOON_DAYS} dagen valt. Standaard is de termijn {DEFAULT_REVIEW_MONTHS} maanden (eens per jaar).
         </p>
         {canEdit ? (
@@ -82,7 +82,7 @@ export default async function DocumentSettingsPage() {
         <h2 className="mb-2">Stand met deze termijn</h2>
         <ul className="grid gap-1">
           <li>
-            <Link href="/documenten?filter=revisie">Verlopen: {count("overdue")}</Link>
+            <Link href="/documenten?filter=revisie">Revisie: {count("overdue")}</Link>
           </li>
           <li>
             <Link href="/documenten?filter=revisie">

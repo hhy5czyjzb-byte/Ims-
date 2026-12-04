@@ -698,6 +698,33 @@ a.rm-rot:hover {
   font-weight: 700;
   color: #1a1a1a;
 }
+/* Kopregel (paragraaf met onderliggende eisen, of door QHSE gemarkeerd): grijs, telt niet mee. */
+.rm-table tr.rm-sub td {
+  background: #e4e4e4;
+  font-weight: 700;
+  color: #404040;
+}
+.rm-table tr.rm-sub td.rm-chapter-col {
+  background: #d0d0d0;
+}
+.rm-heading-toggle {
+  float: left;
+  margin-right: 0.25rem;
+  border: 1px solid #c8c8c8;
+  border-radius: 0.25rem;
+  padding: 0 0.2rem;
+  font-size: 0.6rem;
+  line-height: 1.1rem;
+  color: #737373;
+  background: #fff;
+  cursor: pointer;
+}
+.rm-heading-toggle:hover,
+.rm-heading-toggle.is-on {
+  border-color: #525252;
+  color: #262626;
+  background: #d4d4d4;
+}
 /* Bewerkmodus: vakjes zichtbaar klikbaar, aangeklikte kolom/regel gemarkeerd, kolommen zonder link geel. */
 .rm-editing .rm-cell button:hover {
   background: rgb(200 16 46 / 0.08);

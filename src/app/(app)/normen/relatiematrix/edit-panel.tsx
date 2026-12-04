@@ -21,6 +21,7 @@ import {
   saveHandbookSectionField,
   saveMatrixDocumentField,
   saveRequirementTitle,
+  setRequirementHeading,
 } from "./actions";
 
 type Option = { value: string; label: string };
@@ -34,7 +35,7 @@ export type PanelDoc = {
   matrixOrder: number | null;
 };
 export type PanelSection = { id: string; number: string; title: string };
-export type PanelRequirement = { id: string; clause: string; title: string; childCount: number; documentCount: number };
+export type PanelRequirement = { id: string; clause: string; title: string; childCount: number; documentCount: number; heading: "auto" | "marked" | "none" };
 
 /** Paneel rechts naast de matrix (alleen in de bewerkmodus): wijzigen wat je in de matrix hebt aangeklikt. */
 function Panel({ title, close, children }: { title: string; close: string; children: ReactNode }) {
@@ -193,6 +194,26 @@ export function RequirementPanel(props: { req: PanelRequirement; normId: string;
         {r.documentCount} {r.documentCount === 1 ? "document" : "documenten"} gekoppeld. Kruisjes zet je in de matrix zelf; &quot;Niet van toepassing&quot; in
         de grijze kolom.
       </p>
+      <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3">
+        <h3 className="mb-1 font-semibold">Kopregel (grijs, telt niet mee)</h3>
+        {r.heading === "auto" ? (
+          <p className="text-xs text-neutral-600">
+            Deze regel heeft onderliggende eisen; die zijn de invulling. Daarom is hij vanzelf grijs en telt hij niet mee in de normdekking.
+          </p>
+        ) : (
+          <>
+            <p className="mb-2 text-xs text-neutral-600">
+              {r.heading === "marked"
+                ? "Deze regel is een kopregel en telt niet mee in de normdekking."
+                : "Is deze regel alleen een kopje en staat de invulling in de regels eronder? Maak hem dan grijs; hij telt dan niet mee."}
+            </p>
+            <ActionButton
+              action={setRequirementHeading.bind(null, r.id, r.heading !== "marked")}
+              label={r.heading === "marked" ? "Weer een gewone normeis" : "Kopregel maken"}
+            />
+          </>
+        )}
+      </div>
       <div className="border-t border-neutral-200 pt-3">
         <h3 className="mb-2 font-semibold">Regel toevoegen</h3>
         <NewRequirementForm normId={props.normId} defaultClause={`${r.clause}.`} />

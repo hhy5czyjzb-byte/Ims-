@@ -543,7 +543,7 @@ Na een revisie van een document werk je in het IMS de **versie** en **revisiedat
         title: "Revisietermijn",
         text: `De **revisiedatum** is de datum waarop een document voor het laatst is herzien. De **volgende revisie** is die datum plus de **revisietermijn**: standaard 12 maanden (eens per jaar). QHSE stelt de termijn in bij **Stamgegevens → Documenten**.
 
-In de lijst staat een document pas op **Verlopen** als de volgende revisie voorbij is, en op **Binnenkort** als die binnen 30 dagen valt. Met het filter "Revisie binnen 30 dagen / verlopen" zie je wat aan de beurt is; het dashboard telt hetzelfde.`,
+In de lijst staat een document pas op **Revisie** (het moet herzien worden) als de volgende revisie voorbij is, en op **Binnenkort** als die binnen 30 dagen valt. Met het filter "Revisie nu of binnen 30 dagen" zie je wat aan de beurt is; het dashboard telt hetzelfde.`,
         links: [
           { href: "/beheer/documenten", label: "Revisietermijn instellen" },
           { href: "/documenten?filter=revisie", label: "Documenten aan de beurt" },
@@ -591,7 +591,8 @@ Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE di
 
 - Links staan de normeisen (rode regels = hoofdstukken van de norm), bovenaan alle documenten van het handboek, gegroepeerd per hoofdstuk van het handboek (de grijze kolommen).
 - Een **kruisje** betekent: dit document dekt deze normeis af. Het is dezelfde koppeling als bij het document (Koppelingen wijzigen) en telt mee in de **normdekking**.
-- De kolom **Niet van toepassing** zet een normeis op n.v.t.; die telt dan niet mee.
+- De kolom **Niet van toepassing** zet een normeis op n.v.t.; die telt dan niet mee. Bij een paragraaf met onderliggende eisen geldt dat voor alles eronder.
+- **Grijze regels zijn kopregels**: een paragraaf met onderliggende eisen (bijvoorbeeld 2.1 met 2.1.1, 2.1.2 …) is vanzelf grijs; de regels eronder zijn de invulling en alleen die tellen mee. Is een regel zonder onderliggende eisen toch alleen een kopje, klik dan in de bewerkmodus op **kop** bij het nummer: de regel wordt grijs en telt niet mee. Nogmaals klikken maakt er weer een gewone normeis van.
 - **Matrix bewerken** (QHSE): klik op de knop **✎ Matrix bewerken**. Dan klik je op een vakje om een kruisje te zetten of weg te halen, op een **kolomkop** om het document te wijzigen (titel, nummer, link, hoofdstuk, verschuiven, uit de matrix halen), op een **grijze kolom** om het hoofdstuk te wijzigen en op een **regel** om de normeis te wijzigen, een regel toe te voegen of een losse regel te verwijderen. Met **+ Kolom**, **+ Hoofdstuk** en **+ Regel** voeg je iets toe. Alles wordt direct opgeslagen en staat in het logboek. Klaar? **✓ Klaar met bewerken**.
 - **Koppelen aan een bestaand document**: een kolom met een oranje streep onder de kop heeft nog geen link naar SharePoint. Staat het document al in Documentbeheer, klik dan op de kolomkop en kies bij "Staat dit document al in Documentbeheer?" het bestaande document (het IMS stelt het best passende voor) en klik op **Koppelen**. De kruisjes gaan mee, het bestaande document krijgt deze plek in de matrix en het dubbele document verdwijnt. Hetzelfde kan op de pagina van het document in Documentbeheer.
 - Een rode stip (●) betekent: nog geen document. Met "normeisen zonder document" zie je alleen die; met "Alleen kolommen met een kruisje" wordt de matrix smaller.

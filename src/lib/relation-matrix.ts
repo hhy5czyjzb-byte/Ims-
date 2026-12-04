@@ -233,3 +233,22 @@ export function matrixLayout<D extends LayoutDoc>(sections: LayoutSection[], doc
   }
   return out;
 }
+
+/** Reden bij een regel die in de relatiematrix als kopregel is gemarkeerd (telt niet mee, zoals n.v.t.). */
+export const HEADING_REASON = "Kopregel in de relatiematrix: telt niet mee";
+
+/**
+ * Soort regel in de matrix: "chapter" = hoofdstuk van de norm (rood), "heading" = kopregel (grijs, telt niet mee: een
+ * paragraaf met onderliggende eisen, die zijn de invulling, of een regel die QHSE als kopregel heeft gemarkeerd),
+ * anders een gewone normeis.
+ */
+export function matrixRowKind(r: {
+  clause: string;
+  childCount: number;
+  notApplicable: boolean;
+  notApplicableReason: string | null;
+}): "chapter" | "heading" | "requirement" {
+  if (!r.clause.includes(".")) return "chapter";
+  if (r.childCount > 0 || (r.notApplicable && r.notApplicableReason === HEADING_REASON)) return "heading";
+  return "requirement";
+}

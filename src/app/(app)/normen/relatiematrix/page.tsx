@@ -5,11 +5,11 @@ import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { compareClause } from "@/lib/lookups";
 import { notApplicableSet } from "@/lib/applicability";
-import { documentLabel, matrixLayout } from "@/lib/relation-matrix";
+import { documentLabel, HEADING_REASON, matrixLayout, matrixRowKind } from "@/lib/relation-matrix";
 import { Disclosure, EmptyState, ProgressBar } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { NormenNav } from "../normen-nav";
-import { CellToggle } from "./cell-toggle";
+import { CellToggle, HeadingToggle } from "./cell-toggle";
 import { RelationImport } from "./relation-import";
 import { AddColumnForms, ChapterPanel, ColumnPanel, NewPanel, RequirementPanel } from "./edit-panel";
 
@@ -145,7 +145,14 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
   } else if (norm && panelReq) {
     panel = (
       <RequirementPanel
-        req={{ id: panelReq.id, clause: panelReq.clause, title: panelReq.title, childCount: panelReq._count.children, documentCount: docsPerReq(panelReq.id) }}
+        req={{
+          id: panelReq.id,
+          clause: panelReq.clause,
+          title: panelReq.title,
+          childCount: panelReq._count.children,
+          documentCount: docsPerReq(panelReq.id),
+          heading: panelReq._count.children ? "auto" : panelReq.notApplicable && panelReq.notApplicableReason === HEADING_REASON ? "marked" : "none",
+        }}
         normId={norm.id}
         normCode={norm.code}
         close={closeHref}
@@ -270,7 +277,8 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
               <strong>Bewerken:</strong>
               <span className="text-neutral-700">
                 klik op een vakje voor een kruisje, op een kolomkop om het document te wijzigen of aan een bestaand document te koppelen, op een grijze kolom
-                voor het hoofdstuk en op een regel voor de normeis. Alles wordt direct opgeslagen.
+                voor het hoofdstuk en op een regel voor de normeis. Met &quot;kop&quot; bij het nummer maak je een regel grijs (kopregel, telt niet mee); een
+                paragraaf met onderliggende eisen is vanzelf grijs. Alles wordt direct opgeslagen.
               </span>
               <span className="ml-auto flex flex-wrap gap-2">
                 <Link href={href({ nieuw: "kolom" })} className="btn-secondary px-2 py-1 text-xs no-underline">
@@ -351,10 +359,25 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                   const notApplicable = naSet.has(r.id);
                   const inheritedNa = notApplicable && !r.notApplicable;
                   const leafWithout = r._count.children === 0 && !notApplicable && docsPerReq(r.id) === 0;
+                  const kind = matrixRowKind({ ...r, childCount: r._count.children });
+                  const markedHeading = r.notApplicable && r.notApplicableReason === HEADING_REASON;
+                  const rowClass = top ? "rm-top" : notApplicable && !markedHeading ? "rm-na" : kind === "heading" ? "rm-sub" : "";
                   return (
-                    <tr key={r.id} className={`${top ? "rm-top" : notApplicable ? "rm-na" : ""} ${r.id === panelReq?.id ? "rm-selected-row" : ""}`}>
-                      <td className={`rm-sticky rm-clause ${depth >= 2 ? "text-right" : ""}`}>{r.clause}</td>
-                      <td className="rm-sticky rm-title" title={r.notApplicableReason ?? undefined}>
+                    <tr key={r.id} className={`${rowClass} ${r.id === panelReq?.id ? "rm-selected-row" : ""}`}>
+                      <td className={`rm-sticky rm-clause ${depth >= 2 ? "text-right" : ""}`}>
+                        {editing && !top && r._count.children === 0 && (!notApplicable || markedHeading) && (
+                          <HeadingToggle requirementId={r.id} on={markedHeading} clause={r.clause} />
+                        )}
+                        {r.clause}
+                      </td>
+                      <td
+                        className="rm-sticky rm-title"
+                        title={
+                          kind === "heading" && !markedHeading
+                            ? "Kopregel: de onderliggende eisen zijn de invulling; deze regel telt niet mee"
+                            : (r.notApplicableReason ?? undefined)
+                        }
+                      >
                         <Link href={editing ? href({ eis: r.id }) : `/normen/${norm.id}/eisen/${r.id}`}>{r.title}</Link>
                         {leafWithout && !top && (
                           <span className="ml-1 text-brand-red-dark print:hidden" title="Nog geen document">
@@ -363,8 +386,13 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                         )}
                       </td>
                       <td className="rm-na-col">
-                        {top ? null : editing && !inheritedNa ? (
-                          <CellToggle requirementId={r.id} on={r.notApplicable} label={`${r.clause} niet van toepassing`} notApplicable />
+                        {top || markedHeading ? null : editing && !inheritedNa ? (
+                          <CellToggle
+                            requirementId={r.id}
+                            on={r.notApplicable}
+                            label={r._count.children ? `${r.clause} met alles eronder niet van toepassing` : `${r.clause} niet van toepassing`}
+                            notApplicable
+                          />
                         ) : notApplicable ? (
                           <span className="rm-mark">x</span>
                         ) : null}
@@ -394,8 +422,8 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
               : canEdit
                 ? "Kruisjes zetten, kolommen en regels wijzigen: knop Matrix bewerken. "
                 : ""}
-            Een kruisje is dezelfde koppeling als bij het document (Koppelingen wijzigen) en bij de normeis. ● = nog geen document. Normeisen en documenten
-            openen met een klik.
+            Een kruisje is dezelfde koppeling als bij het document (Koppelingen wijzigen) en bij de normeis. ● = nog geen document. Grijze regel = kopregel (de
+            regels eronder zijn de invulling); telt niet mee. Normeisen en documenten openen met een klik.
           </p>
         </>
       )}

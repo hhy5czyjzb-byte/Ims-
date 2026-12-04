@@ -103,7 +103,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         <Field label="Filter">
           <select name="filter" defaultValue={filter ?? ""} className="input">
             <option value="">Alle documenten</option>
-            <option value="revisie">Revisie binnen {REVIEW_SOON_DAYS} dagen / verlopen</option>
+            <option value="revisie">Revisie nu of binnen {REVIEW_SOON_DAYS} dagen</option>
             <option value="ongekoppeld">Nog nergens aan gekoppeld</option>
             <option value="zonderlink">Nog zonder link naar SharePoint</option>
           </select>
@@ -150,7 +150,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                     <td className="whitespace-nowrap">{formatDate(d.revisionDate)}</td>
                     <td className="whitespace-nowrap">
                       {formatDate(next)}
-                      {state === "overdue" && <Badge className="ml-1 bg-red-100 text-brand-red-dark">Verlopen</Badge>}
+                      {state === "overdue" && <Badge className="ml-1 bg-red-100 text-brand-red-dark">Revisie</Badge>}
                       {state === "soon" && <Badge className="ml-1 bg-amber-100 text-amber-800">Binnenkort</Badge>}
                     </td>
                     <td className={`text-center tabular-nums ${links === 0 ? "text-brand-red" : ""}`}>{links}</td>

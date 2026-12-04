@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { compareClause } from "@/lib/lookups";
-import { documentLabel, matchDocument, parentClause } from "@/lib/relation-matrix";
+import { documentLabel, HEADING_REASON, matchDocument, parentClause } from "@/lib/relation-matrix";
 
 /**
  * Relatiematrix (Normenbeheer → Relatiematrix): normeisen × de documenten van het handboek. Een kruisje is de gewone
@@ -561,4 +561,53 @@ export async function placeDocumentFromForm(formData: FormData): Promise<ActionR
   const documentId = String(formData.get("documentId") ?? "");
   if (!documentId) return { error: "Kies een document." };
   return placeDocument(documentId, String(formData.get("sectionId") ?? ""));
+}
+
+/**
+ * Regel als kopregel markeren (grijs, telt niet mee) of weer een gewone normeis maken. Alleen voor regels zonder
+ * onderliggende eisen: een paragraaf mét onderliggende eisen is vanzelf een kopregel. Werkt via "niet van toepassing"
+ * met een eigen reden, zodat de regel overal (normdekking, audits) niet meetelt; onderliggende eisen zijn er niet.
+ */
+export async function setRequirementHeading(requirementId: string, on: boolean): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const req = await prisma.normRequirement.findUnique({
+      where: { id: requirementId },
+      select: {
+        id: true,
+        clause: true,
+        notApplicable: true,
+        notApplicableReason: true,
+        norm: { select: { code: true } },
+        _count: { select: { children: true } },
+      },
+    });
+    if (!req) throw new UserError("Deze normeis bestaat niet (meer). Ververs de pagina.");
+    if (req._count.children) throw new UserError(`${req.clause} heeft onderliggende eisen en is daarom al een kopregel.`);
+    const isHeading = req.notApplicable && req.notApplicableReason === HEADING_REASON;
+    if (on === isHeading) return;
+    if (!on && !isHeading) return;
+    await prisma.normRequirement.update({
+      where: { id: requirementId },
+      data: on ? { notApplicable: true, notApplicableReason: HEADING_REASON } : { notApplicable: false, notApplicableReason: null },
+    });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "NormRequirement",
+      entityId: requirementId,
+      summary: `Relatiematrix: ${req.norm.code} ${req.clause} ${on ? "kopregel gemaakt (telt niet mee)" : "weer een gewone normeis"}`,
+      details: {
+        changes: [
+          {
+            field: "notApplicable",
+            label: "Kopregel / niet van toepassing",
+            from: req.notApplicable ? (req.notApplicableReason ?? "ja") : "nee",
+            to: on ? HEADING_REASON : "nee",
+          },
+        ],
+      },
+    });
+    refresh();
+  });
 }

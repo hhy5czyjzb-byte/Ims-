@@ -280,7 +280,7 @@ export default async function DashboardPage() {
         )}
         {see("/documenten") && (
           <StatCard
-            label="Documenten: revisie verlopen of ≤ 30 dagen"
+            label="Documenten: revisie nu of ≤ 30 dagen"
             value={docsRevision}
             hint={`van ${docsTotal} documenten`}
             tone={docsRevision ? "alert" : "ok"}

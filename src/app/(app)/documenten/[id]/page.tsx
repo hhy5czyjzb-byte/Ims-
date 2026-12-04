@@ -116,7 +116,7 @@ export default async function DocumentDetailPage({
             <dt className="text-neutral-500">Volgende revisie</dt>
             <dd>
               {formatDate(nextRev)}
-              {revState === "overdue" && <Badge className="ml-1 bg-red-100 text-brand-red-dark">Verlopen</Badge>}
+              {revState === "overdue" && <Badge className="ml-1 bg-red-100 text-brand-red-dark">Revisie</Badge>}
               {revState === "soon" && <Badge className="ml-1 bg-amber-100 text-amber-800">Binnenkort</Badge>}
               <div className="text-xs text-neutral-500">
                 Termijn {reviewMonths} maanden (<Link href="/beheer/documenten">Stamgegevens → Documenten</Link>)

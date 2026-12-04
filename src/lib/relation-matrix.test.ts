@@ -136,3 +136,18 @@ test("matrixLayout: volgorde van het handboek", () => {
     ["los", "[Algemeen]", "v", "[Procedures]", "a", "b", "[Niet in de handboekindeling]", "vreemd"],
   );
 });
+
+test("matrixRowKind: hoofdstuk, kopregel en normeis", async () => {
+  const { matrixRowKind, HEADING_REASON } = await import("./relation-matrix");
+  const row = (clause: string, childCount = 0, notApplicable = false, notApplicableReason: string | null = null) => ({
+    clause,
+    childCount,
+    notApplicable,
+    notApplicableReason,
+  });
+  assert.equal(matrixRowKind(row("2")), "chapter");
+  assert.equal(matrixRowKind(row("2.1", 3)), "heading");
+  assert.equal(matrixRowKind(row("2.4", 0, true, HEADING_REASON)), "heading");
+  assert.equal(matrixRowKind(row("2.4", 0, true, "Niet van toepassing volgens de relatiematrix")), "requirement");
+  assert.equal(matrixRowKind(row("2.1.1")), "requirement");
+});

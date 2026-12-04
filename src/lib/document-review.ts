@@ -33,7 +33,7 @@ export function nextRevision(revisionDate: Date | null | undefined, reviewMonths
 export type RevisionState = "overdue" | "soon" | "ok" | "none";
 
 export const REVISION_STATE_LABEL: Record<RevisionState, string> = {
-  overdue: "Revisie verlopen",
+  overdue: "Revisie",
   soon: "Revisie binnenkort",
   ok: "Actueel",
   none: "Geen revisiedatum",
