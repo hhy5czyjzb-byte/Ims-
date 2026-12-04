@@ -21,6 +21,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
 import { Disclosure, Field } from "@/components/ui";
 import { BeheerNav } from "../beheer-nav";
+import { ROLE_PREVIEW_PATH } from "@/lib/role-preview";
 import { createCustomRole, deleteCustomRole, moveCustomRole, resetRbacSettings, saveRbacSettings, updateCustomRole } from "./actions";
 
 export const metadata = { title: "Rollen en rechten" };
@@ -82,6 +83,37 @@ export default async function RightsPage({ searchParams }: { searchParams: Promi
           </dd>
         </dl>
       </section>
+
+      {(user.role === "QHSE" || user.previewing) && (
+        <section className="card mb-6 scroll-mt-4" id="bekijk-als-rol">
+          <h2 className="mb-1">Bekijk als rol</h2>
+          <p className="mb-3 text-sm text-neutral-600">
+            Zie het IMS zoals een rol het ziet: het menu, de pagina&apos;s, de knoppen en wat verborgen is. Zo controleer je je instellingen zonder testaccount.
+            Tijdens het voorbeeld kun je niets wijzigen; bovenaan staat een balk met <strong>Voorbeeld stoppen</strong>. Na 8 uur stopt het vanzelf.
+            &lsquo;Eigen&rsquo; acties en risico&apos;s zijn in het voorbeeld die van jezelf.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {roles
+              .filter((r) => r.key !== "QHSE")
+              .map((r) =>
+                user.previewing && user.roleLabel === r.label ? (
+                  <span key={r.key} className="btn no-underline opacity-80" aria-current="true">
+                    Nu: {r.label}
+                  </span>
+                ) : (
+                  <a key={r.key} href={`${ROLE_PREVIEW_PATH}?rol=${encodeURIComponent(r.key)}`} className="btn-secondary no-underline">
+                    Bekijk als {r.label}
+                  </a>
+                ),
+              )}
+            {user.previewing && (
+              <a href={ROLE_PREVIEW_PATH} className="btn-link self-center">
+                Voorbeeld stoppen
+              </a>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="card mb-6" id="eigen-rollen">
         <h2 className="mb-2">Eigen rollen</h2>

@@ -18,6 +18,7 @@ import { applyRbacSettings } from "@/lib/rbac-data";
 import { ROLE_LABEL } from "@/lib/labels";
 import { UserError } from "@/lib/action-result";
 import { verifyPassword } from "@/lib/passwords";
+import { PREVIEW_BLOCKED_MESSAGE, previewRole, ROLE_PREVIEW_COOKIE } from "@/lib/role-preview";
 
 /**
  * Gedelegeerde Graph-rechten:
@@ -183,6 +184,13 @@ export const authOptions: NextAuthOptions = {
 
         token.userId = dbUserId;
         token.role = role;
+        // Een nieuw ingelogde gebruiker begint nooit in een voorbeeld van een andere rol.
+        try {
+          const { cookies } = await import("next/headers");
+          (await cookies()).delete(ROLE_PREVIEW_COOKIE);
+        } catch {
+          // Buiten een verzoek (kan niet voorkomen bij inloggen): niets te doen.
+        }
         await logAudit({
           user: { id: dbUserId, email: token.email },
           action: "LOGIN",
@@ -218,7 +226,16 @@ export const authOptions: NextAuthOptions = {
  * `role` = de basisrol (vaste regels zoals alleen lezen); `customRoleId` = een eigen rol uit Stamgegevens → Rollen en
  * rechten, die voor de rechten voorgaat (zie `roleKeyOf`); `roleLabel` = de naam om te tonen.
  */
-export type SessionUser = { id: string; name: string; email: string; role: Role; customRoleId: string | null; roleLabel: string };
+export type SessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  customRoleId: string | null;
+  roleLabel: string;
+  /** QHSE bekijkt het IMS als deze rol ("Bekijk als rol", alleen lezen); `role`/`customRoleId` zijn dan die van de rol. */
+  previewing: boolean;
+};
 type BaseUser = Pick<SessionUser, "id" | "name" | "email" | "role">;
 
 /** Eigen rol van een gebruiker (één keer per verzoek). */
@@ -226,9 +243,21 @@ const customRoleOf = cache((id: string) =>
   prisma.user.findUnique({ where: { id }, select: { customRole: { select: { id: true, name: true } } } }).then((u) => u?.customRole ?? null),
 );
 
+/** De rol waarmee QHSE meekijkt ("Bekijk als rol"), of null. */
+async function rolePreviewFor(realRole: Role) {
+  if (realRole !== "QHSE") return null;
+  const { cookies } = await import("next/headers");
+  const value = (await cookies()).get(ROLE_PREVIEW_COOKIE)?.value;
+  if (!value) return null;
+  const { roles } = await applyRbacSettings();
+  return previewRole(realRole, value, roles);
+}
+
 async function withCustomRole(user: BaseUser): Promise<SessionUser> {
+  const preview = await rolePreviewFor(user.role).catch(() => null);
+  if (preview) return { ...user, role: preview.role, customRoleId: preview.customRoleId, roleLabel: preview.label, previewing: true };
   const custom = user.role === "QHSE" ? null : await customRoleOf(user.id).catch(() => null);
-  return { ...user, customRoleId: custom?.id ?? null, roleLabel: custom?.name ?? ROLE_LABEL[user.role] };
+  return { ...user, customRoleId: custom?.id ?? null, roleLabel: custom?.name ?? ROLE_LABEL[user.role], previewing: false };
 }
 
 /**
@@ -236,10 +265,13 @@ async function withCustomRole(user: BaseUser): Promise<SessionUser> {
  * rechten uit Stamgegevens gelden en stuurt naar "Geen toegang" als de rol dit onderdeel niet mag zien.
  */
 export async function requireUser(): Promise<SessionUser> {
-  const [user] = await Promise.all([resolveUser().then(withCustomRole), applyRbacSettings()]);
+  await applyRbacSettings();
+  const user = await withCustomRole(await resolveUser());
+  const { headers } = await import("next/headers");
+  // "Bekijk als rol" is alleen lezen: elke server-actie (POST met Next-Action) krijgt een nette melding boven het formulier.
+  if (user.previewing && (await headers()).has("next-action")) throw new UserError(PREVIEW_BLOCKED_MESSAGE);
   const hidden = hiddenModulesFor(user);
   if (hidden.length) {
-    const { headers } = await import("next/headers");
     const path = (await headers()).get("x-ims-path");
     if (path && !pathVisible(hidden, path)) redirect(`/geen-toegang?onderdeel=${moduleForPath(path)?.key ?? ""}`);
   }
@@ -275,6 +307,8 @@ export async function currentRole(): Promise<{ role: Role; customRoleId: string 
       else base = { id: session.user.id, role: session.user.pwv === -1 ? "QHSE" : session.user.role };
     }
     if (!base) return null;
+    const preview = await rolePreviewFor(base.role).catch(() => null);
+    if (preview) return { role: preview.role, customRoleId: preview.customRoleId };
     const custom = base.role === "QHSE" ? null : await customRoleOf(base.id);
     return { role: base.role, customRoleId: custom?.id ?? null };
   } catch {

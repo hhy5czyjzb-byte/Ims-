@@ -8,6 +8,7 @@ import { ROLE_LABEL } from "@/lib/labels";
 import { PrintHeader } from "@/components/print-header";
 import { hiddenModulesFor } from "@/lib/rbac";
 import { MODULES } from "@/lib/rbac-config";
+import { ROLE_PREVIEW_PATH } from "@/lib/role-preview";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -30,7 +31,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }
     : null;
   const hidden = hiddenModulesFor(user);
-  const menuCollapsed = (await cookies()).get(MENU_COOKIE)?.value === "dicht";
+  const cookieStore = await cookies();
+  const menuCollapsed = cookieStore.get(MENU_COOKIE)?.value === "dicht";
   const hiddenHrefs = MODULES.filter((m) => hidden.includes(m.key)).flatMap((m) => m.paths);
   return (
     <div className="min-h-screen lg:flex">
@@ -39,7 +41,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mx-auto max-w-7xl">
           {/* Alleen bij afdrukken / PDF: logo en kenmerk in de koptekst van elke pagina. */}
           <PrintHeader userName={user.name} />
-          {user.role === "AUDITOR" && (
+          {user.previewing && (
+            <div
+              role="status"
+              className="sticky top-0 z-20 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-violet-300 bg-violet-50 px-3 py-2 text-sm text-violet-900 print:hidden"
+            >
+              <span>
+                Je bekijkt het IMS als <strong>{user.roleLabel}</strong> (voorbeeld). Menu, pagina&apos;s en knoppen zijn zoals deze rol ze ziet; wijzigen kan
+                nu niet.
+              </span>
+              <a href={ROLE_PREVIEW_PATH} className="btn-secondary py-1 text-sm no-underline">
+                Voorbeeld stoppen
+              </a>
+            </div>
+          )}
+          {user.role === "AUDITOR" && !user.previewing && (
             <p className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 print:hidden">
               Je bent ingelogd als <strong>auditor</strong>: je kunt bekijken, afdrukken en downloaden, maar niets wijzigen.
             </p>

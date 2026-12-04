@@ -85,7 +85,8 @@ export async function loadNormMatrix(year: number, detailNormId?: string): Promi
         extraFindings.push({ id: f.id, auditId: f.auditId, classification: f.classification });
     }
     const rows: MatrixRequirement[] = leaves.map((r) => {
-      const { children: _children, ...evidence } = r._count;
+      const evidence: EvidenceCounts = { ...r._count };
+      delete (evidence as Partial<typeof r._count>).children;
       const row = matrixRow(
         {
           id: r.id,

@@ -628,6 +628,8 @@ Klik op **Opslaan**. Gele vakjes wijken af van de standaard; met **Vaste rollen 
 
 Met **✎ Wijzigen** pas je de naam, omschrijving of 'alleen lezen' aan; met ▲▼ verplaats je de kolom. Een rol kan pas weg (✕) als niemand hem meer heeft.
 
+**Bekijk als rol**: controleer je instellingen zonder testaccount. Klik bij **Bekijk als rol** op een rol; je ziet het IMS dan zoals die rol het ziet (menu, pagina's, knoppen, verborgen onderdelen). Tijdens het voorbeeld kun je niets wijzigen. Met **Voorbeeld stoppen** in de paarse balk bovenaan ben je weer jezelf; na 8 uur stopt het vanzelf. 'Eigen' acties en risico's zijn in het voorbeeld die van jezelf.
+
 **Vast**: QHSE ziet en mag altijd alles, zodat niemand zichzelf kan buitensluiten. Een rol die alleen leest kan nooit iets wijzigen; je kunt wel onderdelen uitzetten en leesrechten (zoals het logboek) geven. Met de Microsoft 365-login heeft iemand met een eigen rol nog steeds een IMS-groep in Entra ID nodig om in te loggen. Elke wijziging staat in het logboek.`,
         links: [
           { href: "/beheer/rechten", label: "Rollen en rechten" },
