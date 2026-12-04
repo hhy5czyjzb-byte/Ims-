@@ -13,7 +13,16 @@ import { optionalDate, optionalId, optionalText, parseForm, requiredText } from 
 import { addMonths } from "@/lib/compliance";
 import { disciplineMap } from "@/lib/masterdata";
 import { OBJECTIVE_STATUS_LABEL } from "@/lib/labels";
-import { objectiveDisplayCode, smartCheck, type SmartInput, parseNumber, parseObjectiveCategory, parseObjectiveStatus } from "@/lib/objectives";
+import {
+  objectiveDisplayCode,
+  smartCheck,
+  type SmartInput,
+  matchNorms,
+  numberFromText,
+  parseNumber,
+  parseObjectiveCategory,
+  parseObjectiveStatus,
+} from "@/lib/objectives";
 import type { ImportResult, ImportRow } from "@/lib/spreadsheet-import";
 
 function revalidate(id?: string) {
@@ -237,6 +246,15 @@ const importRowSchema = z.object({
   discipline: txt(200),
   status: txt(200),
   explanation: txt(5000),
+  description: txt(5000),
+  acceptance: txt(2000),
+  feasibility: txt(5000),
+  unit: txt(50),
+  baselineValue: txt(100),
+  targetValue: txt(100),
+  startDate: txt(100),
+  reviewInterval: txt(10),
+  norms: txt(500),
 });
 
 function parseDateText(v: string | undefined): Date | null {
@@ -257,9 +275,10 @@ export async function importObjectives(rowsInput: ImportRow[], options: { update
     if (!Array.isArray(rowsInput) || rowsInput.length === 0) return { error: "Geen regels om te importeren." };
     if (rowsInput.length > 2000) return { error: "Maximaal 2000 regels per import." };
     const key = (s: string) => s.trim().toLowerCase();
-    const [disciplines, users] = await Promise.all([
+    const [disciplines, users, norms] = await Promise.all([
       prisma.discipline.findMany({ select: { id: true, name: true, aliases: true } }),
       prisma.user.findMany({ where: { active: true }, select: { id: true, name: true, email: true } }),
+      prisma.norm.findMany({ where: { active: true }, select: { id: true, code: true, name: true } }),
     ]);
     const discMap = disciplineMap(disciplines);
     const userMap = new Map(users.flatMap((u) => [[key(u.name), u.id] as const, [key(u.email), u.id] as const]));
@@ -280,21 +299,35 @@ export async function importObjectives(rowsInput: ImportRow[], options: { update
       const ownerId = r.owner ? userMap.get(key(r.owner)) : undefined;
       const status = r.status ? parseObjectiveStatus(r.status) : null;
       if (r.status && !status) warnings.push(`Rij ${r.rowNumber}: status "${r.status}" niet herkend — niet overgenomen`);
+      const baselineValue = r.baselineValue ? parseNumber(r.baselineValue) : numberFromText(r.baselineText);
+      const targetValue = r.targetValue ? parseNumber(r.targetValue) : numberFromText(r.targetText);
+      const interval = r.reviewInterval ? Number.parseInt(r.reviewInterval, 10) : NaN;
+      const normMatch = matchNorms(r.norms, norms);
+      if (normMatch.unknown.length) warnings.push(`Rij ${r.rowNumber}: norm(en) niet gevonden: ${normMatch.unknown.join(", ")}`);
+      const discipline = r.discipline ? discMap.get(key(r.discipline)) : undefined;
+      if (r.discipline && !discipline) warnings.push(`Rij ${r.rowNumber}: bedrijfsonderdeel "${r.discipline}" niet gevonden — bedrijfsbreed`);
       const values = {
         externalRef: r.externalRef,
+        description: r.description,
+        acceptance: r.acceptance,
+        feasibility: r.feasibility,
+        unit: r.unit,
+        startDate: parseDateText(r.startDate) ?? undefined,
+        reviewIntervalMonths: interval >= 1 && interval <= 24 ? interval : undefined,
         title,
         category: (r.category ? parseObjectiveCategory(r.category) : null) ?? parseObjectiveCategory(`${r.title} ${r.indicator ?? ""}`) ?? undefined,
         indicator: r.indicator,
         baselineText: r.baselineText,
         targetText: r.targetText,
-        baselineValue: r.baselineText ? (parseNumber(r.baselineText) ?? undefined) : undefined,
-        targetValue: r.targetText ? (parseNumber(r.targetText) ?? undefined) : undefined,
+        baselineValue: baselineValue ?? undefined,
+        targetValue: targetValue ?? undefined,
         deadline: deadline ?? undefined,
         termText: r.deadline && !deadline ? r.deadline : undefined,
         ownerId,
         ownerText: r.owner && !ownerId ? r.owner : undefined,
-        disciplineId: r.discipline ? discMap.get(key(r.discipline)) : undefined,
+        disciplineId: discipline,
       };
+      const normLink = normMatch.ids.length ? { norms: { connect: normMatch.ids.map((id) => ({ id })) } } : {};
       const data = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined)) as Prisma.ObjectiveUncheckedUpdateInput;
       const existing = options.updateExisting
         ? r.externalRef
@@ -303,14 +336,15 @@ export async function importObjectives(rowsInput: ImportRow[], options: { update
         : null;
       try {
         const obj = existing
-          ? await prisma.objective.update({ where: { id: existing.id }, data })
+          ? await prisma.objective.update({ where: { id: existing.id }, data: { ...data, ...normLink } })
           : await prisma.objective.create({
               data: {
                 ...(data as Prisma.ObjectiveUncheckedCreateInput),
                 title,
                 category: (values.category ?? "OTHER") as ObjectiveCategory,
                 createdById: user.id,
-                nextReviewDate: addMonths(new Date(), 3),
+                nextReviewDate: addMonths(values.startDate ?? new Date(), values.reviewIntervalMonths ?? 3),
+                ...normLink,
               },
             });
         if (existing) updated++;

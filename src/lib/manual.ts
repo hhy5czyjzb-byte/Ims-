@@ -344,6 +344,15 @@ In de lijst staat een document pas op **Revisie** (het moet herzien worden) als 
 - Aan het eind: behaald, deels behaald of niet behaald, met de reden.`,
       },
       {
+        title: "In één oogopslag",
+        text: `Bovenaan de pagina Doelstellingen zie je hoe alle doelen ervoor staan:
+- **Doelenmuur**: per categorie een ring per doelstelling. De ring vult zich met de voortgang (uit de getallen, of het percentage dat je bij de beoordeling invult); kleur en symbool tonen de status (✓ behaald, ↗ op koers, ! aandacht nodig, ↓ achter op schema, ? nog niet beoordeeld). Een gestippelde ring = nog geen voortgang bekend. Wijs een ring aan voor de details, klik om hem te openen.
+- **Routekaart**: per doelstelling een balk van start tot deadline (◆), gevuld met de voortgang, en een rode lijn op vandaag. Doelen die doorlopen (bijvoorbeeld "per kwartaal") zijn gestippeld.
+- **Op koers?**: voortgang tegen de verstreken tijd. Boven de stippellijn ligt een doel voor op schema; in het oranje of rode vlak loopt het achter, en dan staat het nummer erbij.
+Op het dashboard staat dezelfde ring per doelstelling klein bij de kaart Doelstellingen.`,
+        links: [{ href: "/doelstellingen", label: "Doelstellingen" }],
+      },
+      {
         title: "Zo beoordeel je de voortgang",
         text: `1. Open de doelstelling.
 2. Vul bij **Voortgang beoordelen** de gemeten waarde in (of het voortgangspercentage). De app stelt een status voor op basis van voortgang en verstreken tijd.
@@ -724,7 +733,7 @@ Met **✎ Wijzigen** pas je de naam, omschrijving of 'alleen lezen' aan; met ▲
 1. Kies het bestand en het tabblad. De app stelt voor welke kolom bij welk veld hoort.
 2. Bekijk het voorbeeld en klik op Importeren.
 
-Bestaande regels worden bijgewerkt op nummer, lege cellen wissen niets en opnieuw inlezen maakt niets dubbel. Lees bij een eerste vulling eerst de vestigingen in, dan risico's en kansen, wet- en regelgeving, auditvragen en als laatste de milieuaspecten: ze verwijzen naar elkaar.`,
+Bestaande regels worden bijgewerkt op nummer, lege cellen wissen niets en opnieuw inlezen maakt niets dubbel. Een lijst **doelstellingen** (bijvoorbeeld uit de directiebeoordeling) kan in één keer SMART worden ingelezen met **Doelstellingen → Importeren uit Excel**: naast doelstelling, indicator, nulmeting, streefwaarde, eigenaar en termijn ook de toelichting (S), nulmeting en streefwaarde als getal met eenheid, afgestemd met (A), onderbouwing haalbaarheid (R), startdatum, hoe vaak beoordelen, normen en bedrijfsonderdeel. Lees bij een eerste vulling eerst de vestigingen in, dan risico's en kansen, wet- en regelgeving, auditvragen en als laatste de milieuaspecten: ze verwijzen naar elkaar.`,
       },
       {
         title: "Relatiematrix inlezen",

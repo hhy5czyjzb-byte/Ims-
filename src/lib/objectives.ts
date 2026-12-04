@@ -91,18 +91,62 @@ export function parseObjectiveStatus(value: unknown): ObjectiveStatus | null {
 }
 
 export const OBJECTIVE_IMPORT_FIELDS: ImportField[] = [
-  { key: "externalRef", label: "Nr. (eigen register)", hints: ["nr", "nummer", "id"] },
+  { key: "externalRef", label: "Nr. (eigen register)", hints: ["nr", "nummer", "id", "nr eigen register"] },
   { key: "title", label: "Doelstelling", required: true, hints: ["doelstelling", "doel", "omschrijving", "titel"] },
+  { key: "description", label: "Toelichting doelstelling (S)", hints: ["toelichting doelstelling", "toelichting doelstelling s", "specifiek", "wat precies"] },
   { key: "category", label: "Categorie", hints: ["categorie", "thema", "soort", "aspect"] },
-  { key: "indicator", label: "Indicator / KPI", hints: ["indicator", "kpi", "meetmethode", "indicator en streefwaarde"] },
+  { key: "indicator", label: "Indicator / KPI", hints: ["indicator", "kpi", "meetmethode", "indicator en streefwaarde", "indicator kpi"] },
   { key: "baselineText", label: "Nulmeting", hints: ["nulmeting", "uitgangssituatie", "basis", "2025"] },
   { key: "targetText", label: "Streefwaarde", hints: ["streefwaarde", "doelwaarde", "norm", "target"] },
+  { key: "baselineValue", label: "Nulmeting (getal)", kind: "decimal", preview: "decimal", hints: ["nulmeting getal", "nulmeting als getal"] },
+  { key: "targetValue", label: "Streefwaarde (getal)", kind: "decimal", preview: "decimal", hints: ["streefwaarde getal", "streefwaarde als getal"] },
+  { key: "unit", label: "Eenheid", hints: ["eenheid", "unit"] },
   { key: "owner", label: "Eigenaar", hints: ["eigenaar", "verantwoordelijk", "wie"] },
-  { key: "deadline", label: "Termijn / deadline", hints: ["termijn", "deadline", "gereed", "datum"] },
+  { key: "acceptance", label: "Afgestemd met (A)", hints: ["afgestemd met", "afgestemd met a", "acceptabel", "draagvlak"] },
+  {
+    key: "feasibility",
+    label: "Onderbouwing haalbaarheid (R)",
+    hints: ["onderbouwing haalbaarheid", "onderbouwing haalbaarheid r", "haalbaarheid", "realistisch"],
+  },
+  { key: "startDate", label: "Startdatum", kind: "date", hints: ["startdatum", "start", "vanaf"] },
+  { key: "deadline", label: "Termijn / deadline", hints: ["termijn", "deadline", "gereed", "datum", "termijn deadline"] },
+  { key: "reviewInterval", label: "Beoordelen elke … maanden", kind: "int", hints: ["beoordelen elke maanden", "beoordelingsfrequentie", "frequentie"] },
+  { key: "norms", label: "Normen", hints: ["normen", "geldt voor"] },
   { key: "discipline", label: "Bedrijfsonderdeel", hints: ["bu", "bedrijfsonderdeel", "discipline"] },
   { key: "status", label: "Status", hints: ["status", "resultaat", "stand van zaken"] },
-  { key: "explanation", label: "Toelichting status (oorzaak en vervolg)", hints: ["oorzaak en vervolg", "toelichting", "opmerking", "vervolg"] },
+  { key: "explanation", label: "Toelichting status (oorzaak en vervolg)", hints: ["oorzaak en vervolg", "toelichting status", "opmerking", "vervolg"] },
 ];
+
+/**
+ * Getal uit een tekst voor nulmeting/streefwaarde, zonder jaartallen en zonder wat tussen haakjes staat, en alleen als
+ * het getal vooraan staat (hooguit twee woorden ervoor, zoals "IF ≤ 3,8"):
+ * "IF ≤ 3,8 (−15% t.o.v. 2024)" → 3,8; "Processen in Word (2026)" → null; "DB conform PCD 1000" → null.
+ */
+export function numberFromText(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const t = value.replace(/\([^)]*\)/g, " ").replace(/\b(19|20)\d{2}\b/g, " ");
+  const at = t.search(/\d/);
+  if (at < 0) return null;
+  const before = t.slice(0, at).trim().split(/\s+/).filter(Boolean);
+  if (before.length > 2) return null;
+  return parseNumber(t);
+}
+
+/** Normen uit een tekst ("ISO 9001, VCA**; CO2") op code of naam; onbekende namen terug als `unknown`. */
+export function matchNorms(text: string | null | undefined, norms: { id: string; code: string; name: string }[]): { ids: string[]; unknown: string[] } {
+  const ids: string[] = [];
+  const unknown: string[] = [];
+  const norm = (s: string) => normText(s).replace(/ /g, "");
+  for (const part of String(text ?? "").split(/[,;\n/]+/)) {
+    const p = norm(part);
+    if (!p) continue;
+    const hit = norms.find((n) => norm(n.code) === p) ?? norms.find((n) => norm(n.code).startsWith(p) || p.startsWith(norm(n.code)) || norm(n.name) === p);
+    if (hit) {
+      if (!ids.includes(hit.id)) ids.push(hit.id);
+    } else unknown.push(part.trim());
+  }
+  return { ids, unknown };
+}
 
 /** SMART-controle: welke letters zijn ingevuld? */
 export type SmartInput = {

@@ -15,6 +15,7 @@ import { OwnDepartmentNotice } from "@/components/own-department-notice";
 import { applyOwnDepartment } from "@/lib/own-department-data";
 import { NO_DISCIPLINE_OPTION } from "@/lib/own-department";
 import { ChartCard, SegmentBar } from "@/components/charts";
+import { ObjectiveRoadmap, ObjectiveWall, OnTrackMeter, objectiveVisual, type ObjectiveVisual } from "@/components/objective-charts";
 import { ObjectiveForm } from "@/components/objective-form";
 import { SmartBadge } from "@/components/smart-badge";
 import { createObjective } from "./actions";
@@ -97,7 +98,11 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
     }),
     prisma.objective.findMany({
       where: { active: true, status: { not: "CANCELLED" } },
-      select: { category: true, status: true, nextReviewDate: true, deadline: true },
+      orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { number: "asc" }],
+      include: {
+        owner: { select: { name: true } },
+        reviews: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1, select: { progressPct: true } },
+      },
     }),
     getObjectiveLookups(),
   ]);
@@ -106,6 +111,8 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
   const achievedPct = finals.length ? Math.round((finals.filter((o) => o.status === "ACHIEVED").length / finals.length) * 100) : null;
   const notSmart = all.filter((o) => !smartCheck(o).ok).length;
   const overdue = all.filter((o) => o.nextReviewDate && o.nextReviewDate < now && !FINAL_STATUSES.includes(o.status)).length;
+  const visuals: ObjectiveVisual[] = all.map(objectiveVisual);
+
   const exportQuery = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
@@ -145,6 +152,23 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
         <Tile href="/doelstellingen?status=alle&smart=nee" n={notSmart} label="nog niet SMART" tone={notSmart ? "text-amber-700" : ""} />
         <Tile href="/doelstellingen?toetsing=verlopen" n={overdue} label="beoordeling verlopen" tone={overdue ? "text-brand-red" : ""} />
       </section>
+
+      <ChartCard
+        title="Doelenmuur"
+        subtitle="Elke ring is een doelstelling: gevuld = voortgang, kleur en symbool = status. Aanwijzen voor details, klikken om te openen."
+        className="mb-4"
+      >
+        <ObjectiveWall items={visuals} />
+      </ChartCard>
+
+      <div className="mb-4 grid gap-4 xl:grid-cols-3">
+        <ChartCard title="Routekaart" subtitle="Looptijd en voortgang per doelstelling, met de deadlines en vandaag." className="xl:col-span-2">
+          <ObjectiveRoadmap items={visuals} now={now} />
+        </ChartCard>
+        <ChartCard title="Op koers?" subtitle="Voortgang tegen de verstreken tijd tot de deadline.">
+          <OnTrackMeter items={visuals} now={now} />
+        </ChartCard>
+      </div>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <ChartCard title="Status van alle doelstellingen" subtitle={achievedPct === null ? "Actieve doelstellingen" : `Afgerond: ${achievedPct}% behaald`}>

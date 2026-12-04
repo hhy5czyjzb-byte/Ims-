@@ -32,6 +32,7 @@ import { listBackups } from "@/lib/backup";
 import { localMode } from "@/lib/env";
 import { can, hiddenModulesFor } from "@/lib/rbac";
 import { FINAL_STATUSES, STATUS_COLOR, STATUS_ORDER } from "@/lib/objectives";
+import { ObjectiveRingStrip, objectiveVisual } from "@/components/objective-charts";
 import { OBJECTIVE_STATUS_LABEL } from "@/lib/labels";
 import { formatTonnes, formatPct } from "@/lib/co2";
 import { latestDataYear, loadFactors, loadFootprint, targetStatus } from "@/lib/co2-data";
@@ -164,7 +165,12 @@ export default async function DashboardPage() {
   ];
   const complaintSeries = [{ name: "Klachten", values: perMonth(["COMPLAINT"]) }];
   const ncSeries = [{ name: "Afwijkingen", values: perMonth(["NONCONFORMITY"]) }];
-  const objectives = await prisma.objective.findMany({ where: { active: true, status: { not: "CANCELLED" } }, select: { status: true, nextReviewDate: true } });
+  const objectives = await prisma.objective.findMany({
+    where: { active: true, status: { not: "CANCELLED" } },
+    orderBy: [{ category: "asc" }, { deadline: { sort: "asc", nulls: "last" } }, { number: "asc" }],
+    include: { owner: { select: { name: true } }, reviews: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 1, select: { progressPct: true } } },
+  });
+  const objectiveVisuals = objectives.map((o) => objectiveVisual(o));
   const objectivesLate = objectives.filter((o) => o.nextReviewDate && o.nextReviewDate < new Date() && !FINAL_STATUSES.includes(o.status)).length;
   const absenceShort12 = recentReports.filter((r) => r.absence === "SHORT").length;
   const absenceLong12 = recentReports.filter((r) => r.absence === "LONG").length;
@@ -340,6 +346,9 @@ export default async function DashboardPage() {
                 href: `/doelstellingen?status=${st}`,
               }))}
             />
+            <div className="mt-3">
+              <ObjectiveRingStrip items={objectiveVisuals} />
+            </div>
             <p className="mt-3 text-xs">
               <Link href="/doelstellingen">Naar de doelstellingen →</Link>
             </p>
