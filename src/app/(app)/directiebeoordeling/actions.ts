@@ -13,6 +13,7 @@ import { optionalDate, optionalText, parseForm, requiredText } from "@/lib/forms
 import { parseSlideData, slideInputSchema, safeSlideData, type ContentData, type SlideLayout } from "@/lib/review-model";
 import { SLIDE_PRESETS, defaultReviewSlides } from "@/lib/review-presets";
 import { refreshElements } from "@/lib/review-sources";
+import { reviewDocumentUrlProblem, titleFromUrl } from "@/lib/review-documents";
 
 const MAX_IMAGE = 4 * 1024 * 1024;
 
@@ -467,4 +468,139 @@ export async function createReviewAction(reviewId: string, formData: FormData): 
     revalidatePath("/acties");
     revalidate(reviewId);
   });
+}
+
+// ── Bestanden in SharePoint ──────────────────────────────────
+// Ook bij een vastgestelde beoordeling: notulen en de definitieve presentatie komen vaak pas na de vergadering.
+
+const documentSchema = z.object({
+  kind: z.string().trim().min(1, "Kies of typ de soort bestand.").max(60),
+  title: z.string().trim().max(300).default(""),
+  url: z.string().trim().max(2000),
+});
+
+async function addDocumentTo(reviewId: string, input: { kind: string; title: string; url: string }, userId: string) {
+  const problem = reviewDocumentUrlProblem(input.url);
+  if (problem) throw new UserError(problem);
+  const title = input.title || titleFromUrl(input.url) || input.kind;
+  const max = await prisma.reviewDocument.aggregate({ where: { reviewId }, _max: { sortOrder: true } });
+  return prisma.reviewDocument.create({
+    data: { reviewId, kind: input.kind, title, url: input.url.trim(), sortOrder: (max._max.sortOrder ?? 0) + 10, createdById: userId },
+  });
+}
+
+export async function addReviewDocument(reviewId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("review.edit");
+    const review = await prisma.managementReview.findUnique({ where: { id: reviewId }, select: { title: true } });
+    if (!review) throw new UserError("Directiebeoordeling niet gevonden.");
+    const input = parseForm(documentSchema, formData);
+    const doc = await addDocumentTo(reviewId, input, user.id);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "ManagementReview",
+      entityId: reviewId,
+      summary: `Bestand "${doc.title}" (${doc.kind}) toegevoegd aan "${review.title}"`,
+      details: { changes: [{ field: "documents", label: "Bestanden in SharePoint", from: "", to: `${doc.kind}: ${doc.title} (${doc.url})` }] },
+    });
+    revalidate(reviewId);
+  });
+}
+
+const DOCUMENT_FIELDS = { kind: "Soort", title: "Titel", url: "Link" } as const;
+
+export async function saveReviewDocumentField(documentId: string, field: keyof typeof DOCUMENT_FIELDS, value: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("review.edit");
+    if (!(field in DOCUMENT_FIELDS)) throw new UserError("Onbekend veld.");
+    const doc = await prisma.reviewDocument.findUnique({ where: { id: documentId }, include: { review: { select: { title: true } } } });
+    if (!doc) throw new UserError("Dit bestand bestaat niet (meer).");
+    const v = value.trim();
+    if (field === "url") {
+      const problem = reviewDocumentUrlProblem(v);
+      if (problem) throw new UserError(problem);
+    } else if (!v) throw new UserError(`Vul ${DOCUMENT_FIELDS[field].toLowerCase()} in.`);
+    const next = v.slice(0, field === "url" ? 2000 : field === "kind" ? 60 : 300);
+    if (doc[field] === next) return;
+    await prisma.reviewDocument.update({ where: { id: documentId }, data: { [field]: next } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "ManagementReview",
+      entityId: doc.reviewId,
+      summary: `Bestand "${doc.title}" van "${doc.review.title}" gewijzigd`,
+      details: { changes: [{ field: `document.${field}`, label: `Bestand: ${DOCUMENT_FIELDS[field].toLowerCase()}`, from: doc[field], to: next }] },
+    });
+    revalidate(doc.reviewId);
+  });
+}
+
+export async function deleteReviewDocument(documentId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("review.edit");
+    const doc = await prisma.reviewDocument.findUnique({ where: { id: documentId }, include: { review: { select: { title: true } } } });
+    if (!doc) return;
+    await prisma.reviewDocument.delete({ where: { id: documentId } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "ManagementReview",
+      entityId: doc.reviewId,
+      summary: `Bestand "${doc.title}" weggehaald bij "${doc.review.title}" (het bestand in SharePoint blijft)`,
+      details: { changes: [{ field: "documents", label: "Bestanden in SharePoint", from: `${doc.kind}: ${doc.title} (${doc.url})`, to: "" }] },
+    });
+    revalidate(doc.reviewId);
+  });
+}
+
+/**
+ * Een directiebeoordeling vastleggen die (alleen) in SharePoint staat, bijv. van eerdere jaren: zonder dia's, met de
+ * bestanden als links. Daarna kunnen er meer bestanden bij.
+ */
+export async function registerReview(formData: FormData): Promise<ActionResult> {
+  let newId = "";
+  const result = await safeAction(async () => {
+    const user = await requirePermission("review.edit");
+    const data = parseForm(
+      z.object({
+        title: requiredText(200),
+        year: z.coerce.number().int().min(2000).max(2100),
+        meetingDate: optionalDate,
+        approved: z.string().optional(),
+        kind: z.string().trim().max(60).default(""),
+        docTitle: z.string().trim().max(300).default(""),
+        url: z.string().trim().max(2000).default(""),
+      }),
+      formData,
+    );
+    if (data.url && !data.kind) throw new UserError("Kies of typ de soort bestand.");
+    if (data.url) {
+      const problem = reviewDocumentUrlProblem(data.url);
+      if (problem) throw new UserError(problem);
+    }
+    const approved = data.approved === "on";
+    const review = await prisma.managementReview.create({
+      data: {
+        title: data.title,
+        year: data.year,
+        meetingDate: data.meetingDate,
+        status: approved ? "APPROVED" : "CONCEPT",
+        approvedAt: approved ? (data.meetingDate ?? new Date()) : null,
+        createdById: user.id,
+      },
+    });
+    if (data.url) await addDocumentTo(review.id, { kind: data.kind, title: data.docTitle, url: data.url }, user.id);
+    await logAudit({
+      user,
+      action: "CREATE",
+      entityType: "ManagementReview",
+      entityId: review.id,
+      summary: `Directiebeoordeling "${data.title}" vastgelegd (bestanden in SharePoint${approved ? ", vastgesteld" : ""})`,
+    });
+    newId = review.id;
+    revalidate();
+  });
+  if (newId) redirect(`/directiebeoordeling/${newId}#bestanden`);
+  return result;
 }

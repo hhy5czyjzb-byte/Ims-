@@ -78,6 +78,7 @@ model User {
   ownedReports             Report[]               @relation("ReportOwner")
   uploadedContextAnalyses  ContextAnalysis[]      @relation("ContextUploadedBy")
   createdLocationAudits    LocationAudit[]        @relation("LocationAuditCreatedBy")
+  reviewDocuments          ReviewDocument[]       @relation("ReviewDocumentCreatedBy")
 }
 
 /// Vestiging/locatie: vast kenmerk in het hele systeem.
@@ -350,28 +351,28 @@ model RaciAssignment {
 // ─────────────────────────────────────────────────────────────
 
 model Document {
-  id                String    @id @default(cuid())
+  id                String           @id @default(cuid())
   title             String
   documentNumber    String?
   sharePointDriveId String?
-  sharePointItemId  String?   @unique
+  sharePointItemId  String?          @unique
   webUrl            String
   fileType          String?
   status            String? // uit SharePoint-metadata (bijv. "Vrijgegeven")
   version           String? // uit SharePoint-versiegeschiedenis
   ownerName         String? // uit SharePoint-metadata
   ownerId           String?
-  owner             User?     @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  owner             User?            @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   revisionDate      DateTime?
   lastModifiedAt    DateTime?
   lastSyncedAt      DateTime?
-  removedInSource   Boolean   @default(false)
+  removedInSource   Boolean          @default(false)
   // Kolom in de relatiematrix (Normenbeheer → Relatiematrix): hoofdstuk van het handboek en volgorde; leeg = geen vaste kolom.
   handbookSectionId String?
   handbookSection   HandbookSection? @relation(fields: [handbookSectionId], references: [id], onDelete: SetNull)
   matrixOrder       Int?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   requirements      NormRequirement[]  @relation("DocumentRequirements")
   processes         Process[]          @relation("ProcessDocuments")
@@ -1718,8 +1719,25 @@ model ManagementReview {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
-  slides  ReviewSlide[]
-  actions Action[]
+  slides    ReviewSlide[]
+  actions   Action[]
+  documents ReviewDocument[]
+}
+
+/// Bestand van een directiebeoordeling in SharePoint (presentatie, notulen, verslag, bijlage, …): alleen de link, het bestand blijft in SharePoint.
+model ReviewDocument {
+  id          String           @id @default(cuid())
+  reviewId    String
+  review      ManagementReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  kind        String // soort, bijv. "Presentatie", "Notulen" (vrije tekst met voorstellen)
+  title       String
+  url         String
+  sortOrder   Int              @default(0)
+  createdById String?
+  createdBy   User?            @relation("ReviewDocumentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now())
+
+  @@index([reviewId])
 }
 
 /// Eén dia. `layout` bepaalt de opbouw; `data` bevat de elementen (kaarten, kengetallen, tabel, grafiek, …) met hun positie in inches.

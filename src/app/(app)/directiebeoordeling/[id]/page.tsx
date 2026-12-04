@@ -28,6 +28,7 @@ import {
   updateReviewMeta,
 } from "../actions";
 import { RichTextarea } from "@/components/rich-textarea";
+import { ReviewDocuments } from "../review-documents";
 
 export const metadata = { title: "Directiebeoordeling" };
 
@@ -39,6 +40,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     include: {
       slides: { orderBy: { order: "asc" } },
       approvedBy: { select: { name: true } },
+      documents: true,
       actions: { orderBy: { number: "asc" }, include: { owner: { select: { name: true } } } },
     },
   });
@@ -69,7 +71,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         title={review.title}
         description={
           <>
-            Beoordelingsjaar {review.year} · {review.slides.length} dia&apos;s
+            Beoordelingsjaar {review.year} · {review.slides.length ? <>{review.slides.length} dia&apos;s</> : "geen dia's in het IMS"}
+            {review.documents.length > 0 && <> · {review.documents.length} bestanden in SharePoint</>}
             {review.meetingDate && <> · vergadering {formatDate(review.meetingDate)}</>} ·{" "}
             {approved ? (
               <Badge className="bg-green-100 text-green-800">
@@ -84,7 +87,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         breadcrumb={[{ href: "/directiebeoordeling", label: "Directiebeoordeling" }]}
         actions={
           <>
-            <ReviewDownloadButton reviewId={review.id} />
+            {review.slides.length > 0 && <ReviewDownloadButton reviewId={review.id} />}
             {canEdit && imsCount > 0 && (
               <Form action={refreshFromIms.bind(null, review.id)}>
                 <SubmitButton
@@ -101,8 +104,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
 
       {approved ? (
         <p className="mb-4 rounded border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-900">
-          Deze directiebeoordeling is vastgesteld en blijft ongewijzigd als bewijs. Voor een nieuwe versie of het volgende jaar: maak een nieuwe
-          directiebeoordeling op basis van deze (op het overzicht).
+          Deze directiebeoordeling is vastgesteld en blijft ongewijzigd als bewijs; bestanden in SharePoint (bijv. de notulen) kun je nog toevoegen. Voor een
+          nieuwe versie of het volgende jaar: maak een nieuwe directiebeoordeling op basis van deze (op het overzicht).
           {can(user, "review.edit") && (
             <Form action={reopenReview.bind(null, review.id)} className="mt-2">
               <SubmitButton variant="link" confirm="Vaststelling intrekken en weer bewerkbaar maken?">
@@ -154,6 +157,15 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             </Form>
           </Disclosure>
         </div>
+      )}
+
+      <ReviewDocuments reviewId={review.id} documents={review.documents} canEdit={can(user, "review.edit")} />
+
+      {review.slides.length === 0 && (
+        <p className="mt-6 text-sm text-neutral-600">
+          Deze directiebeoordeling heeft geen dia&apos;s in het IMS; de bestanden staan in SharePoint (hierboven).
+          {canEdit ? " Wil je hem toch in het IMS opbouwen, voeg dan hieronder dia's toe." : ""}
+        </p>
       )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
