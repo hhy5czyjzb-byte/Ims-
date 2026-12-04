@@ -1,6 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTitle, clauseOf, isChapterNumber, isMark, matchDocument, matrixLayout, parentClause, parseRelationMatrix, pastedRows } from "./relation-matrix";
+import {
+  cleanTitle,
+  clauseOf,
+  isChapterNumber,
+  isMark,
+  matchDocument,
+  matrixLayout,
+  parentClause,
+  parseRelationMatrix,
+  parseRelationMatrixSettings,
+  pastedRows,
+} from "./relation-matrix";
 
 // Verzonnen voorbeeld met dezelfde opbouw als een relatietabel uit een handboek.
 const rows = [
@@ -150,4 +161,15 @@ test("matrixRowKind: hoofdstuk, kopregel en normeis", async () => {
   assert.equal(matrixRowKind(row("2.4", 0, true, HEADING_REASON)), "heading");
   assert.equal(matrixRowKind(row("2.4", 0, true, "Niet van toepassing volgens de relatiematrix")), "requirement");
   assert.equal(matrixRowKind(row("2.1.1")), "requirement");
+});
+
+test("hoofdstukken herkennen uit te zetten en instelling weergave", () => {
+  const r = parseRelationMatrix(rows, { chapters: false });
+  assert.ok(!("error" in r));
+  assert.ok(r.columns.every((c) => c.kind === "document"));
+  assert.equal(r.columns.length, 6);
+  assert.deepEqual(parseRelationMatrixSettings(undefined), { chapterColumns: "grey" });
+  assert.deepEqual(parseRelationMatrixSettings('{"chapterColumns":"hidden"}'), { chapterColumns: "hidden" });
+  assert.deepEqual(parseRelationMatrixSettings('{"chapterColumns":"rood"}'), { chapterColumns: "grey" });
+  assert.deepEqual(parseRelationMatrixSettings("{kapot"), { chapterColumns: "grey" });
 });

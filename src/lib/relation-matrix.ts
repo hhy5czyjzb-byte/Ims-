@@ -83,11 +83,12 @@ function previousSibling(clause: string): string | null {
  * met de kolommen vanaf de derde kolom (linksboven mag de normnaam staan), eventueel direct daaronder een regel met de
  * documentnummers (de eerste twee cellen leeg), en daaronder per regel paragraaf | titel | kruisjes. Alle kolommen
  * worden overgenomen, ook zonder kruisje: samen vormen ze de indeling van het handboek. Een kolom met een nummer van twee
- * delen (1.2, B.4) zonder kruisjes is een hoofdstuk; "Niet van toepassing" zet de paragraaf op n.v.t.; een kolom "Ja"
+ * delen (1.2, B.4) zonder kruisjes is een hoofdstuk (uit te zetten met `chapters: false`: dan is elke kolom een document); "Niet van toepassing" zet de paragraaf op n.v.t.; een kolom "Ja"
  * wordt overgeslagen. Staat een paragraaf dubbel (tikfout), dan wordt het nummer uit de omliggende regels afgeleid als
  * dat kan.
  */
-export function parseRelationMatrix(rows: MatrixCell[][]): ParsedRelationMatrix | { error: string } {
+export function parseRelationMatrix(rows: MatrixCell[][], opts: { chapters?: boolean } = {}): ParsedRelationMatrix | { error: string } {
+  const chapters = opts.chapters ?? true;
   const nonEmptyFrom = (r: MatrixCell[], from: number) => r.slice(from).filter((c) => text(c) !== "").length;
   const headerIdx = rows.findIndex((r) => nonEmptyFrom(r, 2) >= 2);
   if (headerIdx < 0) return { error: "Geen kopregel met documenten gevonden (documentnamen vanaf de derde kolom)." };
@@ -144,7 +145,7 @@ export function parseRelationMatrix(rows: MatrixCell[][]): ParsedRelationMatrix 
       continue;
     }
     const number = numberRow ? text(numberRow[c]) || null : null;
-    const kind = isChapterNumber(number) && !marked.length ? "chapter" : "document";
+    const kind = chapters && isChapterNumber(number) && !marked.length ? "chapter" : "document";
     const ci = columns.length;
     columns.push({ kind, number, title });
     for (const ri of marked) links.push([ri, ci]);
@@ -251,4 +252,28 @@ export function matrixRowKind(r: {
   if (!r.clause.includes(".")) return "chapter";
   if (r.childCount > 0 || (r.notApplicable && r.notApplicableReason === HEADING_REASON)) return "heading";
   return "requirement";
+}
+
+/**
+ * Weergave van de hoofdstukken van de handboekindeling als kolom in de matrix (instelling van QHSE, voor iedereen):
+ * "grey" = grijze hoofdstukkolom, "plain" = gewone kolom zoals in Excel, "hidden" = geen kolom (alleen de documenten).
+ */
+export type ChapterColumnMode = "grey" | "plain" | "hidden";
+export const CHAPTER_COLUMN_MODES: { value: ChapterColumnMode; label: string }[] = [
+  { value: "grey", label: "Grijze kolom" },
+  { value: "plain", label: "Gewone kolom (zoals in Excel)" },
+  { value: "hidden", label: "Niet tonen" },
+];
+export type RelationMatrixSettings = { chapterColumns: ChapterColumnMode };
+export const RELATION_MATRIX_SETTINGS_KEY = "relationmatrix.settings";
+export const DEFAULT_RELATION_MATRIX_SETTINGS: RelationMatrixSettings = { chapterColumns: "grey" };
+
+export function parseRelationMatrixSettings(raw: string | null | undefined): RelationMatrixSettings {
+  try {
+    const v = raw ? (JSON.parse(raw) as Partial<RelationMatrixSettings>) : {};
+    const mode = CHAPTER_COLUMN_MODES.some((m) => m.value === v.chapterColumns) ? (v.chapterColumns as ChapterColumnMode) : "grey";
+    return { chapterColumns: mode };
+  } catch {
+    return { ...DEFAULT_RELATION_MATRIX_SETTINGS };
+  }
 }

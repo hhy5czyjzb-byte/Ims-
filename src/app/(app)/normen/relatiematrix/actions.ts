@@ -8,7 +8,16 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { compareClause } from "@/lib/lookups";
-import { documentLabel, HEADING_REASON, matchDocument, parentClause } from "@/lib/relation-matrix";
+import {
+  CHAPTER_COLUMN_MODES,
+  documentLabel,
+  HEADING_REASON,
+  matchDocument,
+  parentClause,
+  parseRelationMatrixSettings,
+  RELATION_MATRIX_SETTINGS_KEY,
+  type ChapterColumnMode,
+} from "@/lib/relation-matrix";
 
 /**
  * Relatiematrix (Normenbeheer → Relatiematrix): normeisen × de documenten van het handboek. Een kruisje is de gewone
@@ -607,6 +616,158 @@ export async function setRequirementHeading(requirementId: string, on: boolean):
           },
         ],
       },
+    });
+    refresh();
+  });
+}
+
+/** Weergave van de hoofdstukkolommen (grijs / gewone kolom / niet tonen), voor iedereen. */
+export async function saveChapterColumnMode(value: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const option = CHAPTER_COLUMN_MODES.find((m) => m.value === value);
+    if (!option) throw new UserError("Ongeldige keuze.");
+    const mode = option.value;
+    const row = await prisma.appSetting.findUnique({ where: { key: RELATION_MATRIX_SETTINGS_KEY } });
+    const old = parseRelationMatrixSettings(row?.value);
+    if (old.chapterColumns === mode) return;
+    const json = JSON.stringify({ ...old, chapterColumns: mode });
+    await prisma.appSetting.upsert({
+      where: { key: RELATION_MATRIX_SETTINGS_KEY },
+      create: { key: RELATION_MATRIX_SETTINGS_KEY, value: json, updatedById: user.id },
+      update: { value: json, updatedById: user.id },
+    });
+    const label = (m: ChapterColumnMode) => CHAPTER_COLUMN_MODES.find((x) => x.value === m)?.label ?? m;
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "RelationMatrix",
+      entityId: RELATION_MATRIX_SETTINGS_KEY,
+      summary: `Relatiematrix: hoofdstukken als kolom → ${label(mode)}`,
+      details: { changes: [{ field: "chapterColumns", label: "Hoofdstukken als kolom", from: label(old.chapterColumns), to: label(mode) }] },
+    });
+    refresh();
+  });
+}
+
+const sortSections = <T extends { sortOrder: number; number: string }>(list: T[]) =>
+  [...list].sort((a, b) => a.sortOrder - b.sortOrder || a.number.localeCompare(b.number, "nl", { numeric: true }));
+
+/**
+ * Een kolom die bij het inlezen als hoofdstuk is herkend, is eigenlijk een document: het hoofdstuk vervalt, op zijn plek
+ * komt een document (zonder link; daarna te koppelen aan een bestaand document) en de documenten eronder schuiven door
+ * naar het vorige hoofdstuk, zodat de volgorde van de kolommen gelijk blijft.
+ */
+export async function chapterToDocument(sectionId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const sections = sortSections(await prisma.handbookSection.findMany({ select: { id: true, number: true, title: true, sortOrder: true } }));
+    const idx = sections.findIndex((x) => x.id === sectionId);
+    if (idx < 0) throw new UserError("Dit hoofdstuk bestaat niet (meer).");
+    const section = sections[idx];
+    const previous = idx > 0 ? sections[idx - 1] : null;
+    const [before, under] = await Promise.all([
+      prisma.document.aggregate({ where: { handbookSectionId: previous?.id ?? null, matrixOrder: { not: null } }, _max: { matrixOrder: true } }),
+      prisma.document.findMany({ where: { handbookSectionId: section.id, matrixOrder: { not: null } }, orderBy: { matrixOrder: "asc" }, select: { id: true } }),
+    ]);
+    let order = before._max.matrixOrder ?? 0;
+    const doc = await prisma.$transaction(async (tx) => {
+      order += 10;
+      const created = await tx.document.create({
+        data: {
+          title: section.title || section.number,
+          documentNumber: section.number || null,
+          webUrl: "",
+          handbookSectionId: previous?.id ?? null,
+          matrixOrder: order,
+        },
+      });
+      for (const d of under) {
+        order += 10;
+        await tx.document.update({ where: { id: d.id }, data: { handbookSectionId: previous?.id ?? null, matrixOrder: order } });
+      }
+      await tx.handbookSection.delete({ where: { id: section.id } });
+      return created;
+    });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "RelationMatrix",
+      entityId: doc.id,
+      summary: `Relatiematrix: hoofdstuk ${section.number} ${section.title} is een document geworden`.replace(/\s+/g, " "),
+      details: { changes: [{ field: "kind", label: "Soort kolom", from: "Hoofdstuk", to: "Document" }] },
+    });
+    refresh();
+  });
+}
+
+/**
+ * Omgekeerd: een documentkolom is eigenlijk een hoofdstuk. Er komt een hoofdstuk direct na het huidige hoofdstuk en de
+ * documenten rechts ervan (binnen hetzelfde hoofdstuk) gaan eronder. Het document gaat uit de matrix, of wordt verwijderd
+ * als het een lege kolom was (geen link en nergens aan gekoppeld). Een kolom met kruisjes kan geen hoofdstuk worden.
+ */
+export async function documentToChapter(documentId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const doc = await prisma.document.findUnique({
+      where: { id: documentId },
+      include: { _count: { select: { requirements: true, processes: true, processSteps: true, legalRequirements: true } } },
+    });
+    if (!doc || doc.matrixOrder === null) throw new UserError("Deze kolom staat niet (meer) in de matrix.");
+    if (doc._count.requirements > 0)
+      throw new UserError("Deze kolom heeft kruisjes (koppelingen met normeisen); een hoofdstuk kan dat niet hebben. Haal eerst de kruisjes weg.");
+    const sections = sortSections(await prisma.handbookSection.findMany({ select: { id: true, number: true, title: true, sortOrder: true } }));
+    const at = doc.handbookSectionId ? sections.findIndex((x) => x.id === doc.handbookSectionId) + 1 : 0;
+    const emptyColumn = !doc.webUrl && !doc.sharePointItemId && doc._count.processes + doc._count.processSteps + doc._count.legalRequirements === 0;
+    const section = await prisma.$transaction(async (tx) => {
+      const created = await tx.handbookSection.create({
+        data: { number: (doc.documentNumber ?? "").slice(0, 50), title: doc.title.slice(0, 300), sortOrder: 0 },
+      });
+      const ordered = [...sections.slice(0, at), created, ...sections.slice(at)];
+      for (const [i, s] of ordered.entries()) await tx.handbookSection.update({ where: { id: s.id }, data: { sortOrder: (i + 1) * 10 } });
+      await tx.document.updateMany({
+        where: { handbookSectionId: doc.handbookSectionId, matrixOrder: { gt: doc.matrixOrder! } },
+        data: { handbookSectionId: created.id },
+      });
+      if (emptyColumn) await tx.document.delete({ where: { id: doc.id } });
+      else await tx.document.update({ where: { id: doc.id }, data: { handbookSectionId: null, matrixOrder: null } });
+      return created;
+    });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "RelationMatrix",
+      entityId: section.id,
+      summary: `Relatiematrix: kolom "${documentLabel(doc)}" is een hoofdstuk geworden${emptyColumn ? "" : " (het document blijft in Documentbeheer)"}`,
+      details: { changes: [{ field: "kind", label: "Soort kolom", from: "Document", to: "Hoofdstuk" }] },
+    });
+    refresh();
+  });
+}
+
+/**
+ * Alle kruisjes van één document bij één norm weghalen (vanuit "Niet in de handboekindeling": zo verdwijnt een document
+ * dat alleen via Documentbeheer aan de norm hing uit de matrix). De koppelingen met andere normen blijven.
+ */
+export async function unlinkDocumentFromNorm(documentId: string, normId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const doc = await prisma.document.findUnique({
+      where: { id: documentId },
+      select: { id: true, title: true, documentNumber: true, requirements: { where: { normId }, select: { id: true, clause: true } } },
+    });
+    if (!doc) throw new UserError("Dit document bestaat niet (meer).");
+    if (!doc.requirements.length) return;
+    const norm = await prisma.norm.findUnique({ where: { id: normId }, select: { code: true } });
+    await prisma.document.update({ where: { id: documentId }, data: { requirements: { disconnect: doc.requirements.map((r) => ({ id: r.id })) } } });
+    const clauses = doc.requirements.map((r) => r.clause).sort(compareClause);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Document",
+      entityId: documentId,
+      summary: `Relatiematrix: kruisjes van "${documentLabel(doc)}" bij ${norm?.code ?? "de norm"} weggehaald (${clauses.length})`,
+      details: { changes: [{ field: "requirements", label: `Normeisen ${norm?.code ?? ""}`.trim(), from: clauses.join(", "), to: "" }] },
     });
     refresh();
   });

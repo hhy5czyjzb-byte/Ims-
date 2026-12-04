@@ -11,9 +11,11 @@ import {
   addHandbookSection,
   addMatrixDocument,
   addMatrixRequirement,
+  chapterToDocument,
   deleteHandbookSection,
   deleteMatrixDocument,
   deleteMatrixRequirement,
+  documentToChapter,
   moveDocumentColumn,
   moveHandbookSection,
   placeDocument,
@@ -22,6 +24,7 @@ import {
   saveMatrixDocumentField,
   saveRequirementTitle,
   setRequirementHeading,
+  unlinkDocumentFromNorm,
 } from "./actions";
 
 type Option = { value: string; label: string };
@@ -143,6 +146,14 @@ export function ColumnPanel(props: { doc: PanelDoc; docs: PanelDoc[]; placeOptio
             confirm="Dit document (zonder link) helemaal verwijderen? Alle kruisjes in deze kolom vervallen."
           />
         )}
+        {doc.matrixOrder !== null && (
+          <ActionButton
+            action={documentToChapter.bind(null, doc.id)}
+            label="Dit is een hoofdstuk"
+            title="Van deze kolom een hoofdstuk van het handboek maken; de kolommen rechts ervan gaan eronder"
+            confirm="Van deze kolom een hoofdstuk maken? De kolommen rechts ervan (in hetzelfde hoofdstuk) komen eronder te staan. Een kolom zonder link wordt verwijderd, anders blijft het document in Documentbeheer."
+          />
+        )}
       </div>
     </Panel>
   );
@@ -151,7 +162,7 @@ export function ColumnPanel(props: { doc: PanelDoc; docs: PanelDoc[]; placeOptio
 export function ChapterPanel(props: { section: PanelSection; close: string; first: boolean; last: boolean; addDocument: ReactNode }) {
   const s = props.section;
   return (
-    <Panel title="Hoofdstuk (grijze kolom)" close={props.close}>
+    <Panel title="Hoofdstuk van het handboek" close={props.close}>
       <div className="grid grid-cols-[6rem_1fr] gap-2">
         <Field label="Nummer">
           <AutoField
@@ -173,6 +184,17 @@ export function ChapterPanel(props: { section: PanelSection; close: string; firs
           action={deleteHandbookSection.bind(null, s.id)}
           label="Hoofdstuk verwijderen"
           confirm={`Hoofdstuk "${s.title}" verwijderen? De documenten blijven bestaan en houden hun kruisjes, maar staan daarna niet meer als kolom in de matrix.`}
+        />
+      </div>
+      <div className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="mb-2">
+          Is deze kolom bij het inlezen ten onrechte als hoofdstuk herkend? Maak er dan een document van: de kolom blijft op dezelfde plek staan en de
+          documenten eronder schuiven door naar het vorige hoofdstuk.
+        </p>
+        <ActionButton
+          action={chapterToDocument.bind(null, s.id)}
+          label="Dit is een document, geen hoofdstuk"
+          confirm={`Van "${s.title}" een document maken (zonder link; daarna te koppelen aan een bestaand document)?`}
         />
       </div>
       <div className="border-t border-neutral-200 pt-3">
@@ -326,6 +348,51 @@ export function NewPanel(props: { kind: "kolom" | "hoofdstuk" | "regel"; close: 
   return (
     <Panel title="Kolom toevoegen" close={props.close}>
       <AddColumnForms placeOptions={props.placeOptions} unplaced={props.unplaced} />
+    </Panel>
+  );
+}
+
+/**
+ * "Niet in de handboekindeling": documenten met kruisjes bij deze norm die geen plek in de handboekindeling hebben (bijv.
+ * gekoppeld via Documentbeheer). De kolom verdwijnt vanzelf als elk document een hoofdstuk heeft of geen kruisjes meer.
+ */
+export function UnplacedPanel(props: {
+  docs: { id: string; title: string; documentNumber: string | null; marks: number }[];
+  normId: string;
+  normCode: string;
+  placeOptions: Option[];
+  close: string;
+}) {
+  return (
+    <Panel title="Niet in de handboekindeling" close={props.close}>
+      <p className="text-neutral-700">
+        Deze kolom is geen hoofdstuk: hier staan documenten die wel kruisjes bij {props.normCode} hebben (bijvoorbeeld gekoppeld in Documentbeheer), maar geen
+        plek in de handboekindeling. Zet ze in een hoofdstuk of haal de kruisjes weg; als er niets meer onder staat, verdwijnt de kolom.
+      </p>
+      {props.docs.length === 0 && <p className="text-neutral-600">Er staan geen documenten (meer) onder.</p>}
+      <ul className="space-y-3">
+        {props.docs.map((d) => (
+          <li key={d.id} className="space-y-1 rounded-md border border-neutral-200 p-2">
+            <div className="font-medium">
+              <Link href={`/documenten/${d.id}`}>{documentLabel(d)}</Link> <span className="text-xs font-normal text-neutral-500">({d.marks} kruisjes)</span>
+            </div>
+            <Field label="In hoofdstuk zetten">
+              <AutoField
+                kind="select"
+                ariaLabel={`Hoofdstuk voor ${documentLabel(d)}`}
+                defaultValue="-"
+                options={props.placeOptions.map((o) => (o.value === "-" ? { ...o, label: "— Kies een hoofdstuk" } : o))}
+                save={placeDocument.bind(null, d.id)}
+              />
+            </Field>
+            <ActionButton
+              action={unlinkDocumentFromNorm.bind(null, d.id, props.normId)}
+              label={`Kruisjes bij ${props.normCode} weghalen`}
+              confirm={`Alle ${d.marks} kruisjes van "${documentLabel(d)}" bij ${props.normCode} weghalen? Het document zelf en koppelingen met andere normen blijven.`}
+            />
+          </li>
+        ))}
+      </ul>
     </Panel>
   );
 }

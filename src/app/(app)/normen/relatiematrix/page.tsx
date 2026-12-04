@@ -5,13 +5,16 @@ import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { compareClause } from "@/lib/lookups";
 import { notApplicableSet } from "@/lib/applicability";
-import { documentLabel, HEADING_REASON, matrixLayout, matrixRowKind } from "@/lib/relation-matrix";
+import { CHAPTER_COLUMN_MODES, documentLabel, HEADING_REASON, matrixLayout, matrixRowKind } from "@/lib/relation-matrix";
+import { getRelationMatrixSettings } from "@/lib/relation-matrix-settings";
+import { AutoField } from "@/components/auto-field";
 import { Disclosure, EmptyState, ProgressBar } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { NormenNav } from "../normen-nav";
 import { CellToggle, HeadingToggle } from "./cell-toggle";
 import { RelationImport } from "./relation-import";
-import { AddColumnForms, ChapterPanel, ColumnPanel, NewPanel, RequirementPanel } from "./edit-panel";
+import { saveChapterColumnMode } from "./actions";
+import { AddColumnForms, ChapterPanel, ColumnPanel, NewPanel, RequirementPanel, UnplacedPanel } from "./edit-panel";
 
 export const metadata = { title: "Relatiematrix" };
 
@@ -73,7 +76,11 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
   const linkedIds = new Set(linkedDocs.map((d) => d.id));
   const docs = [...layoutDocs, ...linkedDocs.filter((d) => !layoutDocs.some((l) => l.id === d.id))];
   const compact = sp.compact === "1";
+  // Hoofdstukken als grijze kolom, als gewone kolom (zoals in Excel) of niet tonen: instelling van QHSE.
+  const { chapterColumns } = await getRelationMatrixSettings();
+  const chapterClass = chapterColumns === "grey" ? "rm-chapter-col" : "rm-chapter-plain";
   let layout = matrixLayout(sections, docs);
+  if (chapterColumns === "hidden") layout = layout.filter((c) => c.kind === "document");
   if (compact) {
     // Alleen kolommen met een kruisje, met hun hoofdstuk.
     layout = layout.filter((c, i) => {
@@ -158,6 +165,12 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
         close={closeHref}
       />
     );
+  } else if (norm && editing && sp.hoofdstuk === "rest") {
+    const sectionIds = new Set(sections.map((x) => x.id));
+    const rest = linkedDocs
+      .filter((d) => d.matrixOrder === null || (d.handbookSectionId && !sectionIds.has(d.handbookSectionId)))
+      .map((d) => ({ id: d.id, title: d.title, documentNumber: d.documentNumber, marks: d.requirements.length }));
+    panel = <UnplacedPanel docs={rest} normId={norm.id} normCode={norm.code} placeOptions={placeOptions} close={closeHref} />;
   } else if (norm && editing && (sp.nieuw === "kolom" || sp.nieuw === "hoofdstuk" || sp.nieuw === "regel")) {
     panel = <NewPanel kind={sp.nieuw} close={closeHref} normId={norm.id} placeOptions={placeOptions} unplaced={unplaced} />;
   }
@@ -259,6 +272,19 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
             <Link href={href({ compact: compact ? undefined : "1" })}>
               {compact ? "Alle kolommen van het handboek tonen" : "Alleen kolommen met een kruisje"}
             </Link>
+            {canEdit && (
+              <label className="flex items-center gap-2" title="Hoe de hoofdstukken van de handboekindeling in de matrix staan (voor iedereen)">
+                <span className="text-xs text-neutral-600">Hoofdstukken:</span>
+                <AutoField
+                  kind="select"
+                  ariaLabel="Hoofdstukken in de matrix"
+                  defaultValue={chapterColumns}
+                  options={CHAPTER_COLUMN_MODES}
+                  save={saveChapterColumnMode}
+                  className="w-auto py-1 text-sm"
+                />
+              </label>
+            )}
             {canEdit && withoutLink > 0 && (
               <Link href="/documenten?filter=zonderlink" className="text-amber-800">
                 {withoutLink} documenten nog zonder SharePoint-link
@@ -276,9 +302,9 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-brand-red/40 bg-red-50/50 px-3 py-2 text-sm print:hidden">
               <strong>Bewerken:</strong>
               <span className="text-neutral-700">
-                klik op een vakje voor een kruisje, op een kolomkop om het document te wijzigen of aan een bestaand document te koppelen, op een grijze kolom
-                voor het hoofdstuk en op een regel voor de normeis. Met &quot;kop&quot; bij het nummer maak je een regel grijs (kopregel, telt niet mee); een
-                paragraaf met onderliggende eisen is vanzelf grijs. Alles wordt direct opgeslagen.
+                klik op een vakje voor een kruisje, op een kolomkop om het document te wijzigen of aan een bestaand document te koppelen, op een hoofdstukkolom
+                voor het hoofdstuk (ook: &quot;Dit is een document, geen hoofdstuk&quot;) en op een regel voor de normeis. Met &quot;kop&quot; bij het nummer
+                maak je een regel grijs (kopregel, telt niet mee); een paragraaf met onderliggende eisen is vanzelf grijs. Alles wordt direct opgeslagen.
               </span>
               <span className="ml-auto flex flex-wrap gap-2">
                 <Link href={href({ nieuw: "kolom" })} className="btn-secondary px-2 py-1 text-xs no-underline">
@@ -310,11 +336,17 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                     c.kind === "chapter" ? (
                       <th
                         key={`s-${c.section?.id ?? "rest"}`}
-                        className={`rm-head rm-chapter-col ${c.section && c.section.id === panelSection?.id ? "rm-selected" : ""}`}
-                        title={editing && c.section ? "Klik om het hoofdstuk te wijzigen" : `${c.number ?? ""} ${c.title}`.trim()}
+                        className={`rm-head ${chapterClass} ${(c.section ? c.section.id === panelSection?.id : sp.hoofdstuk === "rest") ? "rm-selected" : ""}`}
+                        title={
+                          editing
+                            ? c.section
+                              ? "Klik om het hoofdstuk te wijzigen"
+                              : "Documenten met kruisjes zonder plek in de handboekindeling: klik om ze in een hoofdstuk te zetten of de kruisjes weg te halen"
+                            : `${c.number ?? ""} ${c.title}`.trim()
+                        }
                       >
-                        {editing && c.section ? (
-                          <Link href={href({ hoofdstuk: c.section.id })} className="rm-rot font-bold">
+                        {editing ? (
+                          <Link href={href({ hoofdstuk: c.section?.id ?? "rest" })} className="rm-rot font-bold">
                             {c.title}
                           </Link>
                         ) : (
@@ -343,7 +375,7 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                   <th className="rm-na-col" />
                   {layout.map((c) =>
                     c.kind === "chapter" ? (
-                      <th key={`sn-${c.section?.id ?? "rest"}`} className="rm-chapter-col font-bold">
+                      <th key={`sn-${c.section?.id ?? "rest"}`} className={`${chapterClass} font-bold`}>
                         {c.number}
                       </th>
                     ) : (
@@ -398,7 +430,7 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                         ) : null}
                       </td>
                       {layout.map((c) => {
-                        if (c.kind === "chapter") return <td key={`s-${c.section?.id ?? "rest"}`} className="rm-chapter-col" />;
+                        if (c.kind === "chapter") return <td key={`s-${c.section?.id ?? "rest"}`} className={chapterClass} />;
                         const on = linked.has(`${c.doc.id}:${r.id}`);
                         return (
                           <td key={c.doc.id}>

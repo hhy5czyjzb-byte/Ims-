@@ -27,9 +27,12 @@ export function RelationImport({ norms, defaultNormId, hasLayout }: { norms: Nor
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [paste, setPaste] = useState("");
+  const [chapters, setChapters] = useState(true);
+  const [rows, setRows] = useState<MatrixCell[][] | null>(null);
 
-  function showRows(rows: MatrixCell[][]) {
-    const r = parseRelationMatrix(rows);
+  function showRows(next: MatrixCell[][], withChapters = chapters) {
+    setRows(next);
+    const r = parseRelationMatrix(next, { chapters: withChapters });
     if ("error" in r) {
       setParsed(null);
       setError(r.error);
@@ -149,6 +152,20 @@ export function RelationImport({ norms, defaultNormId, hasLayout }: { norms: Nor
                 </option>
               ))}
             </select>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="checkbox"
+              checked={chapters}
+              onChange={(e) => {
+                setChapters(e.target.checked);
+                if (rows) showRows(rows, e.target.checked);
+              }}
+              className="mt-1"
+            />
+            <span>
+              Kolommen met een nummer van twee delen (1.2, B.4) zonder kruisjes als hoofdstuk van het handboek herkennen (uit = elke kolom is een document)
+            </span>
           </label>
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={layout} onChange={(e) => setLayout(e.target.checked)} className="mt-1" />
