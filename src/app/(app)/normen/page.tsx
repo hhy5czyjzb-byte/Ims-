@@ -24,6 +24,11 @@ export default async function NormsPage() {
       <PageHeader
         title="Normenbeheer"
         description="Alle normen en certificeringen met hun eisen. Koppel documenten, processen en risico's aan eisen; één bewijsstuk kan meerdere normen afdekken."
+        actions={
+          <Link href="/normen/matrix" className="btn">
+            Normmatrix en audit-ready-score
+          </Link>
+        }
       />
       <NormCoverageChart />
 

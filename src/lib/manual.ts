@@ -63,7 +63,8 @@ Elk onderdeel kan als bewijs aan een **normeis** hangen. Zo zie je per norm welk
         title: "Elk kwartaal",
         text: `- **Doelstellingen beoordelen**: hoe staat het ervoor? (standaard elke 3 maanden)
 - **Interne audits** uitvoeren volgens het auditprogramma.
-- **Openstaande acties** nalopen in de actielijst: wat is te laat, wie moet er wat doen?`,
+- **Openstaande acties** nalopen in de actielijst: wat is te laat, wie moet er wat doen?
+- Vóór een externe audit: de **normmatrix** bekijken (audit-ready-score per norm) en de aandachtspunten oppakken.`,
       },
       {
         title: "Elk jaar",
@@ -571,6 +572,19 @@ Na een revisie van een document werk je in het IMS de **versie** en **revisiedat
 
 Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE die op **niet van toepassing**, met de reden. Die eis telt dan niet mee.`,
         links: [{ href: "/normen", label: "Normenbeheer" }],
+      },
+      {
+        title: "Normmatrix en audit-ready-score",
+        text: `Vóór een externe audit wil je weten: zijn we klaar? Open **Normenbeheer** → **Normmatrix en audit-ready-score**. Per norm zie je:
+
+- **Bewijs gekoppeld**: hoeveel eisen minstens één bewijsstuk hebben;
+- **Getoetst in de cyclus**: hoeveel eisen dit jaar of de 2 jaren ervoor in een afgeronde audit zijn getoetst (en hoeveel er gepland zijn);
+- **Open bevindingen**: major, minor en observaties die nog openstaan.
+
+De **score** (0–100) telt die drie samen: 50% bewijs, 30% getoetst en 20% bevindingen (min 25 per open major, min 10 per open minor). Vanaf 85 en zonder open major is een norm **audit-ready**, vanaf 65 **bijna**. Onder de score staat wat het meeste oplevert. Met **Eisen bekijken** of **Alleen aandachtspunten** zie je per eis wat ontbreekt, met links naar de eis en de audit. Eisen die niet van toepassing zijn tellen niet mee.
+
+**Bewijs voor de auditor**: de matrix laat per eis zien waar het bewijs staat en wanneer hij voor het laatst is getoetst.`,
+        links: [{ href: "/normen/matrix", label: "Normmatrix" }],
       },
     ],
   },

@@ -4,7 +4,7 @@ import { notApplicableSet } from "@/lib/applicability";
 /**
  * Dekking per norm: een eis telt als 'afgedekt' wanneer er minstens één
  * bewijsstuk aan gekoppeld is (document, proces, processtap, risico, wettelijke eis, milieuaspect, doelstelling of het onderdeel Context en stakeholders).
- * Basis voor de latere normmatrix en 'audit-ready'-score.
+ * Zie ook de normmatrix en 'audit-ready'-score (norm-readiness.ts).
  */
 export function isCovered(c: {
   documents: number;
