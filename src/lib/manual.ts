@@ -1,5 +1,6 @@
 /**
- * Handleiding van de app (`/handleiding`): uitleg in gewone taal per onderdeel. Teksten in de eenvoudige opmaaktaal van
+ * Handleiding van de app (`/handleiding`): per onderdeel waarom het moet (de norm), wat er wanneer moet gebeuren en hoe je
+ * het in de app doet. Inlezen hoort bij de eerste inrichting en staat alleen in het laatste hoofdstuk. Teksten in de eenvoudige opmaaktaal van
  * `rich-text.ts` (`**vet**`, regels met `- ` of `1. `). Houd dit bij als een onderdeel verandert of erbij komt;
  * `manual.test.ts` controleert dat elke link naar een bestaande pagina gaat. QHSE kan de teksten in de app aanpassen,
  * aanvullen en verbergen (`buildManual`, AppSetting `manual.edits`).
@@ -15,29 +16,73 @@ export const MANUAL: ManualChapter[] = [
   {
     id: "start",
     title: "Over het IMS",
-    summary: "Wat het IMS is, voor wie, en hoe het is opgebouwd.",
+    summary: "Wat het IMS is, voor wie, en hoe het samenhangt.",
     sections: [
       {
         title: "Wat is het IMS?",
-        text: `Het integraal managementsysteem (IMS) van Rouwmaat Groep bundelt alles wat nodig is voor de certificaten in één app: ISO 9001, ISO 14001, de CO2-prestatieladder, VCA**, SCL, de BRL's en SVMS-007.
+        text: `Het integraal managementsysteem (IMS) van Rouwmaat Groep is de plek waar we bijhouden dat we doen wat de normen vragen: ISO 9001, ISO 14001, de CO2-prestatieladder, VCA**, SCL, de BRL's en SVMS-007.
 
-In plaats van losse Excel-lijsten staan risico's, wetgeving, audits, meldingen, acties, doelstellingen en de CO2-cijfers hier bij elkaar en verwijzen ze naar elkaar. Een actie uit een audit staat dus ook in de actielijst, en een wettelijke eis telt mee als bewijs bij de norm.`,
+De normen vragen geen papieren systeem, maar dat we **aantoonbaar** werken volgens de cirkel plannen → doen → controleren → verbeteren. Het IMS helpt daarbij: het houdt bij wat er moet gebeuren, wanneer, door wie, en legt vast dat het gebeurd is. Dat laatste is het bewijs voor de auditor.`,
       },
       {
         title: "Voor wie?",
-        text: `- **QHSE** beheert het systeem en mag alles.
-- **Middenkader** werkt eigen acties, toetsingen, risico's en beoordelingen bij en kan meldingen doen.
-- **Directie** leest alles mee, stelt de contextanalyse, het CO2-jaarverslag en de directiebeoordeling vast.
+        text: `- **QHSE** beheert het systeem, bewaakt de termijnen en mag alles.
+- **Middenkader** toetst de eigen wettelijke eisen, voert acties uit, beoordeelt doelstellingen en leveranciers, en doet meldingen.
+- **Directie** leest mee en stelt vast: de contextanalyse, het CO2-jaarverslag en de directiebeoordeling.
 - **Auditor** (extern) mag alles bekijken, maar niets wijzigen.
 
 Overige medewerkers lezen de documenten via SharePoint/Appy, niet in deze app.`,
       },
       {
         title: "Hoe het samenhangt",
-        text: `Alles hangt aan de **normeisen**. Bij elke eis kun je bewijs koppelen: een document, proces, risico, wettelijke eis, milieuaspect, doelstelling, audit of actie. Eén bewijsstuk kan meerdere normen afdekken. Zo zie je per norm hoeveel eisen al afgedekt zijn (de dekking).
+        text: `Alles in het IMS hangt aan elkaar:
+- Uit de **context** volgen de **risico's en kansen**.
+- Uit risico's, wetgeving en milieuaspecten volgen **doelstellingen** en **acties**.
+- **Audits**, **toetsingen** en **meldingen** laten zien of het werkt; wat niet goed gaat wordt een **actie**.
+- In de **directiebeoordeling** kijkt de directie eens per jaar naar het geheel en stuurt bij.
 
-Wat er in de app gebeurt, wordt vastgelegd in het **logboek**: wie wat wanneer heeft aangemaakt, gewijzigd of bekeken. Dat is ook bewijs voor de auditor.`,
+Elk onderdeel kan als bewijs aan een **normeis** hangen. Zo zie je per norm welke eisen afgedekt zijn.`,
         links: [{ href: "/normen", label: "Normenbeheer" }],
+      },
+    ],
+  },
+  {
+    id: "jaarcyclus",
+    title: "Wat moet er gebeuren en wanneer",
+    summary: "De vaste momenten van het IMS: doorlopend, per kwartaal en per jaar.",
+    sections: [
+      {
+        title: "Doorlopend",
+        text: `- **Meldingen** (ongevallen, incidenten, klachten, afwijkingen) direct melden en binnen de termijnen van het proces afhandelen.
+- **Acties** uitvoeren vóór de deadline en op Gereed zetten; bij een corrigerende maatregel eerst de oorzaak invullen.
+- **Wettelijke eisen toetsen** zodra de volgende toetsing eraan komt (staat op Mijn werk vanaf 90 dagen vooraf).
+- **Nieuwe of gewijzigde wetgeving** toevoegen aan het register.
+- **Documenten**: na een revisie de versie en revisiedatum bijwerken.`,
+      },
+      {
+        title: "Elk kwartaal",
+        text: `- **Doelstellingen beoordelen**: hoe staat het ervoor? (standaard elke 3 maanden)
+- **Interne audits** uitvoeren volgens het auditprogramma.
+- **Openstaande acties** nalopen in de actielijst: wat is te laat, wie moet er wat doen?`,
+      },
+      {
+        title: "Elk jaar",
+        text: `- **Risico's en kansen herbeoordelen** (elk risico 12 maanden na de vorige beoordeling).
+- **Contextanalyse** herbeoordelen en opnieuw vaststellen.
+- **Milieuaspecten** nalopen: kloppen de beoordeling en prioriteit nog?
+- **Compliance-audit** per vestiging.
+- **Leveranciersbeoordeling**: ronde openen, beoordelen en vrijgeven vóór 31 december.
+- **CO2**: verbruik van het jaar compleet maken, footprint controleren, plan van aanpak bijwerken en het **jaarverslag vaststellen**.
+- **Directiebeoordeling** houden en vaststellen.
+- **Auditprogramma**: planning voor het volgende jaar maken.`,
+      },
+      {
+        title: "Waar zie je wat er moet gebeuren?",
+        text: `Je hoeft dit niet te onthouden. **Mijn werk** laat per persoon zien wat er openstaat en wat te laat is. Het **dashboard** laat QHSE de stand van het hele systeem zien, met signalen als iets verloopt. Als QHSE de **herinneringsmail** aanzet, krijgt iedereen op maandag een mail met wat te laat is of binnenkort verloopt.`,
+        links: [
+          { href: "/mijn-werk", label: "Mijn werk" },
+          { href: "/", label: "Dashboard" },
+        ],
       },
     ],
   },
@@ -48,256 +93,302 @@ Wat er in de app gebeurt, wordt vastgelegd in het **logboek**: wie wat wanneer h
     sections: [
       {
         title: "Menu en navigeren",
-        text: `Links staat het menu. Op een telefoon of tablet zit het achter de knop ☰ bovenin. Met **← Terug** links boven de titel ga je terug naar de vorige pagina. Het kruimelpad ernaast laat zien waar je bent.
+        text: `Links staat het menu. Op een telefoon of tablet zit het achter de knop ☰ bovenin. Met **← Terug** links boven de titel ga je terug naar de vorige pagina.
 
-Veel onderdelen hebben tabbladen bovenaan (bijvoorbeeld Overzicht, Import). Op de telefoon kun je die opzij vegen.`,
+Veel onderdelen hebben tabbladen bovenaan. Op de telefoon kun je die opzij vegen.`,
       },
       {
         title: "Filteren",
-        text: `Boven de meeste lijsten staan filters. Bij een keuzelijst met vinkjes kun je meerdere waarden kiezen: je ziet dan alles wat aan **een van die keuzes** voldoet. Verschillende filters samen werken als "en". Leeg = alles.
-
-Op de telefoon zitten de filters achter de knop "Filters". Het aantal actieve filters staat erop. Een gefilterde pagina kun je als link bewaren of doorsturen.`,
+        text: `Boven de meeste lijsten staan filters. Bij een keuzelijst met vinkjes kun je meerdere waarden kiezen: je ziet dan alles wat aan **een van die keuzes** voldoet. Verschillende filters samen werken als "en". Op de telefoon zitten de filters achter de knop "Filters".`,
       },
       {
         title: "Opslaan",
-        text: `Er zijn twee manieren:
-- **Formulieren** met een knop Opslaan. Gaat er iets mis (bijvoorbeeld een verplicht veld), dan staat de melding boven het formulier en blijft je invoer staan.
-- **Direct opslaan**: in checklists, auditvragen en het auditprogramma slaat elk veld zichzelf op zodra je stopt met typen of een keuze maakt. Je ziet dan "✓ Opgeslagen".`,
+        text: `- **Formulieren** hebben een knop Opslaan. Gaat er iets mis, dan staat de melding boven het formulier en blijft je invoer staan.
+- In checklists, auditvragen en het auditprogramma slaat elk veld **zichzelf op** zodra je stopt met typen of een keuze maakt ("✓ Opgeslagen").
+
+Alles wat je wijzigt komt in het **logboek**: wie, wat en wanneer.`,
       },
       {
         title: "Tekstvakken met opmaak",
-        text: `Klik in een tekstvak en er verschijnt een balk met **vet**, *cursief*, kopje, opsomming, genummerde lijst en link. Ctrl+B en Ctrl+I werken ook. Plak je tekst uit Word of een website, dan blijft alleen die eenvoudige opmaak over.`,
+        text: `Klik in een tekstvak en er verschijnt een balk met **vet**, *cursief*, kopje, opsomming, genummerde lijst en link. Ctrl+B en Ctrl+I werken ook.`,
       },
       {
         title: "Afdrukken, PDF, Excel en Word",
-        text: `Rechtsboven op elke pagina staan knoppen om de pagina uit te draaien:
-- **PDF / Afdrukken**: zonder menu en knoppen, met logo, datum en je naam in de koptekst.
-- **Excel**: bij registers het volledige register met dezelfde filters, in de huisstijl. "CSV (voor herimport)" geeft dezelfde kolommen om later weer in te lezen.
-- **Word**: de pagina als bewerkbaar document.
-
-Staat een lijst over meerdere pagina's verdeeld? Klik dan eerst op "Alles tonen".`,
+        text: `Rechtsboven op elke pagina staan knoppen om de pagina uit te draaien als **PDF**, **Excel** of **Word**, met logo, datum en je naam. Bij registers geeft Excel het volledige register met dezelfde filters. Staat een lijst over meerdere pagina's verdeeld? Klik dan eerst op "Alles tonen".`,
       },
       {
-        title: "Paginateksten",
-        text: `QHSE kan de uitleg onder de titel van elke pagina aanpassen met "✎ tekst wijzigen". De tekst geldt dan voor alle pagina's van dat soort. "Standaardtekst terugzetten" zet de oorspronkelijke tekst terug.
-
-Ook deze **handleiding** kan QHSE aanpassen: tekst wijzigen, onderdelen en hoofdstukken toevoegen, of een onderdeel verbergen. Een aangepast onderdeel heeft het kenmerk "aangepast" en kan altijd terug naar de standaardtekst.`,
+        title: "Teksten in de app aanpassen",
+        text: `QHSE kan de uitleg onder de titel van elke pagina aanpassen met "✎ tekst wijzigen". Ook deze **handleiding** kan QHSE aanpassen: tekst wijzigen, onderdelen en hoofdstukken toevoegen, of een onderdeel verbergen. Een aangepast onderdeel kan altijd terug naar de standaardtekst.`,
       },
     ],
   },
   {
     id: "mijn-werk",
-    title: "Dashboard en Mijn werk",
-    summary: "Je dagelijkse startpunt en de wekelijkse herinneringsmail.",
+    title: "Mijn werk en herinneringsmail",
+    summary: "Je dagelijkse startpunt en de wekelijkse mail.",
     sections: [
       {
-        title: "Dashboard",
-        text: `Het dashboard toont de stand van het hele systeem: open acties, meldingen, toetsingen die te laat zijn, dekking per norm, doelstellingen en signalen (bijvoorbeeld een certificaat van een leverancier dat bijna verloopt). Klik op een tegel om naar de lijst te gaan.`,
-        links: [{ href: "/", label: "Dashboard" }],
-      },
-      {
         title: "Mijn werk",
-        text: `Op **Mijn werk** staat alles wat bij jou ligt, uit alle onderdelen: je open acties, wettelijke eisen om te toetsen, audits waar je auditor of auditee bent, compliance-audits, leveranciersbeoordelingen, doelstellingen, risico's om te herbeoordelen en meldingen in behandeling.
+        text: `Op **Mijn werk** staat alles wat bij jou ligt: open acties, wettelijke eisen om te toetsen, audits waar je auditor of auditee bent, compliance-audits, leveranciersbeoordelingen, doelstellingen, risico's om te herbeoordelen en meldingen in behandeling.
 
-Bovenaan staat wat **te laat** is of **deze week** aan de beurt is. Toetsingen en herbeoordelingen verschijnen vanaf 90 dagen voor de datum.
-
-QHSE en directie kunnen het werk van een ander bekijken met "Bekijken voor", bijvoorbeeld bij afwezigheid of in een overleg.`,
+Bovenaan staat **Eerst doen**: wat te laat is of deze week aan de beurt is. Klik op een regel om er direct mee aan de slag te gaan. QHSE en directie kunnen met "Bekijken voor" het werk van een ander bekijken, bijvoorbeeld bij afwezigheid.`,
         links: [{ href: "/mijn-werk", label: "Mijn werk" }],
       },
       {
         title: "Herinneringsmail",
-        text: `Elke maandagochtend kun je een mail krijgen met wat te laat is of binnen 14 dagen verloopt. De mail gaat alleen als er iets openstaat.
-
-- QHSE zet de mail **voor iedereen aan of uit** bij Stamgegevens → Herinneringsmail. Standaard staat hij uit.
-- Je zet hem **voor jezelf** aan of uit onderaan Mijn werk. QHSE kan dat ook per persoon doen.
-- Met "Voorbeeld bekijken" zie je hoe de mail eruitziet, zonder iets te versturen.`,
-        links: [
-          { href: "/mijn-werk/mail", label: "Voorbeeld van de mail" },
-          { href: "/beheer/herinneringen", label: "Instellingen herinneringsmail (QHSE)" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "normen",
-    title: "Normenbeheer",
-    summary: "Normen, normeisen en de dekking met bewijs.",
-    sections: [
-      {
-        title: "Normen en eisen",
-        text: `Per norm staan de eisen in een boom (hoofdstuk → paragraaf → deel-eis). QHSE kan eisen toevoegen, de tekst aanpassen en een eis op **niet van toepassing** zetten (met reden, bijvoorbeeld ISO 9001 8.3 ontwerp). Een eis die niet van toepassing is, telt niet mee in de dekking.`,
-        links: [{ href: "/normen", label: "Normenbeheer" }],
-      },
-      {
-        title: "Dekking",
-        text: `De dekking is het deel van de eisen (op het laagste niveau) waar minstens één bewijsstuk aan gekoppeld is. Groen vanaf 80%, oranje vanaf 50%, anders rood. Op de pagina van een eis zie je welk bewijs eraan hangt.`,
-      },
-    ],
-  },
-  {
-    id: "context",
-    title: "Context en stakeholders",
-    summary: "De contextanalyse, contextfactoren, stakeholders en verplichtingen.",
-    sections: [
-      {
-        title: "Contextanalyse",
-        text: `De context- en stakeholderanalyse (Word) lees je in bij Versies. De app deelt het document op in paragrafen, met afbeeldingen.
-
-Een **vastgestelde** versie kan niet meer worden gewijzigd: dat is het bewijs. Met "Wijzigen" maak je een conceptkopie. Die bewerk je in de app en daarna stelt directie of QHSE hem vast. De herbeoordeling staat 12 maanden later op het dashboard.`,
-        links: [
-          { href: "/context", label: "Context" },
-          { href: "/context/versies", label: "Versies en inlezen" },
-        ],
-      },
-      {
-        title: "Contextfactoren, stakeholders en verplichtingen",
-        text: `Bij het inlezen worden ook de contextfactoren (intern/extern), stakeholders en verplichtingen overgenomen. Contextfactoren koppelen **op naam** aan risico's en milieuaspecten: hernoem je een factor, dan werkt dat door in beide registers.`,
-        links: [
-          { href: "/context/factoren", label: "Contextfactoren" },
-          { href: "/context/stakeholders", label: "Stakeholders" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "processen",
-    title: "Processen",
-    summary: "Processchema, RACI, termijnen en vrijgave.",
-    sections: [
-      {
-        title: "Een proces lezen",
-        text: `Een proces bestaat uit stappen met een schema (van boven naar beneden), wie wat doet (RACI: **R** uitvoeren, **A** eindverantwoordelijk, **C** raadplegen, **I** informeren), termijnen en een link naar het juiste scherm in het IMS. "Werkwijze in één overzicht" zet alles in één tabel, ook om af te drukken.
-
-Je ziet altijd de laatst **vrijgegeven** versie. Eerdere versies staan in de versiegeschiedenis.`,
-        links: [{ href: "/processen", label: "Processen" }],
-      },
-      {
-        title: "Een proces aanpassen (QHSE)",
-        text: `1. Klik op **Bewerken**. Je ziet een lijst met één regel per stap.
-2. Klik bij een stap op **Wijzigen** en beantwoord de vragen (naam, soort, wat daarna, wie). Klik op Opslaan.
-3. Bovenaan staan de controles, bijvoorbeeld "precies één A per stap".
-4. Klaar? **Vrijgeven**: kies kleine wijziging (+0.1) of grote wijziging (nieuwe hele versie) en beschrijf wat er is veranderd.
-
-Elke wijziging zet een vrijgegeven proces terug op concept, totdat je het opnieuw vrijgeeft.`,
-      },
-      {
-        title: "Afwijkingen en corrigerende maatregelen",
-        text: `Het proces "Afwijkingen en corrigerende maatregelen" beschrijft hoe een melding, afwijking of auditbevinding wordt afgehandeld, met de termijnen per klasse (major/minor/observatie). Meldingen en bevindingen verwijzen ernaar met "Werkwijze en termijnen".`,
-      },
-    ],
-  },
-  {
-    id: "documenten",
-    title: "Documentbeheer",
-    summary: "Documenten uit SharePoint koppelen als bewijs.",
-    sections: [
-      {
-        title: "Documenten",
-        text: `SharePoint blijft de plek van de documenten. Het IMS bewaart alleen een verwijzing met de gegevens (titel, versie, eigenaar) en koppelt het document aan normeisen en processen. Zolang de koppeling met Microsoft 365 er nog niet is, registreer je een document met een link.`,
-        links: [{ href: "/documenten", label: "Documentbeheer" }],
-      },
-    ],
-  },
-  {
-    id: "risicos",
-    title: "Risico's en kansen",
-    summary: "Het risico- en kansenregister met kans × effect.",
-    sections: [
-      {
-        title: "Beoordelen",
-        text: `Score = **kans × effect** (elk 1–5, dus 1–25). Laag 1–7, midden 8–14, hoog 15–25. Het restrisico is de score na maatregelen.
-
-Prioriteit: ★ 1 = strategisch (uit de contextanalyse), 2 = hoog niveau, 3 = regulier. De volgende beoordeling is 12 maanden na "laatst beoordeeld".`,
-        links: [{ href: "/risicos", label: "Risico's en kansen" }],
-      },
-      {
-        title: "Maatregelen en rechten",
-        text: `Een maatregel leg je vast als actie bij het risico: die komt ook in de actielijst. Middenkader maakt risico's aan en wijzigt eigen risico's; QHSE beheert alles; directie leest mee. De matrix bovenaan is klikbaar: een vakje filtert de lijst.`,
-        links: [{ href: "/risicos/import", label: "Importeren uit Excel" }],
-      },
-    ],
-  },
-  {
-    id: "doelstellingen",
-    title: "Doelstellingen",
-    summary: "SMART-doelstellingen en de beoordeling van de voortgang.",
-    sections: [
-      {
-        title: "SMART vastleggen",
-        text: `Een doelstelling heeft een categorie en is **SMART**: specifiek (doel + toelichting), meetbaar (indicator + streefwaarde), acceptabel (eigenaar), realistisch (onderbouwing) en tijdgebonden (deadline). De app controleert dat bij het opslaan.`,
-        links: [{ href: "/doelstellingen", label: "Doelstellingen" }],
-      },
-      {
-        title: "Beoordelen",
-        text: `De status verandert alleen via een **beoordeling**: op koers, aandacht nodig, achter op schema, behaald, deels behaald, niet behaald of vervallen. Bij aandacht, achter of niet behaald is een toelichting verplicht. De eigenaar en QHSE kunnen beoordelen. De historie van beoordelingen is het bewijs.`,
-      },
-    ],
-  },
-  {
-    id: "audits",
-    title: "Audits",
-    summary: "Auditprogramma, audits uitvoeren, checklists en bevindingen.",
-    sections: [
-      {
-        title: "Auditprogramma en planning",
-        text: `Onder Audits → Planning staat het auditprogramma voor 3 jaar. Per audit (code S, V, P1…, B1…, E1…) zie je een balk: **groen** = afgedekt, **geel** = binnenkort weer aan de beurt, **rood** = te laat. Bolletjes zijn uitgevoerde (groen) en geplande (blauw) audits; een P is een projectie.
-
-- Klik op een vakje om een audit in te plannen.
-- "Planning voorstellen" verdeelt de audits over de rustigste kwartalen. Er wordt pas iets opgeslagen als je het voorstel accepteert.
-- Het tabblad **Normdekking** laat zien welke paragrafen in de cyclus getoetst worden en waar een gat zit.`,
-        links: [
-          { href: "/audits/cyclus", label: "Auditprogramma" },
-          { href: "/audits/cyclus/normdekking", label: "Normdekking" },
-        ],
-      },
-      {
-        title: "Een audit uitvoeren",
-        text: `1. Maak een audit aan (of plan hem vanuit het programma). Hij krijgt automatisch een nummer zoals AUD-27-03.
-2. Kies een **checklist** (vragenlijst) of gebruik de checklist per normeis.
-3. Vul per vraag de conclusie, het auditbewijs en het advies in. Dat slaat direct op.
-4. Bij "deels" of "niet": klik op **Bevinding vastleggen**.
-5. Rond de audit af met een conclusie.
-
-Bovenaan ziet de auditor een signaal als de onafhankelijkheid of competentie niet klopt, bijvoorbeeld als hij zijn eigen werk audit.`,
-        links: [{ href: "/audits", label: "Audits" }],
-      },
-      {
-        title: "Checklists",
-        text: `Bij Checklists maak je eigen vragenlijsten: per vraag een nummer/artikel, de vraag en de bewijslast. Je kunt vragen ook plakken uit Excel of Word (één per regel). Bij een audit worden de vragen overgenomen, zodat een latere wijziging de oude audit niet verandert.`,
-        links: [
-          { href: "/audits/checklists", label: "Checklists" },
-          { href: "/audits/checklists/import", label: "Auditverslag uit Word inlezen" },
-        ],
-      },
-      {
-        title: "Bevindingen afhandelen",
-        text: `Een bevinding is major, minor, observatie of verbeterpunt. Afhandelen kan pas als alle acties gereed of vervallen zijn. Bij een major of minor moet er een **corrigerende maatregel met oorzaak** zijn. De oorzaakanalyse vul je in bij die actie.
-
-Het tabblad "Terugkerende bevindingen" laat normeisen zien waar in meerdere audits iets gevonden is.`,
-        links: [{ href: "/audits/cyclus/bevindingen", label: "Terugkerende bevindingen" }],
+        text: `Op maandagochtend kan iedereen een mail krijgen met wat te laat is of binnen 14 dagen verloopt. De mail gaat alleen als er iets openstaat.
+- QHSE zet de mail **voor iedereen aan of uit** bij Stamgegevens → Herinneringsmail.
+- Je zet hem **voor jezelf** aan of uit onderaan Mijn werk.`,
+        links: [{ href: "/beheer/herinneringen", label: "Instellingen herinneringsmail (QHSE)" }],
       },
     ],
   },
   {
     id: "wetgeving",
     title: "Wet- en regelgeving",
-    summary: "Het wettenregister, toetsingen en de compliance-audit per vestiging.",
+    summary: "Wettelijke eisen periodiek toetsen en de naleving aantonen.",
     sections: [
       {
-        title: "Toetsen",
-        text: `Elke wettelijke eis heeft een compliancestatus (voldoet, voldoet deels, voldoet niet, n.v.t.). Die verandert alleen via een **toetsing**: wie toetst, wanneer, met welke uitkomst. De volgende toetsing wordt berekend uit de toetsfrequentie.
-
-- Bij **voldoet niet** is een actie verplicht.
-- Bij voldoet of n.v.t. kun je de lopende acties in dezelfde stap op Gereed zetten.
-- De eigenaar (middenkader) mag toetsen; QHSE beheert het register.`,
-        links: [{ href: "/wetgeving", label: "Wet- en regelgeving" }],
+        title: "Waarom",
+        text: `ISO 14001 (6.1.3 en 9.1.2) en VCA vragen dat we weten welke wet- en regelgeving voor ons geldt, en dat we **regelmatig controleren of we eraan voldoen**: de evaluatie van de naleving. Het is niet genoeg om een lijst te hebben; we moeten kunnen laten zien wanneer we getoetst hebben, door wie, met welke uitkomst en wat we deden als we niet voldeden.`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- Elke wettelijke eis heeft een **eigenaar** en een **toetsfrequentie** (standaard elke 12 maanden).
+- De eigenaar **toetst** de eis vóór de datum "Volgende toetsing". Vanaf 90 dagen vooraf staat de eis op Mijn werk.
+- Is de datum verstreken, dan staat de eis op **Toetsing te laat** (rood op het dashboard en in het register).
+- Komt er een nieuwe wet of wijziging bij, dan voegt QHSE die toe aan het register, met eigenaar en frequentie.`,
+      },
+      {
+        title: "Zo toets je een wettelijke eis",
+        text: `1. Open de eis via **Mijn werk** of via Wet- en regelgeving (filter op toetsing verlopen).
+2. Lees wat de eis vraagt en bij **Bewijslast** wat je moet controleren, bijvoorbeeld een vergunning, keuring, melding of registratie.
+3. Controleer of we voldoen: zoek het bewijs op en kijk of het actueel is.
+4. Vul onder **Toetsing vastleggen** in:
+   - **Datum toetsing**: de dag dat je het controleerde.
+   - **Uitkomst**: voldoet, voldoet deels, voldoet niet of niet van toepassing.
+   - **Toelichting / bewijs**: wat je hebt bekeken en waar het bewijs staat (bijv. "keuringsrapport 2026 in SharePoint, map Keuringen").
+   - **Volgende toetsing**: wordt voorgesteld op basis van de toetsfrequentie.
+5. **Voldoet niet**: vul een actie in (wat, eigenaar, deadline). Dat is verplicht. **Voldoet deels**: maak ook een actie als er iets moet gebeuren.
+6. **Voldoet** of **n.v.t.**: lopende acties bij de eis kun je in dezelfde stap op Gereed zetten.
+7. Klik op **Toetsing opslaan**. De status, "laatst getoetst" en de volgende toetsing worden bijgewerkt.`,
+        links: [
+          { href: "/wetgeving", label: "Wet- en regelgeving" },
+          { href: "/wetgeving?toetsing=verlopen", label: "Toetsingen te laat" },
+        ],
       },
       {
         title: "Compliance-audit per vestiging",
-        text: `Met een vragenbank loop je per vestiging na of de wettelijke eisen in de praktijk worden nageleefd. Een audit krijgt de actieve vragen. Afronden kan pas als alles is beoordeeld en elke "voldoet niet" een actie heeft. Groen vanaf 90%, geel vanaf 70%.`,
+        text: `Naast de toetsing per eis kijken we eens per jaar **per vestiging** of de regels in de praktijk worden nageleefd.
+1. QHSE plant de audit bij Compliance-audits (vestiging, datum, auditor). De audit krijgt de vragen uit de vragenbank.
+2. De auditor klikt **Audit starten**, loopt de vragen langs op de vestiging en geeft per vraag een oordeel met de bevinding.
+3. Bij **voldoet niet** maakt de auditor een actie.
+4. Klaar? **Audit afronden** (kan pas als alles beoordeeld is en elke "voldoet niet" een actie heeft).
+
+Het oordeel per vestiging verandert de status van de wettelijke eis niet vanzelf. Gebruik het als input bij de volgende toetsing van die eis.`,
+        links: [{ href: "/wetgeving/vestigingen", label: "Compliance-audits" }],
+      },
+      {
+        title: "Bewijs voor de auditor",
+        text: `De auditor kijkt naar: is het register compleet en actueel, is elke eis op tijd getoetst, staat bij de toetsing wat er bekeken is, en is er bij "voldoet niet" een actie die is uitgevoerd. De historie van toetsingen bij elke eis is dat bewijs. Toetsingen te laat zijn een veelvoorkomende bevinding.`,
+      },
+    ],
+  },
+  {
+    id: "risicos",
+    title: "Risico's en kansen",
+    summary: "Risico's en kansen beoordelen, maatregelen nemen en jaarlijks herbeoordelen.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `ISO 9001 en ISO 14001 (6.1) vragen dat we de risico's en kansen kennen die volgen uit onze context, stakeholders, wetgeving en milieuaspecten, en dat we er maatregelen voor nemen en nagaan of die werken. VCA vraagt hetzelfde voor veiligheid (de RI&E; categorie arbo).`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- Elk risico en elke kans heeft een **eigenaar**.
+- **Score = kans × effect** (elk 1–5): laag 1–7, midden 8–14, hoog 15–25. Strategische risico's (uit de contextanalyse) krijgen ★ prioriteit 1, hoge risico's prioriteit 2.
+- Bij midden en hoog zijn **maatregelen** nodig. Die leg je vast als actie bij het risico.
+- Elk risico wordt **elk jaar herbeoordeeld** (volgende beoordeling = 12 maanden na de vorige). Vanaf 90 dagen vooraf staat het op Mijn werk.
+- Bij een grote verandering (nieuwe activiteit, incident, nieuwe wet) beoordeel je het risico direct opnieuw.`,
+      },
+      {
+        title: "Zo beoordeel je een risico opnieuw",
+        text: `1. Open het risico via Mijn werk of het register.
+2. Kijk naar de acties eronder: zijn de maatregelen uitgevoerd en werken ze?
+3. Open **Risico wijzigen of herbeoordelen** onderaan.
+4. Pas aan waar nodig: kans en effect **vóór maatregelen**, en **na maatregelen** (het restrisico), de aanpakstatus en monitoring/KPI.
+5. Zet **Laatst beoordeeld** op vandaag en **Volgende beoordeling** op over een jaar.
+6. Opslaan. Is er nog iets nodig? Voeg onder **Acties** een nieuwe maatregel toe.`,
+        links: [{ href: "/risicos", label: "Risico's en kansen" }],
+      },
+      {
+        title: "Bewijs voor de auditor",
+        text: `De auditor wil zien dat risico's een herkomst hebben (context, stakeholders), dat ze beoordeeld zijn, dat er bij hoge risico's maatregelen zijn en dat die zijn uitgevoerd, en dat de beoordeling actueel is (niet ouder dan een jaar).`,
+      },
+    ],
+  },
+  {
+    id: "doelstellingen",
+    title: "Doelstellingen",
+    summary: "SMART-doelen stellen en de voortgang elk kwartaal beoordelen.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `ISO 9001 en ISO 14001 (6.2) vragen meetbare doelstellingen, met een plan hoe we ze halen, wie verantwoordelijk is, wanneer ze klaar moeten zijn en hoe we de voortgang meten. De CO2-prestatieladder vraagt reductiedoelstellingen (zie CO2).`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- Een doelstelling is **SMART**: specifiek, meetbaar (indicator, nulmeting en streefwaarde), acceptabel (eigenaar), realistisch (onderbouwing) en tijdgebonden (deadline). De app controleert dat.
+- De eigenaar **beoordeelt de voortgang** regelmatig, standaard elke 3 maanden. Vanaf 90 dagen vooraf staat het op Mijn werk.
+- Maatregelen om het doel te halen leg je vast als **acties** bij de doelstelling.
+- Aan het eind: behaald, deels behaald of niet behaald, met de reden.`,
+      },
+      {
+        title: "Zo beoordeel je de voortgang",
+        text: `1. Open de doelstelling.
+2. Vul bij **Voortgang beoordelen** de gemeten waarde in (of het voortgangspercentage). De app stelt een status voor op basis van voortgang en verstreken tijd.
+3. Kies de **status**: op koers, aandacht nodig, achter op schema, behaald, deels behaald, niet behaald of vervallen.
+4. Bij aandacht nodig, achter op schema of niet behaald: schrijf bij **Toelichting** wat de oorzaak is en wat je gaat doen. Maak zo nodig een extra actie.
+5. Klik op **Beoordeling vastleggen**. De volgende beoordeling wordt automatisch gepland.`,
+        links: [{ href: "/doelstellingen", label: "Doelstellingen" }],
+      },
+      {
+        title: "Bewijs voor de auditor",
+        text: `De auditor kijkt of doelstellingen SMART zijn, of de voortgang regelmatig is beoordeeld (de historie van beoordelingen) en of er is bijgestuurd als een doel achterliep.`,
+      },
+    ],
+  },
+  {
+    id: "meldingen",
+    title: "Meldingen",
+    summary: "Ongevallen, incidenten, klachten en afwijkingen melden, onderzoeken en afsluiten.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `ISO 9001 en ISO 14001 (10.2) en VCA vragen dat we afwijkingen, klachten, ongevallen en incidenten registreren, de **oorzaak onderzoeken**, maatregelen nemen zodat het niet opnieuw gebeurt, en controleren of die maatregelen **effectief** zijn. Het proces "Afwijkingen en corrigerende maatregelen" beschrijft de stappen en termijnen.`,
+        links: [{ href: "/processen", label: "Processen" }],
+      },
+      {
+        title: "Melden",
+        text: `**Iedereen mag melden**, en liever een melding te veel dan te weinig. Een bijna-ongeval of onveilige situatie melden voorkomt een ongeval.
+1. Ga naar Meldingen en kies het soort melding.
+2. Beschrijf **wat er is gebeurd**, waar en wanneer.
+3. Vul de **directe maatregel / correctie** in: wat je meteen hebt gedaan om het op te lossen of veilig te maken.
+4. Bij een ongeval: letsel, verzuim en of het **meldplichtig** is (ernstig letsel moet direct bij de Arbeidsinspectie gemeld worden).`,
+        links: [{ href: "/meldingen", label: "Meldingen" }],
+      },
+      {
+        title: "Afhandelen",
+        text: `1. QHSE of de behandelaar klikt **In behandeling nemen**. Is de melding niet terecht, dan **Afwijzen** met een toelichting.
+2. Doe de **oorzaakanalyse**: waarom kon dit gebeuren? Vraag een paar keer door ("waarom?") tot je bij de echte oorzaak komt, niet alleen "niet opgelet".
+3. Maak **acties**: een correctie om het nu op te lossen, en een **corrigerende maatregel** die de oorzaak wegneemt.
+4. Als de acties klaar zijn en er wat tijd overheen is gegaan: controleer of het gewerkt heeft en vul **Effectiviteit** in. Is het niet effectief, ga dan terug naar de oorzaakanalyse.
+5. **Melding afsluiten**. Dat kan pas als alle acties gereed zijn en (behalve bij een verbetervoorstel) de oorzaak en de effectiviteit zijn ingevuld.`,
+      },
+      {
+        title: "Bewijs voor de auditor",
+        text: `De auditor kijkt naar een paar meldingen: is de oorzaak echt onderzocht, past de maatregel bij de oorzaak, is de effectiviteit gecontroleerd en zijn de termijnen gehaald? Ook trends tellen: komen dezelfde soort meldingen steeds terug?`,
+      },
+    ],
+  },
+  {
+    id: "acties",
+    title: "Actielijst",
+    summary: "Acties uitvoeren, afsluiten en de effectiviteit controleren.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `Alles wat beter moet, komt uiteindelijk uit op een actie: uit audits, meldingen, toetsingen, risico's, doelstellingen, leveranciers, CO2 en de directiebeoordeling. De actielijst laat zien dat we dingen ook echt **afmaken**. Open acties die ver over hun deadline zijn, zijn voor een auditor een teken dat het systeem niet werkt.`,
+      },
+      {
+        title: "Correctie of corrigerende maatregel?",
+        text: `- Een **correctie** lost het probleem nu op (de schade herstellen, het lek dichten).
+- Een **corrigerende maatregel** neemt de **oorzaak** weg, zodat het niet opnieuw gebeurt (de werkwijze aanpassen, een instructie geven).
+
+Bij een corrigerende maatregel moet de oorzaak zijn ingevuld voordat hij op Gereed kan. Bij het aanmaken hoeft dat nog niet; vaak weet je de oorzaak dan nog niet.`,
+      },
+      {
+        title: "Zo werk je een actie af",
+        text: `1. Open de actie via Mijn werk of de actielijst. Bij de herkomst zie je waar hij vandaan komt.
+2. Klik **Start uitvoering** als je begint.
+3. Bij een corrigerende maatregel: vul de **oorzaak** in en klik **Oorzaak opslaan**.
+4. Klaar? Klik **Gereed melden** en beschrijf bij **Resultaat / evaluatie** wat er gedaan is.
+5. Na een tijdje controleert QHSE of de eigenaar of het gewerkt heeft: **Effectiviteit gecontroleerd op** en **Uitkomst controle effectiviteit** in het wijzigformulier.
+
+Lukt de deadline niet? Pas de deadline aan met een reden, in plaats van de actie te laten verlopen.`,
         links: [
-          { href: "/wetgeving/vestigingen", label: "Compliance-audits" },
-          { href: "/wetgeving/vestigingen/vragen", label: "Vragenbank" },
+          { href: "/acties", label: "Actielijst" },
+          { href: "/acties?tab=audit", label: "Auditbevindingen" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "audits",
+    title: "Interne audits",
+    summary: "Het auditprogramma plannen, audits uitvoeren en bevindingen afhandelen.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `ISO 9001 en ISO 14001 (9.2), VCA en de BRL's vragen dat we met **interne audits** zelf controleren of het systeem werkt en of we doen wat we hebben afgesproken. Daarvoor is een **auditprogramma** nodig: welke onderdelen worden wanneer geaudit, zodat in een cyclus van 3 jaar alle normeisen en alle onderdelen aan bod komen. Auditors mogen hun eigen werk niet auditen en moeten competent zijn.`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- QHSE maakt elk jaar (in het vierde kwartaal) de **planning** voor het volgende jaar. "Planning voorstellen" helpt: die verdeelt de audits over de rustigste kwartalen.
+- Elke audit heeft een **frequentie** (bijv. jaarlijks of eens per cyclus). Op het auditprogramma zie je per audit: groen = op schema, geel = binnenkort weer aan de beurt, rood = te laat.
+- Het tabblad **Normdekking** laat zien of alle normparagrafen in de cyclus getoetst worden. Een GAT moet in een audit worden meegenomen.`,
+        links: [
+          { href: "/audits/cyclus", label: "Auditprogramma" },
+          { href: "/audits/cyclus/normdekking", label: "Normdekking" },
+        ],
+      },
+      {
+        title: "Zo voer je een audit uit",
+        text: `1. **Voorbereiden**: open de audit. Vul de auditor, auditee en scope in. Kies een checklist (vragenlijst) of vul de checklist per normeis. "Checklist vullen met de gaten" voegt de eisen toe die in de cyclus nog niet getoetst zijn.
+2. Klik **Audit starten**.
+3. **Uitvoeren**: vul per vraag de conclusie in (voldoet, deels, niet, n.v.t.) en het **auditbewijs**: wat je hebt gezien, gehoord en gelezen. Dat slaat direct op.
+4. Bij **deels** of **niet**: klik **Bevinding vastleggen**. Kies de classificatie: major, minor, observatie of verbeterpunt.
+5. **Afronden**: schrijf de conclusie van de audit en klik **Afronden**.`,
+        links: [{ href: "/audits", label: "Audits" }],
+      },
+      {
+        title: "Bevindingen afhandelen",
+        text: `1. Maak bij de bevinding een **actie**. Bij een major of minor is een **corrigerende maatregel** nodig.
+2. De eigenaar van die actie onderzoekt de **oorzaak** en vult die in bij de actie.
+3. Als alle acties gereed zijn, zet QHSE de bevinding op **Afgehandeld**. Bij een major of minor kan dat pas als er een corrigerende maatregel met oorzaak is.
+
+Het tabblad **Terugkerende bevindingen** laat zien waar dezelfde soort bevinding terugkomt: een teken dat de maatregel niet effectief was.`,
+        links: [{ href: "/audits/cyclus/bevindingen", label: "Terugkerende bevindingen" }],
+      },
+      {
+        title: "Bewijs voor de auditor",
+        text: `De externe auditor kijkt naar het auditprogramma (is alles in de cyclus afgedekt, zijn audits op tijd), naar een paar verslagen (is er echt bewijs vastgelegd, niet alleen "ok") en naar de opvolging van bevindingen. Bovenaan een audit staat een signaal als de onafhankelijkheid of competentie van de auditor niet klopt.`,
+      },
+    ],
+  },
+  {
+    id: "context",
+    title: "Context en stakeholders",
+    summary: "De contextanalyse jaarlijks herbeoordelen en vaststellen.",
+    sections: [
+      {
+        title: "Waarom",
+        text: `ISO 9001 en ISO 14001 (4.1 en 4.2) vragen dat we weten wat er binnen en buiten de organisatie speelt (de **contextfactoren**), wie onze **stakeholders** zijn en wat ze van ons verwachten. Daaruit volgen de risico's en kansen en de verplichtingen.`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- De contextanalyse wordt **elk jaar** herbeoordeeld (en eerder bij een grote verandering, zoals een overname of nieuwe activiteit). De datum staat bij de versie; het dashboard waarschuwt.
+- Een **vastgestelde** versie kan niet meer worden gewijzigd: dat is het bewijs van wat er op dat moment gold.`,
+      },
+      {
+        title: "Zo herbeoordeel je de contextanalyse",
+        text: `1. Open Context en kies **Wijzigen (nieuwe conceptversie maken)**.
+2. Loop de paragrafen langs en pas aan wat veranderd is (**Paragraaf opslaan**).
+3. Werk de contextfactoren en stakeholders bij. Leidt een nieuwe factor tot een risico of kans? Voeg die toe in het risicoregister.
+4. Directie of QHSE klikt **Vaststellen**. De vorige versie blijft bewaard als vervangen versie.`,
+        links: [
+          { href: "/context", label: "Context" },
+          { href: "/context/versies", label: "Versies" },
         ],
       },
     ],
@@ -305,13 +396,25 @@ Het tabblad "Terugkerende bevindingen" laat normeisen zien waar in meerdere audi
   {
     id: "milieuaspecten",
     title: "Milieuaspecten",
-    summary: "Het milieuaspectenregister (MAR).",
+    summary: "Het milieuaspectenregister (MAR) actueel houden.",
     sections: [
       {
-        title: "Beoordelen",
-        text: `Risico = **effect × voorkomen × waarschijnlijkheid** (Fine & Kinney). Daarnaast geef je een eigen prioriteit H/M/L. Prio H of M = **significant**. Wijkt de prioriteit af van het risiconiveau, dan geeft de app een signaal: leg dan vast waarom.
-
-Het overzicht telt de aspecten per bedrijfsonderdeel, locatie, contextfactor en thema, net als het overzichtsblad van het MAR.`,
+        title: "Waarom",
+        text: `ISO 14001 (6.1.2) vraagt dat we de milieuaspecten van onze activiteiten kennen (afval, energie, emissies, geluid, bodem), bepalen welke **significant** zijn en daar maatregelen en doelen voor hebben. Ook de levenscyclus van onze producten hoort erbij.`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- Per aspect: risico = **effect × voorkomen × waarschijnlijkheid**, en een eigen **prioriteit H/M/L**. Prio H of M = significant.
+- Wijkt de prioriteit af van het risiconiveau, dan geeft de app een **signaal**: leg dan uit waarom.
+- **Elk jaar** het register nalopen, en direct bij een nieuwe activiteit, locatie of wijziging in de wet.
+- Voor significante aspecten: een maatregel, doelstelling of actie.`,
+      },
+      {
+        title: "Zo houd je een aspect bij",
+        text: `1. Open het aspect.
+2. Controleer of de beoordeling (effect, voorkomen, waarschijnlijkheid) nog klopt en of de voorzieningen/beheersmaatregelen actueel zijn.
+3. Pas zo nodig de prioriteit aan en klik **Opslaan en opnieuw bepalen**.
+4. Is er iets nodig? Voeg een actie toe.`,
         links: [
           { href: "/milieuaspecten", label: "Milieuaspecten" },
           { href: "/milieuaspecten/overzicht", label: "Overzicht" },
@@ -322,54 +425,32 @@ Het overzicht telt de aspecten per bedrijfsonderdeel, locatie, contextfactor en 
   {
     id: "co2",
     title: "CO2-prestatieladder",
-    summary: "Footprint, plan van aanpak, wagenpark en het jaarverslag.",
+    summary: "Verbruik bijhouden, footprint, plan van aanpak en het jaarverslag.",
     sections: [
       {
-        title: "Gegevens",
-        text: `De footprint wordt altijd **live berekend** uit het verbruik × de emissiefactor die gold op de begindatum. Een nieuwe of gecorrigeerde factor werkt dus direct door.
+        title: "Waarom",
+        text: `De CO2-prestatieladder vraagt dat we weten hoeveel CO2 we uitstoten (de **footprint**, scope 1, 2 en zakelijk reizen), dat we **reductiedoelstellingen** en een **plan van aanpak** hebben, dat we de voortgang volgen en er intern en extern over communiceren (het **jaarverslag**).`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- **Verbruik** (diesel, benzine, gas, elektriciteit, enz.) invoeren zodra de gegevens er zijn, liefst per maand of per kwartaal, en uiterlijk na afloop van het jaar compleet.
+- **Emissiefactoren** elk jaar controleren op CO2emissiefactoren.nl (QHSE).
+- Na het jaar: **footprint controleren** (Controle datakwaliteit), **voortgang** op de doelstelling bekijken, het **plan van aanpak** bijwerken (maatregelen uitgevoerd? nieuwe maatregelen?) en het **jaarverslag vaststellen**.`,
+      },
+      {
+        title: "Zo houd je het bij",
+        text: `1. **Verbruik invoeren**: CO2 → Verbruik → energiedrager, hoeveelheid en periode (begin en eind). De footprint rekent direct mee.
+2. **Controleren**: op de emissie-inventaris staan de controles op datakwaliteit, bijvoorbeeld ontbrekende maanden of grote verschillen met vorig jaar. Los die op of leg uit waarom.
+3. **Maatregelen**: de maatregelen in het plan van aanpak zijn acties met bron CO2-reductie. Zet ze op gereed als ze zijn uitgevoerd.
+4. **Jaarverslag**: werk de teksten bij in het verslag ("Tekst bewerken"). Cijfers en grafieken vullen zich zelf. QHSE of directie klikt **Vaststellen**: dan wordt een vaste versie bewaard.
 
-- Het hele CO2-dashboard (Excel) lees je in bij CO2 → Inlezen.
-- Losse verbruiken voer je in bij Verbruik (QHSE en middenkader).
-- Emissiefactoren beheert QHSE (bron: CO2emissiefactoren.nl).`,
+Het tabblad **Berekening** laat de auditor stap voor stap zien hoe elk getal tot stand komt.`,
         links: [
-          { href: "/co2", label: "CO2-prestatieladder" },
-          { href: "/co2/dashboard-import", label: "Dashboard inlezen" },
           { href: "/co2/verbruik", label: "Verbruik" },
-        ],
-      },
-      {
-        title: "Verantwoording voor de auditor",
-        text: `Het tabblad **Berekening** laat stap voor stap zien hoe elk getal tot stand komt, met de controle dat alles optelt tot de footprint ("✓ sluit"). De knop Excel geeft het rekenbestand met formules.`,
-        links: [{ href: "/co2/berekening", label: "Berekening" }],
-      },
-      {
-        title: "Plan van aanpak en doelstellingen",
-        text: `Het plan van aanpak toont de maatregelen per emissiestroom, net als in Excel. Maatregelen zijn acties met bron CO2-reductie. Bij "Berekening doelstelling" staan de reductiedoelen per scope en de tussendoelen per jaar.`,
-        links: [
+          { href: "/co2/inventaris", label: "Emissie-inventaris" },
           { href: "/co2/plan", label: "Plan van aanpak" },
-          { href: "/co2/voortgang", label: "Voortgang" },
+          { href: "/co2/rapportage", label: "Jaarverslag" },
         ],
-      },
-      {
-        title: "Jaarverslag",
-        text: `Het CO2-jaarverslag is opgebouwd als het verslag voor trede 1. Cijfers en grafieken zijn altijd actueel. Teksten bewerk je direct in het verslag met "Tekst bewerken"; foto's voeg je in de tekst in. Met **Vaststellen** (QHSE of directie) wordt een momentopname bewaard die niet meer verandert.`,
-        links: [{ href: "/co2/rapportage", label: "Jaarverslag" }],
-      },
-    ],
-  },
-  {
-    id: "meldingen",
-    title: "Meldingen",
-    summary: "Ongevallen, incidenten, klachten, afwijkingen en verbetervoorstellen.",
-    sections: [
-      {
-        title: "Melden",
-        text: `**Iedereen mag melden.** Kies het soort melding (ongeval, bijna-ongeval, onveilige situatie, milieu-incident, klacht, afwijking, schade, verbetervoorstel) en beschrijf wat er is gebeurd en wat je direct hebt gedaan. Bij een ongeval leg je ook het letsel, het verzuim en de meldplicht vast.`,
-        links: [{ href: "/meldingen", label: "Meldingen" }],
-      },
-      {
-        title: "Afhandelen",
-        text: `QHSE of de behandelaar legt de oorzaak vast en maakt acties aan. Afsluiten kan pas als alle acties gereed of vervallen zijn en (behalve bij een verbetervoorstel) de oorzaak én de effectiviteit zijn ingevuld. De lijst is verdeeld in groepen: ongevallen en incidenten, klachten, afwijkingen en verbetervoorstellen.`,
       },
     ],
   },
@@ -379,70 +460,111 @@ Het overzicht telt de aspecten per bedrijfsonderdeel, locatie, contextfactor en 
     summary: "De jaarlijkse beoordeling van kritische leveranciers en onderaannemers.",
     sections: [
       {
-        title: "Beoordelingsronde",
-        text: `1. QHSE opent een **ronde** (bijv. 2026). Elke actieve kritische leverancier krijgt een conceptbeoordeling.
-2. QHSE wijst per leverancier een beoordelaar aan. De beoordeling staat dan op diens Mijn werk.
-3. De beoordelaar geeft per vraag G (goed), M (matig), S (slecht) of n.v.t. Bij M en S is een toelichting verplicht. Daarna dient hij de beoordeling in.
-4. QHSE geeft vrij. Bij voorwaardelijk of afgekeurd is een verbeteractie verplicht.
+        title: "Waarom",
+        text: `ISO 9001 (8.4), ISO 14001 en VCA vragen dat we leveranciers en onderaannemers die invloed hebben op onze kwaliteit, milieu of veiligheid **selecteren, beoordelen en opnieuw beoordelen**, en dat we actie nemen als ze niet goed presteren.`,
+      },
+      {
+        title: "Wat en wanneer",
+        text: `- **Elk jaar** een beoordelingsronde voor alle **kritische** leveranciers en onderaannemers, vrijgegeven vóór 31 december.
+- **Certificaten** (VCA, ISO) bijhouden met de geldigheidsdatum; het dashboard waarschuwt 60 dagen voordat ze verlopen.
+- Bij een voorwaardelijk of afgekeurd oordeel: een **verbeteractie**.`,
+      },
+      {
+        title: "Zo verloopt de beoordeling",
+        text: `1. QHSE opent de **ronde** bij Rondes. Elke actieve kritische leverancier krijgt een conceptbeoordeling.
+2. QHSE wijst per leverancier een **beoordelaar** aan (iemand die er dagelijks mee werkt). De beoordeling komt op diens Mijn werk.
+3. De beoordelaar geeft per vraag **G** (goed), **M** (matig), **S** (slecht) of n.v.t. Bij M en S is een toelichting verplicht. Het aantal klachten en incidenten uit Meldingen staat als hulp bij de vraag.
+4. De beoordelaar klikt **Indienen**.
+5. QHSE controleert het voorgestelde eindoordeel, past het zo nodig aan (met reden) en klikt **Vrijgeven**. Bij voorwaardelijk of afgekeurd is een verbeteractie verplicht.
 
-Veiligheidsvragen vervallen bij een geldig VCA-certificaat. Het aantal klachten en incidenten uit Meldingen staat als hulp bij de vraag.`,
+Veiligheidsvragen vervallen bij een geldig VCA-certificaat.`,
         links: [
           { href: "/leveranciers", label: "Beoordelingen" },
           { href: "/leveranciers/register", label: "Leveranciersregister" },
-          { href: "/leveranciers/criteria", label: "Criteria en drempels" },
         ],
       },
     ],
   },
   {
-    id: "acties",
-    title: "Actielijst",
-    summary: "Alle acties uit alle onderdelen, met correctie en corrigerende maatregel.",
+    id: "processen",
+    title: "Processen",
+    summary: "Werkwijzen vastleggen, wijzigen en vrijgeven.",
     sections: [
       {
-        title: "Acties",
-        text: `In de actielijst staan alle acties, waar ze ook vandaan komen: audits, meldingen, risico's, wetgeving, leveranciers, doelstellingen, CO2 en de directiebeoordeling. Bij elke actie staat de herkomst als link. Je ziet en wijzigt je eigen acties; QHSE ziet en wijzigt alles.
-
-Het tabblad **Auditbevindingen** toont de opvolging van alle bevindingen.`,
-        links: [
-          { href: "/acties", label: "Actielijst" },
-          { href: "/acties?tab=audit", label: "Auditbevindingen" },
-        ],
+        title: "Waarom",
+        text: `ISO 9001 (4.4) vraagt dat we onze processen kennen: wat er gebeurt, in welke volgorde, wie verantwoordelijk is en hoe we weten of het goed gaat. Een proces in het IMS laat dat zien met een schema, een RACI (**R** uitvoeren, **A** eindverantwoordelijk, **C** raadplegen, **I** informeren) en termijnen.`,
       },
       {
-        title: "Correctie of corrigerende maatregel?",
-        text: `- Een **correctie** lost het probleem direct op (de schade herstellen).
-- Een **corrigerende maatregel** neemt de oorzaak weg, zodat het niet opnieuw gebeurt.
+        title: "Wat en wanneer",
+        text: `- Iedereen ziet de laatst **vrijgegeven** versie.
+- Verandert een werkwijze, dan past QHSE het proces aan en geeft het opnieuw vrij. Zo is altijd terug te zien wat wanneer gold.`,
+      },
+      {
+        title: "Zo pas je een proces aan (QHSE)",
+        text: `1. Klik op **Bewerken**. Je ziet een lijst met één regel per stap.
+2. Klik bij een stap op **Wijzigen** en beantwoord de vragen (naam, soort, wat daarna, wie). Klik op Opslaan.
+3. Bovenaan staan de controles, bijvoorbeeld "precies één A per stap".
+4. Klaar? **Vrijgeven**: kies kleine wijziging of grote wijziging en beschrijf wat er is veranderd.`,
+        links: [{ href: "/processen", label: "Processen" }],
+      },
+    ],
+  },
+  {
+    id: "documenten",
+    title: "Documentbeheer",
+    summary: "Documenten actueel houden en koppelen als bewijs.",
+    sections: [
+      {
+        title: "Waarom en hoe",
+        text: `ISO 9001 en ISO 14001 (7.5) vragen dat documenten actueel, goedgekeurd en vindbaar zijn. De documenten zelf staan in **SharePoint**. Het IMS bewaart een verwijzing met nummer, versie, eigenaar en revisiedatum, en koppelt het document aan normeisen en processen.
 
-Bij een corrigerende maatregel moet de **oorzaak** zijn ingevuld voordat je hem op Gereed zet. Bij het aanmaken hoeft dat nog niet. Vul de oorzaak later in op de actiepagina met "Oorzaak opslaan".`,
+Na een revisie van een document werk je in het IMS de **versie** en **revisiedatum** bij. Een nieuw document registreer je met **Registreren** en een link naar SharePoint.`,
+        links: [{ href: "/documenten", label: "Documentbeheer" }],
       },
     ],
   },
   {
     id: "directiebeoordeling",
     title: "Directiebeoordeling",
-    summary: "De directiebeoordeling als dia's in het eigen PowerPoint-template.",
+    summary: "Eens per jaar beoordeelt de directie het hele systeem.",
     sections: [
       {
-        title: "Opbouwen en vaststellen",
-        text: `Een nieuwe directiebeoordeling is een kopie van de vorige (of de standaardopbouw). Elke dia bewerk je in de app. Kengetallen, tabellen en grafieken met een bron uit het IMS vul je met **Cijfers bijwerken uit IMS**. "PowerPoint" maakt een bewerkbaar .pptx-bestand.
+        title: "Waarom",
+        text: `ISO 9001 en ISO 14001 (9.3), VCA en de CO2-prestatieladder vragen dat de directie **minstens eens per jaar** beoordeelt of het managementsysteem werkt en **besluiten** neemt: wat moet er anders, welke middelen zijn nodig, welke doelen stellen we.`,
+      },
+      {
+        title: "Zo verloopt het",
+        text: `1. QHSE maakt een **Nieuwe directiebeoordeling** op basis van die van vorig jaar.
+2. **Cijfers bijwerken uit IMS** vult kengetallen, tabellen en grafieken: acties, meldingen, audits, wetgeving, doelstellingen, leveranciers en CO2.
+3. QHSE schrijft per onderwerp de analyse; in de vergadering vult de directie het **oordeel** en de **besluiten** in.
+4. Besluiten worden **acties** (Actie aanmaken).
+5. Directie of QHSE klikt **Vaststellen**. Met "PowerPoint" maak je de presentatie.`,
+        links: [{ href: "/directiebeoordeling", label: "Directiebeoordeling" }],
+      },
+    ],
+  },
+  {
+    id: "normen",
+    title: "Normenbeheer",
+    summary: "Normeisen en de dekking met bewijs.",
+    sections: [
+      {
+        title: "Normen en dekking",
+        text: `Per norm staan de eisen in een boom (hoofdstuk → paragraaf → deel-eis). Bij elke eis zie je welk bewijs eraan hangt. De **dekking** is het deel van de eisen waar minstens één bewijsstuk aan gekoppeld is: groen vanaf 80%, oranje vanaf 50%.
 
-Na **Vaststellen** (directie of QHSE) kan hij niet meer worden gewijzigd. Besluiten worden acties met bron directiebeoordeling.`,
-        links: [
-          { href: "/directiebeoordeling", label: "Directiebeoordeling" },
-          { href: "/directiebeoordeling/import", label: "Template inlezen" },
-        ],
+Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE die op **niet van toepassing**, met de reden. Die eis telt dan niet mee.`,
+        links: [{ href: "/normen", label: "Normenbeheer" }],
       },
     ],
   },
   {
     id: "stamgegevens",
-    title: "Stamgegevens (QHSE)",
+    title: "Stamgegevens en gebruikers (QHSE)",
     summary: "Vestigingen, bedrijfsonderdelen, gebruikers, keuzelijsten en het logboek.",
     sections: [
       {
         title: "Basisgegevens",
-        text: `Bij Stamgegevens beheert QHSE de vestigingen, bedrijfsonderdelen (met andere namen voor de import), functies en de **keuzelijsten**, zoals de categorie ongeval of het thema van een risico. Hernoem je een keuze, dan werkt dat door in alle records. Een keuze die in gebruik is, kun je verbergen maar niet verwijderen.`,
+        text: `Bij Stamgegevens beheert QHSE de vestigingen, bedrijfsonderdelen, functies en de **keuzelijsten** (bijvoorbeeld de categorie ongeval of het thema van een risico). Hernoem je een keuze, dan werkt dat door in alle records.`,
         links: [
           { href: "/beheer", label: "Stamgegevens" },
           { href: "/beheer/keuzelijsten", label: "Keuzelijsten" },
@@ -450,12 +572,10 @@ Na **Vaststellen** (directie of QHSE) kan hij niet meer worden gewijzigd. Beslui
       },
       {
         title: "Gebruikers",
-        text: `Voeg een persoon toe met naam, e-mail, rol en functie, zodat hij eigenaar of auditor kan zijn. Bij de persoon kun je:
-- een **uitnodiging** sturen of een nieuwe wachtwoordlink (7 dagen geldig);
-- een vast wachtwoord instellen (bijvoorbeeld voor de externe auditor, rol Auditor = alleen lezen);
-- het wachtwoord intrekken.
-
-Een persoon die ergens aan gekoppeld is, kun je niet verwijderen; zet hem dan op niet actief.`,
+        text: `- **Nieuwe collega**: voeg de persoon toe met naam, e-mail, rol en functie, zodat hij eigenaar of beoordelaar kan zijn. Stuur een **uitnodiging** om een wachtwoord in te stellen.
+- **Wachtwoord vergeten**: stuur een nieuwe wachtwoordlink.
+- **Externe auditor**: rol Auditor (alleen lezen) en een vast wachtwoord; trek het wachtwoord na de audit in.
+- **Collega uit dienst**: zet de persoon op **niet actief** en geef zijn acties, eisen en risico's een nieuwe eigenaar.`,
         links: [{ href: "/beheer/gebruikers", label: "Gebruikers" }],
       },
       {
@@ -466,33 +586,17 @@ Een persoon die ergens aan gekoppeld is, kun je niet verwijderen; zet hem dan op
     ],
   },
   {
-    id: "importeren",
-    title: "Importeren uit Excel",
-    summary: "Bestaande registers in één keer inlezen.",
+    id: "inrichting",
+    title: "Eerste inrichting: gegevens inlezen",
+    summary: "Bestaande Excel-registers eenmalig overzetten.",
     sections: [
       {
-        title: "Zo werkt het",
-        text: `1. Kies bij het register **Importeren** en selecteer het Excel-bestand. Het bestand wordt in je eigen browser gelezen.
-2. Kies het tabblad. De app stelt voor welke kolom bij welk veld hoort; pas dat zo nodig aan.
-3. Bekijk het voorbeeld en klik op Importeren.
+        title: "Inlezen uit Excel",
+        text: `Bij de start van het IMS zijn de bestaande registers uit Excel ingelezen. Daarna houd je alles in de app bij en is inlezen niet meer nodig. Moet er later toch een groot bestand in (bijvoorbeeld een nieuw register of het CO2-dashboard), gebruik dan de knop **Importeren** of **Inlezen** bij het onderdeel:
+1. Kies het bestand en het tabblad. De app stelt voor welke kolom bij welk veld hoort.
+2. Bekijk het voorbeeld en klik op Importeren.
 
-Bestaande regels worden bijgewerkt op nummer. Lege cellen wissen niets. Opnieuw inlezen maakt niets dubbel.`,
-      },
-      {
-        title: "Volgorde bij een eerste vulling",
-        text: `Registers verwijzen naar elkaar. Lees ze daarom in deze volgorde in:
-1. Vestigingen
-2. Risico's en kansen
-3. Wet- en regelgeving
-4. Auditvragen (compliance-audit)
-5. Milieuaspecten (MAR)`,
-        links: [
-          { href: "/beheer/vestigingen-import", label: "Vestigingen inlezen" },
-          { href: "/risicos/import", label: "Risico's inlezen" },
-          { href: "/wetgeving/import", label: "Wetgeving inlezen" },
-          { href: "/wetgeving/vestigingen/import", label: "Auditvragen inlezen" },
-          { href: "/milieuaspecten/import", label: "Milieuaspecten inlezen" },
-        ],
+Bestaande regels worden bijgewerkt op nummer, lege cellen wissen niets en opnieuw inlezen maakt niets dubbel. Lees bij een eerste vulling eerst de vestigingen in, dan risico's en kansen, wet- en regelgeving, auditvragen en als laatste de milieuaspecten: ze verwijzen naar elkaar.`,
       },
     ],
   },

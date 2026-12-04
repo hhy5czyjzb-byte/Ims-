@@ -17,6 +17,14 @@ test("handleiding: elke link gaat naar een bestaande pagina, ids en sleutels zij
       }
 });
 
+test("handleiding: inlezen staat alleen bij de eerste inrichting", () => {
+  for (const c of MANUAL.filter((c) => c.id !== "inrichting"))
+    for (const s of c.sections) {
+      assert.doesNotMatch(s.text, /\binlezen|\bimport/i, `${c.id}: ${s.title}`);
+      for (const l of s.links ?? []) assert.doesNotMatch(l.href, /import/, `${c.id}: ${l.href}`);
+    }
+});
+
 test("searchManual: alle woorden moeten voorkomen, alleen de treffers blijven over", () => {
   assert.equal(searchManual("", MANUAL).length, MANUAL.length);
   const r = searchManual("oorzaak gereed", MANUAL);
