@@ -16,6 +16,9 @@ import { logAudit } from "@/lib/audit";
 import { canEditAction } from "@/lib/rbac";
 import { optionalDate, optionalId, optionalText, parseForm, requiredText } from "@/lib/forms";
 import { ACTION_STATUS_LABEL } from "@/lib/labels";
+import { messageAction, type MessageResult } from "@/lib/message-action";
+import { bulkPlan, bulkSummary, isEmptyChange, type BulkChange } from "@/lib/action-bulk";
+import { diffFields } from "@/lib/audit-diff";
 
 const actionSchema = z.object({
   title: requiredText(300),
@@ -267,4 +270,87 @@ export async function importActions(rowsInput: ImportRow[], options: { updateExi
     console.error("[import] acties mislukt", err);
     return { error: "Import mislukt. Probeer het opnieuw." };
   }
+}
+
+const bulkSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1, "Vink eerst één of meer acties aan.").max(1000),
+  owner: z.string().optional(),
+  deadline: z.string().optional(),
+  clearDeadline: z.string().optional(),
+  status: z.union([z.enum(ActionStatus), z.literal("")]).optional(),
+  priority: z.union([z.enum(ActionPriority), z.literal("")]).optional(),
+});
+
+const BULK_LABELS: Record<string, string> = {
+  ownerId: "Eigenaar",
+  ownerText: "Eigenaar (tekst)",
+  deadline: "Deadline",
+  status: "Status",
+  priority: "Prioriteit",
+};
+
+/** Meerdere acties tegelijk wijzigen vanuit de actielijst: eigenaar, deadline, status en/of prioriteit. */
+export async function bulkUpdateActions(formData: FormData): Promise<MessageResult> {
+  return messageAction(async () => {
+    const user = await requireUser();
+    const input = parseForm(bulkSchema, formData, ["ids"]);
+    const change: BulkChange = {};
+    if (input.owner === "__geen") change.ownerId = null;
+    else if (input.owner) {
+      const owner = await prisma.user.findFirst({ where: { id: input.owner, active: true }, select: { id: true } });
+      if (!owner) throw new UserError("Kies een bestaande, actieve eigenaar.");
+      change.ownerId = owner.id;
+    }
+    if (input.clearDeadline) change.deadline = null;
+    else if (input.deadline) {
+      const d = new Date(`${input.deadline}T00:00:00Z`);
+      if (Number.isNaN(d.getTime())) throw new UserError("Ongeldige deadline.");
+      change.deadline = d;
+    }
+    if (input.status) change.status = input.status;
+    if (input.priority) change.priority = input.priority;
+    if (isEmptyChange(change)) throw new UserError("Kies wat je wilt wijzigen: eigenaar, deadline, status of prioriteit.");
+
+    const actions = await prisma.action.findMany({
+      where: { id: { in: input.ids } },
+      select: {
+        id: true,
+        number: true,
+        kind: true,
+        status: true,
+        priority: true,
+        ownerId: true,
+        ownerText: true,
+        deadline: true,
+        rootCause: true,
+        completedAt: true,
+        createdById: true,
+      },
+      orderBy: { number: "asc" },
+    });
+    const byId = new Map(actions.map((a) => [a.id, a]));
+    const plan = bulkPlan(actions, change, (a) => canEditAction(user, byId.get(a.id)!));
+    // Namen i.p.v. id's in het logboek.
+    const ownerIds = [...new Set([...actions.map((a) => a.ownerId), change.ownerId].filter((x): x is string => !!x))];
+    const names = new Map((await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    const readable = (v: { ownerId?: string | null }) => ("ownerId" in v ? { ...v, ownerId: v.ownerId ? (names.get(v.ownerId) ?? v.ownerId) : null } : v);
+    for (const item of plan) {
+      if (!("data" in item) || Object.keys(item.data).length === 0) continue;
+      const { action, data } = item;
+      await prisma.action.update({ where: { id: action.id }, data });
+      const changes = diffFields(readable(action), readable(data), BULK_LABELS);
+      await logAudit({
+        user,
+        action: "UPDATE",
+        entityType: "Action",
+        entityId: action.id,
+        summary: `Actie #${action.number} gewijzigd via de actielijst (meerdere tegelijk): ${changes.map((c) => c.label.toLowerCase()).join(", ")}`,
+        details: { changes, bulk: true },
+      });
+    }
+    revalidatePath("/acties");
+    revalidatePath("/mijn-werk");
+    revalidatePath("/");
+    return bulkSummary(plan);
+  });
 }

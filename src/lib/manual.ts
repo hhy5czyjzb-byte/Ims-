@@ -321,6 +321,18 @@ Lukt de deadline niet? Pas de deadline aan met een reden, in plaats van de actie
           { href: "/acties?tab=audit", label: "Auditbevindingen" },
         ],
       },
+      {
+        title: "Meerdere acties tegelijk wijzigen",
+        text: `Na een audit of directiebeoordeling wil je vaak een hele reeks acties dezelfde eigenaar of deadline geven. Dat hoeft niet één voor één.
+
+1. Filter de actielijst zo dat je de acties ziet die je wilt wijzigen (bijv. bron Audit of status Lopend).
+2. Zet een **vinkje** voor de acties. Met het vinkje in de kop of **alles** kies je alle getoonde acties.
+3. Kies in de balk boven de lijst wat er verandert: **Eigenaar**, **Deadline** (of **weghalen**), **Status** en/of **Prioriteit**. Wat op "niet wijzigen" blijft staan, blijft zoals het was.
+4. Klik **Toepassen op … acties**. Je ziet direct hoeveel acties zijn gewijzigd.
+
+Een corrigerende maatregel zonder oorzaak gaat niet op Gereed; die wordt overgeslagen en genoemd in de melding. QHSE kan alle acties zo wijzigen, anderen alleen hun eigen acties (alleen die hebben een vinkje). Elke wijziging staat per actie in het logboek.`,
+        links: [{ href: "/acties", label: "Actielijst" }],
+      },
     ],
   },
   {

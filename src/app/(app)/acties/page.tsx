@@ -3,7 +3,6 @@ import { withXlsx } from "@/lib/export-url";
 import type { ActionSource } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { can } from "@/lib/rbac";
 import { getLookups, getRequirementOptions } from "@/lib/lookups";
 import { formatDate, isOverdue } from "@/lib/format";
 import { actionOrigin } from "@/lib/action-origin";
@@ -14,7 +13,10 @@ import { PageHeader } from "@/components/page-header";
 import { FindingOverview } from "@/components/finding-overview";
 import { BarList, ChartCard, Columns, lastMonths, monthKey, SegmentBar } from "@/components/charts";
 import { ActionForm } from "@/components/action-form";
-import { createAction } from "./actions";
+import { bulkUpdateActions, createAction } from "./actions";
+import { BulkActionBar, BulkSelectAll } from "@/components/bulk-action-bar";
+import { BULK_FORM_ID } from "@/lib/action-bulk";
+import { can, canEditAction } from "@/lib/rbac";
 import { Filters } from "@/components/mobile-filters";
 import { MultiSelect } from "@/components/multi-select";
 
@@ -78,6 +80,8 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
     getRequirementOptions(),
   ]);
 
+  const editable = new Set(actions.filter((a) => canEditAction(user, a)).map((a) => a.id));
+  const anyEditable = editable.size > 0;
   const in7 = new Date(today.getTime() + 7 * 86_400_000);
   const overdue = summary.filter((a) => a.deadline && a.deadline < today).length;
   const thisWeek = summary.filter((a) => a.deadline && a.deadline >= today && a.deadline < in7).length;
@@ -210,6 +214,9 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
         </form>
       </Filters>
 
+      {anyEditable && (
+        <BulkActionBar action={bulkUpdateActions} users={lookups.users} statuses={options(ACTION_STATUS_LABEL)} priorities={options(ACTION_PRIORITY_LABEL)} />
+      )}
       {actions.length === 0 ? (
         <EmptyState>Geen acties gevonden met deze filters.</EmptyState>
       ) : (
@@ -217,6 +224,11 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
           <table className="table">
             <thead>
               <tr>
+                {anyEditable && (
+                  <th className="w-8 print:hidden">
+                    <BulkSelectAll />
+                  </th>
+                )}
                 <th>Nr.</th>
                 <th>Actie</th>
                 <th>Bron</th>
@@ -232,6 +244,20 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
                 const origin = actionOrigin(a);
                 return (
                   <tr key={a.id}>
+                    {anyEditable && (
+                      <td className="print:hidden">
+                        {editable.has(a.id) && (
+                          <input
+                            type="checkbox"
+                            name="ids"
+                            value={a.id}
+                            form={BULK_FORM_ID}
+                            className="size-4 align-middle"
+                            aria-label={`Actie #${a.number} selecteren`}
+                          />
+                        )}
+                      </td>
+                    )}
                     <td className="font-mono text-xs whitespace-nowrap text-neutral-500">
                       #{a.number}
                       {a.externalRef && <div>{a.externalRef}</div>}
