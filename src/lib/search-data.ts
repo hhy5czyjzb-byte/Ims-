@@ -299,26 +299,6 @@ const DEFS: Def[] = [
       })),
   },
   {
-    kind: "matrix",
-    label: "Documentenmatrix",
-    path: "/documenten",
-    run: async (where, terms, take) =>
-      (
-        await prisma.matrixDocument.findMany({
-          where: where(["name", "description", "groupName", "ownerText", "note"]) as Prisma.MatrixDocumentWhereInput,
-          select: { id: true, name: true, description: true, groupName: true, active: true, norms: { select: { norm: { select: { code: true } } } } },
-          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-          take,
-        })
-      ).map((m) => ({
-        id: m.id,
-        title: m.name,
-        meta: [m.groupName, m.norms.map((n) => n.norm.code).join(", "), m.active ? null : "niet actief"].filter(Boolean).join(" · "),
-        snippet: snippet(m.description, terms),
-        href: `/documenten/matrix#regel-${m.id}`,
-      })),
-  },
-  {
     kind: "process",
     label: "Processen",
     path: "/processen",

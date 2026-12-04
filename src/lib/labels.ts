@@ -1,6 +1,4 @@
 import type {
-  MatrixDocumentKind,
-  MatrixNeed,
   AbsenceClass,
   ObjectiveCategory,
   ObjectiveStatus,
@@ -487,14 +485,4 @@ export const SUPPLIER_EVALUATION_STATUS_LABEL: Record<SupplierEvaluationStatus, 
   DRAFT: "Concept",
   SUBMITTED: "Ingediend",
   RELEASED: "Vrijgegeven",
-};
-
-export const MATRIX_KIND_LABEL: Record<MatrixDocumentKind, string> = {
-  DOCUMENT: "Document (onderhouden)",
-  RECORD: "Registratie (bewaren)",
-};
-
-export const MATRIX_NEED_LABEL: Record<MatrixNeed, string> = {
-  REQUIRED: "Verplicht",
-  RECOMMENDED: "Aanbevolen",
 };

@@ -538,3 +538,22 @@ textarea.input[rows="12"] {
     print-color-adjust: exact;
   }
 }
+
+/* Relatiematrix (Documentbeheer): documentnamen staand in de kop, zodat veel kolommen naast elkaar passen. */
+.relation-head {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  max-height: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.1;
+}
+@media print {
+  .relation-head {
+    max-height: 9cm;
+    font-size: 6.5pt;
+  }
+}

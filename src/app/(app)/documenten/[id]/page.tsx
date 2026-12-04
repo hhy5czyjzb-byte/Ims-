@@ -27,7 +27,6 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
       legalRequirements: { select: legalLinkSelect, orderBy: [{ externalRef: "asc" }, { number: "asc" }] },
       processes: { orderBy: { name: "asc" } },
       processSteps: { include: { process: true } },
-      matrixDocuments: { select: { id: true, name: true }, orderBy: { name: "asc" } },
     },
   });
   if (!doc) notFound();
@@ -59,9 +58,13 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
         title={doc.title}
         description={doc.documentNumber ?? undefined}
         actions={
-          <a href={doc.webUrl} target="_blank" rel="noopener noreferrer" className="btn">
-            Openen in SharePoint ↗
-          </a>
+          doc.webUrl ? (
+            <a href={doc.webUrl} target="_blank" rel="noopener noreferrer" className="btn">
+              Openen in SharePoint ↗
+            </a>
+          ) : (
+            <span className="badge bg-amber-50 text-amber-800">Nog geen link naar SharePoint — vul die aan bij Gegevens wijzigen</span>
+          )
         }
       />
 
@@ -142,18 +145,6 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
               )}
             </div>
           </div>
-          {doc.matrixDocuments.length > 0 && (
-            <div className="mt-4 text-sm">
-              <h3 className="mb-1 font-semibold">Documentenmatrix ({doc.matrixDocuments.length})</h3>
-              <ul className="space-y-1">
-                {doc.matrixDocuments.map((m) => (
-                  <li key={m.id}>
-                    <Link href={`/documenten/matrix#regel-${m.id}`}>{m.name}</Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
           {doc.legalRequirements.length > 0 && (
             <div className="mt-4 text-sm">
               <h3 className="mb-1 font-semibold">Wet- en regelgeving ({doc.legalRequirements.length})</h3>

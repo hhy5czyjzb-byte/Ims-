@@ -25,6 +25,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const where: Prisma.DocumentWhereInput = {
     ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { documentNumber: { contains: q, mode: "insensitive" } }] } : {}),
     ...(filter === "revisie" ? { revisionDate: { lte: revisionDueCutoff(today, reviewMonths) } } : {}),
+    ...(filter === "zonderlink" ? { webUrl: "" } : {}),
     ...(filter === "ongekoppeld" ? { requirements: { none: {} }, processes: { none: {} }, processSteps: { none: {} } } : {}),
   };
   const documents = await prisma.document.findMany({
@@ -40,11 +41,11 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader
         title="Documentbeheer"
-        description="De documenten staan in de SharePoint-bibliotheek IMS-documenten; dat is de enige bron. Hier koppel je documenten aan normeisen, processen en processtappen. In de documentenmatrix staat welke documenten de normen vragen."
+        description="De documenten staan in de SharePoint-bibliotheek IMS-documenten; dat is de enige bron. Hier koppel je documenten aan normeisen, processen en processtappen. In de relatiematrix zie je per norm welk document welke normeis afdekt."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link href="/documenten/matrix" className="btn-secondary">
-              Documentenmatrix
+            <Link href="/documenten/relatiematrix" className="btn-secondary">
+              Relatiematrix per norm
             </Link>
             {canEdit && sharePointConfigured && (
               <Form action={syncSharePoint}>
@@ -104,6 +105,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             <option value="">Alle documenten</option>
             <option value="revisie">Revisie binnen {REVIEW_SOON_DAYS} dagen / verlopen</option>
             <option value="ongekoppeld">Nog nergens aan gekoppeld</option>
+            <option value="zonderlink">Nog zonder link naar SharePoint</option>
           </select>
         </Field>
         <button className="btn-secondary">Toepassen</button>
@@ -153,9 +155,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                     </td>
                     <td className={`text-center tabular-nums ${links === 0 ? "text-brand-red" : ""}`}>{links}</td>
                     <td>
-                      <a href={d.webUrl} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-xs">
-                        Openen ↗
-                      </a>
+                      {d.webUrl ? (
+                        <a href={d.webUrl} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-xs">
+                          Openen ↗
+                        </a>
+                      ) : (
+                        <span className="text-xs whitespace-nowrap text-amber-700">Nog geen link</span>
+                      )}
                     </td>
                   </tr>
                 );
