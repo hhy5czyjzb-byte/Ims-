@@ -1,9 +1,11 @@
 /**
- * Relatiematrix (Documentbeheer → Relatiematrix): per norm de normeisen (regels) tegen de documenten (kolommen) die ze
+ * Relatiematrix (Normenbeheer → Relatiematrix): per norm de normeisen (regels) tegen de documenten (kolommen) die ze
  * afdekken, zoals de relatietabellen in het handboek (bijv. "Relatiematrix SVMS-007"). De kruisjes zijn de gewone
  * koppelingen document ↔ normeis, dus ze tellen mee in de normdekking. Inlezen uit Excel: puur, getest in
  * relation-matrix.test.ts.
  */
+
+import { bestMatch } from "./document-match";
 
 export type MatrixCell = string | number | boolean | Date | null | undefined;
 
@@ -176,21 +178,15 @@ export function documentLabel(d: { documentNumber: string | null; title: string 
 }
 
 /**
- * Bestaand document bij een kolom: zelfde nummer én titel, anders zelfde titel als de kolom of het document geen nummer
- * heeft. Hoofdletters en spaties tellen niet. Geen match = nieuw document.
+ * Bestaand document bij een kolom: zelfde nummer en (ongeveer) dezelfde titel, of dezelfde titel als een van beide geen
+ * nummer heeft. Hoofdletters, spaties, leestekens, een bestandsextensie en een nummer vooraan in de titel tellen niet
+ * (zie `bestMatch` in document-match.ts). Twijfel = nieuw document, dat je daarna in de matrix aan een bestaand document koppelt.
  */
 export function matchDocument<D extends { id: string; documentNumber: string | null; title: string }>(
   col: { number: string | null; title: string },
   docs: D[],
 ): D | null {
-  const norm = (s: string | null) => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
-  const t = norm(col.title);
-  const n = norm(col.number);
-  return (
-    (n && docs.find((d) => norm(d.documentNumber) === n && norm(d.title) === t)) ||
-    docs.find((d) => norm(d.title) === t && (!n || !norm(d.documentNumber))) ||
-    null
-  );
+  return bestMatch(col, docs);
 }
 
 export type LayoutSection = { id: string; number: string; title: string; sortOrder: number };

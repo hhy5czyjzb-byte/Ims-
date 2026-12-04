@@ -369,3 +369,196 @@ export async function moveDocumentColumn(documentId: string, dir: -1 | 1): Promi
     refresh();
   });
 }
+
+// ─── Bewerken in de matrix zelf ───────────────────────────────────────────────
+
+const DOC_FIELDS = { title: "Titel", documentNumber: "Documentnummer", webUrl: "Link naar SharePoint" } as const;
+
+/** Titel, nummer of link van een document (kolom) direct vanuit de matrix; niet voor documenten uit de SharePoint-sync. */
+export async function saveMatrixDocumentField(documentId: string, field: keyof typeof DOC_FIELDS, value: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    if (!(field in DOC_FIELDS)) throw new UserError("Onbekend veld.");
+    const doc = await prisma.document.findUnique({ where: { id: documentId } });
+    if (!doc) throw new UserError("Dit document bestaat niet (meer). Ververs de pagina.");
+    if (doc.sharePointItemId) throw new UserError("Titel, nummer en link van een document uit SharePoint wijzig je in SharePoint.");
+    const v = value.trim();
+    if (field === "title" && !v) throw new UserError("Een document heeft een titel nodig.");
+    if (field === "webUrl" && v && !/^https:\/\/\S+$/i.test(v)) throw new UserError("Gebruik een https-link naar SharePoint.");
+    const next = field === "documentNumber" ? v.slice(0, 50) || null : field === "title" ? v.slice(0, 300) : v.slice(0, 2000);
+    const prev = doc[field];
+    if ((prev ?? "") === (next ?? "")) return;
+    await prisma.document.update({ where: { id: documentId }, data: { [field]: next } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Document",
+      entityId: documentId,
+      summary: `Relatiematrix: ${DOC_FIELDS[field].toLowerCase()} van "${documentLabel(doc)}" gewijzigd`,
+      details: { changes: [{ field, label: DOC_FIELDS[field], from: prev ?? "", to: next ?? "" }] },
+    });
+    refresh();
+  });
+}
+
+const newDocSchema = z.object({
+  title: z.string().trim().min(1, "Vul een titel in").max(300),
+  documentNumber: z.string().trim().max(50).optional(),
+  sectionId: z.string().max(100).optional(),
+});
+
+/** Nieuwe kolom: een nieuw document (nog zonder link) onder een hoofdstuk. Een bestaand document kies je met placeDocument. */
+export async function addMatrixDocument(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const parsed = newDocSchema.safeParse({
+      title: formData.get("title") ?? "",
+      documentNumber: formData.get("documentNumber") ?? "",
+      sectionId: formData.get("sectionId") ?? "",
+    });
+    if (!parsed.success) throw new UserError(parsed.error.issues[0]?.message ?? "Controleer de invoer.");
+    const { title, documentNumber, sectionId } = parsed.data;
+    if (sectionId && !(await prisma.handbookSection.findUnique({ where: { id: sectionId } }))) throw new UserError("Dit hoofdstuk bestaat niet (meer).");
+    const max = await prisma.document.aggregate({ where: { handbookSectionId: sectionId || null, matrixOrder: { not: null } }, _max: { matrixOrder: true } });
+    const doc = await prisma.document.create({
+      data: { title, documentNumber: documentNumber || null, webUrl: "", handbookSectionId: sectionId || null, matrixOrder: (max._max.matrixOrder ?? 0) + 10 },
+    });
+    await logAudit({ user, action: "CREATE", entityType: "Document", entityId: doc.id, summary: `Relatiematrix: kolom "${documentLabel(doc)}" toegevoegd` });
+    refresh();
+  });
+}
+
+/** Een document zonder link en zonder SharePoint-koppeling helemaal weghalen (bijv. een verkeerd ingelezen kolom). */
+export async function deleteMatrixDocument(documentId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const doc = await prisma.document.findUnique({
+      where: { id: documentId },
+      include: { _count: { select: { processes: true, processSteps: true, legalRequirements: true } } },
+    });
+    if (!doc) return;
+    if (doc.sharePointItemId || doc.webUrl)
+      throw new UserError("Dit document heeft een link naar SharePoint; haal het uit de matrix of verwijder het in Documentbeheer.");
+    if (doc._count.processes + doc._count.processSteps + doc._count.legalRequirements > 0)
+      throw new UserError("Dit document is ook aan processen of wettelijke eisen gekoppeld; verwijder het in Documentbeheer.");
+    await prisma.document.delete({ where: { id: documentId } });
+    await logAudit({
+      user,
+      action: "DELETE",
+      entityType: "Document",
+      entityId: documentId,
+      summary: `Relatiematrix: kolom "${documentLabel(doc)}" verwijderd`,
+    });
+    refresh();
+  });
+}
+
+/** Titel van een normeis (regel) direct vanuit de matrix. */
+export async function saveRequirementTitle(requirementId: string, value: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const v = value.trim().slice(0, 300);
+    if (!v) throw new UserError("Een normeis heeft een titel nodig.");
+    const req = await prisma.normRequirement.findUnique({ where: { id: requirementId }, include: { norm: { select: { code: true } } } });
+    if (!req) throw new UserError("Deze normeis bestaat niet (meer). Ververs de pagina.");
+    if (req.title === v) return;
+    await prisma.normRequirement.update({ where: { id: requirementId }, data: { title: v } });
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "NormRequirement",
+      entityId: requirementId,
+      summary: `Relatiematrix: titel van ${req.norm.code} ${req.clause} gewijzigd`,
+      details: { changes: [{ field: "title", label: "Titel", from: req.title, to: v }] },
+    });
+    refresh();
+  });
+}
+
+const newReqSchema = z.object({
+  clause: z
+    .string()
+    .trim()
+    .min(1, "Vul het paragraafnummer in")
+    .max(30)
+    .regex(/^[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$/, "Gebruik een paragraafnummer zoals 2.4 of 2.4.1"),
+  title: z.string().trim().min(1, "Vul een titel in").max(300),
+});
+
+/** Nieuwe regel (normeis) in de matrix; de bovenliggende eis volgt uit het nummer. */
+export async function addMatrixRequirement(normId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const parsed = newReqSchema.safeParse({ clause: formData.get("clause") ?? "", title: formData.get("title") ?? "" });
+    if (!parsed.success) throw new UserError(parsed.error.issues[0]?.message ?? "Controleer de invoer.");
+    const { clause, title } = parsed.data;
+    const norm = await prisma.norm.findUnique({ where: { id: normId }, select: { id: true, code: true } });
+    if (!norm) throw new UserError("Deze norm bestaat niet (meer).");
+    const existing = await prisma.normRequirement.findMany({ where: { normId }, select: { id: true, clause: true, sortOrder: true } });
+    if (existing.some((r) => r.clause === clause)) throw new UserError(`Paragraaf ${clause} bestaat al bij ${norm.code}.`);
+    const parent = parentClause(clause, new Set(existing.map((r) => r.clause)));
+    const sortOrder = existing.reduce((m, r) => Math.max(m, r.sortOrder), 0) + 10;
+    const req = await prisma.normRequirement.create({
+      data: { normId, clause, title, parentId: parent ? existing.find((r) => r.clause === parent)!.id : null, sortOrder },
+    });
+    await logAudit({ user, action: "CREATE", entityType: "NormRequirement", entityId: req.id, summary: `Relatiematrix: ${norm.code} ${clause} toegevoegd` });
+    refresh();
+  });
+}
+
+/**
+ * Regel verwijderen: alleen een normeis zonder onderliggende eisen en zonder enige koppeling of auditgegevens (anders
+ * verdwijnt bewijs); alleen documentkruisjes mogen er nog staan, die vervallen mee.
+ */
+export async function deleteMatrixRequirement(requirementId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    const req = await prisma.normRequirement.findUnique({
+      where: { id: requirementId },
+      include: {
+        norm: { select: { code: true } },
+        _count: {
+          select: {
+            children: true,
+            legalRequirements: true,
+            environmentalAspects: true,
+            processes: true,
+            processSteps: true,
+            risks: true,
+            actions: true,
+            findings: true,
+            checklistItems: true,
+            reports: true,
+            objectives: true,
+            evidenceSources: true,
+            programItems: true,
+            coveredByAudits: true,
+          },
+        },
+      },
+    });
+    if (!req) return;
+    const { children, ...rest } = req._count;
+    if (children) throw new UserError(`${req.clause} heeft onderliggende normeisen; verwijder die eerst.`);
+    if (Object.values(rest).some((n) => n > 0))
+      throw new UserError(
+        `${req.clause} is gekoppeld aan andere onderdelen of audits en blijft daarom bestaan (bewijs). Zet hem eventueel op "Niet van toepassing".`,
+      );
+    await prisma.normRequirement.delete({ where: { id: requirementId } });
+    await logAudit({
+      user,
+      action: "DELETE",
+      entityType: "NormRequirement",
+      entityId: requirementId,
+      summary: `Relatiematrix: ${req.norm.code} ${req.clause} ${req.title} verwijderd`,
+    });
+    refresh();
+  });
+}
+
+/** Bestaand document als kolom toevoegen (formulier: documentId + sectionId). */
+export async function placeDocumentFromForm(formData: FormData): Promise<ActionResult> {
+  const documentId = String(formData.get("documentId") ?? "");
+  if (!documentId) return { error: "Kies een document." };
+  return placeDocument(documentId, String(formData.get("sectionId") ?? ""));
+}

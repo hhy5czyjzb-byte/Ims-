@@ -592,12 +592,13 @@ Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE di
 - Links staan de normeisen (rode regels = hoofdstukken van de norm), bovenaan alle documenten van het handboek, gegroepeerd per hoofdstuk van het handboek (de grijze kolommen).
 - Een **kruisje** betekent: dit document dekt deze normeis af. Het is dezelfde koppeling als bij het document (Koppelingen wijzigen) en telt mee in de **normdekking**.
 - De kolom **Niet van toepassing** zet een normeis op n.v.t.; die telt dan niet mee.
-- QHSE klikt op een vakje om een kruisje te zetten of weg te halen; het wordt direct opgeslagen en staat in het logboek.
+- **Matrix bewerken** (QHSE): klik op de knop **✎ Matrix bewerken**. Dan klik je op een vakje om een kruisje te zetten of weg te halen, op een **kolomkop** om het document te wijzigen (titel, nummer, link, hoofdstuk, verschuiven, uit de matrix halen), op een **grijze kolom** om het hoofdstuk te wijzigen en op een **regel** om de normeis te wijzigen, een regel toe te voegen of een losse regel te verwijderen. Met **+ Kolom**, **+ Hoofdstuk** en **+ Regel** voeg je iets toe. Alles wordt direct opgeslagen en staat in het logboek. Klaar? **✓ Klaar met bewerken**.
+- **Koppelen aan een bestaand document**: een kolom met een oranje streep onder de kop heeft nog geen link naar SharePoint. Staat het document al in Documentbeheer, klik dan op de kolomkop en kies bij "Staat dit document al in Documentbeheer?" het bestaande document (het IMS stelt het best passende voor) en klik op **Koppelen**. De kruisjes gaan mee, het bestaande document krijgt deze plek in de matrix en het dubbele document verdwijnt. Hetzelfde kan op de pagina van het document in Documentbeheer.
 - Een rode stip (●) betekent: nog geen document. Met "normeisen zonder document" zie je alleen die; met "Alleen kolommen met een kruisje" wordt de matrix smaller.
 - De kolommen (hoofdstukken van het handboek en de documenten eronder) stelt QHSE in onder **Handboekindeling**: hoofdstuk toevoegen of hernoemen, een document in een ander hoofdstuk zetten of verschuiven. Die indeling geldt voor de matrix van elke norm.
 - Met **Afdrukken / PDF** of **Excel** maak je de matrix voor het handboek of de auditor.
 
-Documenten zonder link naar SharePoint staan in Documentbeheer als "Nog geen link"; vul die aan bij het document onder **Gegevens wijzigen**.`,
+Documenten zonder link naar SharePoint staan in Documentbeheer als "Nog geen link": koppel ze aan het bestaande document of vul de link aan.`,
         links: [
           { href: "/normen/relatiematrix", label: "Relatiematrix" },
           { href: "/normen/relatiematrix/indeling", label: "Handboekindeling" },
@@ -713,7 +714,7 @@ Bestaande regels worden bijgewerkt op nummer, lege cellen wissen niets en opnieu
         title: "Relatiematrix inlezen",
         text: `Een bestaande relatiematrix uit Excel (normeisen als regels, de hoofdstukken en documenten van het handboek als kolommen, een x waar een document een eis afdekt) zet je over met **Normenbeheer → Relatiematrix → Relatiematrix uit Excel inlezen**. Kies het bestand (of plak de cellen), bekijk het voorbeeld, controleer de norm en klik op **Inlezen**.
 
-Paragrafen die de norm nog niet heeft, worden normeisen. Alle kolommen worden overgenomen, ook zonder kruisje: een kolom met een nummer als 1.2 of B.4 wordt een hoofdstuk van het handboek, de rest documenten (de kolom "Niet van toepassing" zet eisen op n.v.t.). Documenten die nog niet in Documentbeheer staan, worden aangemaakt zonder link naar SharePoint (vul die daarna aan); bestaande worden herkend op nummer en titel. Met "Handboekindeling overnemen" krijgen de kolommen de volgorde en hoofdstukken uit het bestand. Een dubbel paragraafnummer wordt gemeld. Vink je "Koppelingen … die niet in het bestand staan weghalen" aan, dan wordt de matrix in het IMS gelijk aan het bestand; anders worden alleen kruisjes toegevoegd.`,
+Paragrafen die de norm nog niet heeft, worden normeisen. Alle kolommen worden overgenomen, ook zonder kruisje: een kolom met een nummer als 1.2 of B.4 wordt een hoofdstuk van het handboek, de rest documenten (de kolom "Niet van toepassing" zet eisen op n.v.t.). Bestaande documenten worden herkend op nummer en titel (ook als de titel het nummer of een bestandsnaam als ".docx" bevat); bij twijfel maakt het IMS een nieuw document zonder link, dat je daarna in de matrix met een klik op de kolomkop aan het bestaande document koppelt. Met "Handboekindeling overnemen" krijgen de kolommen de volgorde en hoofdstukken uit het bestand. Een dubbel paragraafnummer wordt gemeld. Vink je "Koppelingen … die niet in het bestand staan weghalen" aan, dan wordt de matrix in het IMS gelijk aan het bestand; anders worden alleen kruisjes toegevoegd.`,
         links: [{ href: "/normen/relatiematrix", label: "Relatiematrix" }],
       },
     ],

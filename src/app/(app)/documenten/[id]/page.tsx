@@ -14,11 +14,19 @@ import { CheckboxPicker } from "@/components/checkbox-picker";
 import { LegalLinkItems, legalLinkSelect } from "@/components/legal-links";
 import { deleteDocument, setDocumentLinks, updateManualDocument } from "../actions";
 import { Form } from "@/components/form";
+import { MergeDocumentForm } from "../merge-form";
 import { getDocumentSettings } from "@/lib/document-settings";
 import { nextRevision, revisionState } from "@/lib/document-review";
 
-export default async function DocumentDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function DocumentDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ samengevoegd?: string }>;
+}) {
   const { id } = await params;
+  const { samengevoegd } = await searchParams;
   const user = await requireUser();
   const doc = await prisma.document.findUnique({
     where: { id },
@@ -45,6 +53,12 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
     if (token) previewUrl = await getPreviewUrl(token, doc.sharePointDriveId, doc.sharePointItemId).catch(() => null);
   }
 
+  // Documenten om dit document aan te koppelen (alleen bij een document dat niet uit de SharePoint-sync komt).
+  const mergeCandidates =
+    canEdit && !doc.sharePointItemId
+      ? await prisma.document.findMany({ where: { id: { not: id } }, select: { id: true, title: true, documentNumber: true, webUrl: true } })
+      : [];
+
   const [requirementGroups, processes] = canEdit
     ? await Promise.all([
         getRequirementOptions(),
@@ -64,10 +78,28 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
               Openen in SharePoint ↗
             </a>
           ) : (
-            <span className="badge bg-amber-50 text-amber-800">Nog geen link naar SharePoint — vul die aan bij Gegevens wijzigen</span>
+            <span className="badge bg-amber-50 text-amber-800">Nog geen link naar SharePoint</span>
           )
         }
       />
+
+      {samengevoegd && (
+        <div role="status" className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+          Gekoppeld: de normeisen, processen en de kolom in de relatiematrix van het dubbele document staan nu bij dit document.
+        </div>
+      )}
+
+      {canEdit && !doc.sharePointItemId && mergeCandidates.length > 0 && (
+        <section className={`card mb-4 ${doc.webUrl ? "" : "border-amber-300 bg-amber-50/40"}`}>
+          <h2 className="mb-1">Staat dit document al in Documentbeheer?</h2>
+          <p className="mb-3 text-sm text-neutral-600">
+            {doc.webUrl ? "" : "Dit document heeft nog geen link (bijv. aangemaakt bij het inlezen van de relatiematrix). "}
+            Koppel het aan het bestaande document: de kruisjes in de relatiematrix, de normeisen en processen gaan daarheen, het bestaande document krijgt deze
+            kolom in de matrix en dit dubbele document verdwijnt.
+          </p>
+          <MergeDocumentForm source={doc} docs={mergeCandidates} compact />
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card text-sm">
@@ -226,7 +258,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
                   <input name="title" required defaultValue={doc.title} className="input" />
                 </Field>
                 <Field label="Link naar SharePoint" className="sm:col-span-2">
-                  <input name="webUrl" type="url" required pattern="https://.*" defaultValue={doc.webUrl} className="input" />
+                  <input name="webUrl" type="url" pattern="https://.*" defaultValue={doc.webUrl} className="input" placeholder="https://…sharepoint.com/…" />
                 </Field>
                 <Field label="Status">
                   <input name="status" defaultValue={doc.status ?? ""} className="input" />

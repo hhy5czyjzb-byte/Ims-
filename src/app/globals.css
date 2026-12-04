@@ -698,6 +698,43 @@ a.rm-rot:hover {
   font-weight: 700;
   color: #1a1a1a;
 }
+/* Bewerkmodus: vakjes zichtbaar klikbaar, aangeklikte kolom/regel gemarkeerd, kolommen zonder link geel. */
+.rm-editing .rm-cell button:hover {
+  background: rgb(200 16 46 / 0.08);
+}
+.rm-table thead tr:first-child th.rm-nolink {
+  box-shadow: inset 0 -5px 0 #f59e0b;
+}
+.rm-table thead tr:first-child th.rm-selected {
+  background: #1f2937;
+}
+.rm-table th.rm-selected,
+.rm-table tr.rm-selected-row td.rm-sticky {
+  box-shadow: inset 0 0 0 2px #1f2937;
+}
+.rm-panel {
+  position: fixed;
+  right: 1rem;
+  top: 5rem;
+  z-index: 40;
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 6rem);
+  overflow: auto;
+  border: 1px solid #d4d4d4;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 1rem;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+@media (max-width: 767px) {
+  .rm-panel {
+    top: auto;
+    bottom: 0.5rem;
+    right: 0.5rem;
+    width: calc(100vw - 1rem);
+    max-height: 70vh;
+  }
+}
 @media print {
   .rm-wrap {
     overflow: visible;

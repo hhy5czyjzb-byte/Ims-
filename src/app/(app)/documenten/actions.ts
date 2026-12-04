@@ -25,6 +25,11 @@ const manualSchema = z.object({
   revisionDate: optionalDate,
 });
 
+/** Bij wijzigen mag de link nog leeg zijn (documenten uit de relatiematrix hebben er nog geen). */
+const updateSchema = manualSchema.extend({
+  webUrl: z.union([z.literal(""), z.url({ protocol: /^https$/, error: "Gebruik een https-link naar SharePoint" })]).default(""),
+});
+
 export async function createManualDocument(formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("documents.edit");
@@ -42,7 +47,7 @@ export async function updateManualDocument(id: string, formData: FormData): Prom
     const existing = await prisma.document.findUnique({ where: { id } });
     if (!existing) throw new UserError("Document niet gevonden.");
     if (existing.sharePointItemId) throw new UserError("Metadata van gesynchroniseerde documenten wijzig je in SharePoint.");
-    const data = parseForm(manualSchema, formData);
+    const data = parseForm(updateSchema, formData);
     await prisma.document.update({ where: { id }, data });
     await logAudit({
       user,
@@ -160,5 +165,80 @@ export async function syncSharePoint(): Promise<ActionResult> {
     });
     revalidatePath("/documenten");
     redirect(`/documenten?sync=${created}-${updated}-${removed.count}`);
+  });
+}
+
+const mergeSchema = z.object({ targetId: z.string().min(1, "Kies het document om aan te koppelen"), back: z.string().max(500).optional() });
+
+/**
+ * Een document (bijv. een kolom uit de relatiematrix zonder link) samenvoegen met een document dat al in Documentbeheer
+ * staat: alle koppelingen (normeisen, processen, processtappen, wettelijke eisen) gaan naar het bestaande document, dat
+ * ook de plek in de relatiematrix en het documentnummer overneemt als het die zelf nog niet heeft. Daarna verdwijnt het
+ * dubbele document. Een document uit de SharePoint-synchronisatie kan niet verdwijnen (dat komt bij de volgende sync terug).
+ */
+export async function mergeDocument(sourceId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("documents.edit");
+    const { targetId, back } = parseForm(mergeSchema, formData);
+    if (targetId === sourceId) throw new UserError("Kies een ander document.");
+    const include = {
+      requirements: { select: { id: true } },
+      processes: { select: { id: true } },
+      processSteps: { select: { id: true } },
+      legalRequirements: { select: { id: true } },
+    } as const;
+    const [source, target] = await Promise.all([
+      prisma.document.findUnique({ where: { id: sourceId }, include }),
+      prisma.document.findUnique({ where: { id: targetId }, include }),
+    ]);
+    if (!source || !target) throw new UserError("Document niet gevonden. Ververs de pagina.");
+    if (source.sharePointItemId)
+      throw new UserError("Dit document komt uit SharePoint en kan niet in een ander document opgaan. Koppel het andere document hieraan.");
+    const ids = (k: keyof typeof include) => source[k].map((x) => ({ id: x.id }));
+    const takeColumn = target.matrixOrder === null && source.matrixOrder !== null;
+    const data = {
+      requirements: { connect: ids("requirements") },
+      processes: { connect: ids("processes") },
+      processSteps: { connect: ids("processSteps") },
+      legalRequirements: { connect: ids("legalRequirements") },
+      ...(takeColumn ? { handbookSectionId: source.handbookSectionId, matrixOrder: source.matrixOrder } : {}),
+      ...(!target.documentNumber && source.documentNumber ? { documentNumber: source.documentNumber } : {}),
+      ...(!target.webUrl && source.webUrl ? { webUrl: source.webUrl } : {}),
+    };
+    await prisma.$transaction([prisma.document.update({ where: { id: targetId }, data }), prisma.document.delete({ where: { id: sourceId } })]);
+    const label = (d: { documentNumber: string | null; title: string }) => (d.documentNumber ? `${d.documentNumber} ${d.title}` : d.title);
+    const moved = {
+      requirements: source.requirements.length,
+      processes: source.processes.length,
+      processSteps: source.processSteps.length,
+      legalRequirements: source.legalRequirements.length,
+    };
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Document",
+      entityId: targetId,
+      summary: `Document "${label(source)}" samengevoegd met "${label(target)}"`,
+      details: {
+        mergedFrom: { id: sourceId, title: source.title, documentNumber: source.documentNumber },
+        moved,
+        changes: [
+          ...(takeColumn ? [{ field: "matrixOrder", label: "Kolom in de relatiematrix", from: "geen", to: "overgenomen" }] : []),
+          ...("documentNumber" in data ? [{ field: "documentNumber", label: "Documentnummer", from: "", to: source.documentNumber }] : []),
+        ],
+      },
+    });
+    await logAudit({
+      user,
+      action: "DELETE",
+      entityType: "Document",
+      entityId: sourceId,
+      summary: `Documentverwijzing "${label(source)}" opgegaan in "${label(target)}"`,
+    });
+    revalidatePath("/documenten", "layout");
+    revalidatePath("/normen", "layout");
+    revalidatePath("/processen", "layout");
+    revalidatePath("/wetgeving", "layout");
+    redirect(back && back.startsWith("/") && !back.startsWith("//") ? back.replace("{id}", targetId) : `/documenten/${targetId}?samengevoegd=1`);
   });
 }

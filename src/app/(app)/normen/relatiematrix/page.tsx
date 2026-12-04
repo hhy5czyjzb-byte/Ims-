@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
@@ -10,15 +11,28 @@ import { PageHeader } from "@/components/page-header";
 import { NormenNav } from "../normen-nav";
 import { CellToggle } from "./cell-toggle";
 import { RelationImport } from "./relation-import";
+import { AddColumnForms, ChapterPanel, ColumnPanel, NewPanel, RequirementPanel } from "./edit-panel";
 
 export const metadata = { title: "Relatiematrix" };
 
-type SP = { norm?: string; ingelezen?: string; leeg?: string; compact?: string };
+type SP = {
+  norm?: string;
+  ingelezen?: string;
+  leeg?: string;
+  compact?: string;
+  bewerken?: string;
+  kolom?: string;
+  hoofdstuk?: string;
+  eis?: string;
+  nieuw?: string;
+};
 
 export default async function RelationMatrixPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const canEdit = can(user, "norms.edit");
+  // Bewerkmodus (knop "Matrix bewerken"): vakjes aanklikken en kolommen, hoofdstukken en regels wijzigen in een paneel.
+  const editing = canEdit && sp.bewerken === "1";
 
   const norms = await prisma.norm.findMany({
     where: { active: true },
@@ -29,7 +43,7 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
   const withLinks = new Map(linkedCounts.map((c) => [c.normId, c._count._all]));
   const norm = norms.find((n) => n.id === sp.norm) ?? norms.find((n) => withLinks.has(n.id)) ?? norms[0];
 
-  const docSelect = { id: true, title: true, documentNumber: true, handbookSectionId: true, matrixOrder: true, webUrl: true } as const;
+  const docSelect = { id: true, title: true, documentNumber: true, handbookSectionId: true, matrixOrder: true, webUrl: true, sharePointItemId: true } as const;
   const [requirements, sections, layoutDocs, linkedDocs] = norm
     ? await Promise.all([
         prisma.normRequirement.findMany({
@@ -79,9 +93,67 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
   const imported = sp.ingelezen?.split("-").map(Number);
   const href = (extra: Partial<SP>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ norm: norm?.id, leeg: sp.leeg, compact: sp.compact, ...extra })) if (v) p.set(k, v);
+    for (const [k, v] of Object.entries({ norm: norm?.id, leeg: sp.leeg, compact: sp.compact, bewerken: editing ? "1" : undefined, ...extra }))
+      if (v) p.set(k, v);
     return `/normen/relatiematrix?${p.toString()}`;
   };
+  const closeHref = href({});
+
+  // Gegevens voor het bewerkpaneel.
+  const allDocs = editing ? await prisma.document.findMany({ select: docSelect }) : [];
+  const allSectionsSorted = [...sections].sort((a, b) => a.sortOrder - b.sortOrder || a.number.localeCompare(b.number, "nl", { numeric: true }));
+  const placeOptions = [
+    { value: "", label: "Vóór de hoofdstukken" },
+    ...allSectionsSorted.map((x) => ({ value: x.id, label: `${x.number} ${x.title}`.trim() })),
+    { value: "-", label: "— Geen kolom in de matrix" },
+  ];
+  const unplaced = allDocs
+    .filter((d) => d.matrixOrder === null)
+    .map((d) => ({ value: d.id, label: documentLabel(d) + (d.webUrl ? "" : " (nog geen link)") }))
+    .sort((a, b) => a.label.localeCompare(b.label, "nl", { numeric: true }));
+  const panelDoc = editing && sp.kolom ? allDocs.find((d) => d.id === sp.kolom) : undefined;
+  const panelSection = editing && sp.hoofdstuk ? sections.find((x) => x.id === sp.hoofdstuk) : undefined;
+  const panelReq = editing && sp.eis ? rows.find((r) => r.id === sp.eis) : undefined;
+  const siblingsOf = (d: { handbookSectionId: string | null; matrixOrder: number | null }) =>
+    layout.filter((c) => c.kind === "document" && c.doc.handbookSectionId === d.handbookSectionId && c.doc.matrixOrder !== null);
+  let panel: ReactNode = null;
+  if (norm && panelDoc) {
+    const sib = siblingsOf(panelDoc);
+    const idx = sib.findIndex((c) => c.kind === "document" && c.doc.id === panelDoc.id);
+    panel = (
+      <ColumnPanel
+        doc={panelDoc}
+        docs={allDocs}
+        placeOptions={placeOptions}
+        close={closeHref}
+        back={`${closeHref}&kolom={id}`}
+        first={idx <= 0}
+        last={idx < 0 || idx === sib.length - 1}
+      />
+    );
+  } else if (norm && panelSection) {
+    const idx = allSectionsSorted.findIndex((x) => x.id === panelSection.id);
+    panel = (
+      <ChapterPanel
+        section={panelSection}
+        close={closeHref}
+        first={idx <= 0}
+        last={idx === allSectionsSorted.length - 1}
+        addDocument={<AddColumnForms sectionId={panelSection.id} placeOptions={placeOptions} unplaced={unplaced} />}
+      />
+    );
+  } else if (norm && panelReq) {
+    panel = (
+      <RequirementPanel
+        req={{ id: panelReq.id, clause: panelReq.clause, title: panelReq.title, childCount: panelReq._count.children, documentCount: docsPerReq(panelReq.id) }}
+        normId={norm.id}
+        normCode={norm.code}
+        close={closeHref}
+      />
+    );
+  } else if (norm && editing && (sp.nieuw === "kolom" || sp.nieuw === "hoofdstuk" || sp.nieuw === "regel")) {
+    panel = <NewPanel kind={sp.nieuw} close={closeHref} normId={norm.id} placeOptions={placeOptions} unplaced={unplaced} />;
+  }
   const withoutLink = docColumns.filter((d) => !d.webUrl).length;
 
   return (
@@ -92,9 +164,20 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
         description="Per norm welke documenten van het handboek elke normeis afdekken, zoals de relatietabellen in het handboek (bijv. de relatiematrix SVMS-007). Een kruisje is een koppeling tussen document en normeis en telt mee in de normdekking."
         actions={
           canEdit ? (
-            <Link href="/normen/relatiematrix/indeling" className="btn-secondary">
-              Handboekindeling (kolommen)
-            </Link>
+            <>
+              {editing ? (
+                <Link href={href({ bewerken: undefined })} className="btn">
+                  ✓ Klaar met bewerken
+                </Link>
+              ) : (
+                <Link href={href({ bewerken: "1" })} className="btn">
+                  ✎ Matrix bewerken
+                </Link>
+              )}
+              <Link href="/normen/relatiematrix/indeling" className="btn-secondary">
+                Handboekindeling (lijst)
+              </Link>
+            </>
           ) : undefined
         }
       />
@@ -182,7 +265,29 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
             </p>
           )}
 
-          <div className="rm-wrap">
+          {editing && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-brand-red/40 bg-red-50/50 px-3 py-2 text-sm print:hidden">
+              <strong>Bewerken:</strong>
+              <span className="text-neutral-700">
+                klik op een vakje voor een kruisje, op een kolomkop om het document te wijzigen of aan een bestaand document te koppelen, op een grijze kolom
+                voor het hoofdstuk en op een regel voor de normeis. Alles wordt direct opgeslagen.
+              </span>
+              <span className="ml-auto flex flex-wrap gap-2">
+                <Link href={href({ nieuw: "kolom" })} className="btn-secondary px-2 py-1 text-xs no-underline">
+                  + Kolom
+                </Link>
+                <Link href={href({ nieuw: "hoofdstuk" })} className="btn-secondary px-2 py-1 text-xs no-underline">
+                  + Hoofdstuk
+                </Link>
+                <Link href={href({ nieuw: "regel" })} className="btn-secondary px-2 py-1 text-xs no-underline">
+                  + Regel
+                </Link>
+              </span>
+            </div>
+          )}
+          {panel}
+
+          <div className={`rm-wrap ${editing ? "rm-editing" : ""}`}>
             <table className="rm-table" data-export-name={`Relatiematrix ${norm.code}`}>
               <thead>
                 <tr>
@@ -195,12 +300,30 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                   </th>
                   {layout.map((c) =>
                     c.kind === "chapter" ? (
-                      <th key={`s-${c.section?.id ?? "rest"}`} className="rm-head rm-chapter-col" title={`${c.number ?? ""} ${c.title}`.trim()}>
-                        <span className="rm-rot font-bold">{c.title}</span>
+                      <th
+                        key={`s-${c.section?.id ?? "rest"}`}
+                        className={`rm-head rm-chapter-col ${c.section && c.section.id === panelSection?.id ? "rm-selected" : ""}`}
+                        title={editing && c.section ? "Klik om het hoofdstuk te wijzigen" : `${c.number ?? ""} ${c.title}`.trim()}
+                      >
+                        {editing && c.section ? (
+                          <Link href={href({ hoofdstuk: c.section.id })} className="rm-rot font-bold">
+                            {c.title}
+                          </Link>
+                        ) : (
+                          <span className="rm-rot font-bold">{c.title}</span>
+                        )}
                       </th>
                     ) : (
-                      <th key={c.doc.id} className="rm-head" title={documentLabel(c.doc)}>
-                        <Link href={`/documenten/${c.doc.id}`} className="rm-rot">
+                      <th
+                        key={c.doc.id}
+                        className={`rm-head ${c.doc.id === panelDoc?.id ? "rm-selected" : ""} ${editing && !c.doc.webUrl ? "rm-nolink" : ""}`}
+                        title={
+                          editing
+                            ? `${documentLabel(c.doc)} — klik om te wijzigen of te koppelen${c.doc.webUrl ? "" : " (nog geen link)"}`
+                            : documentLabel(c.doc)
+                        }
+                      >
+                        <Link href={editing ? href({ kolom: c.doc.id }) : `/documenten/${c.doc.id}`} className="rm-rot">
                           {c.doc.title}
                         </Link>
                       </th>
@@ -229,10 +352,10 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                   const inheritedNa = notApplicable && !r.notApplicable;
                   const leafWithout = r._count.children === 0 && !notApplicable && docsPerReq(r.id) === 0;
                   return (
-                    <tr key={r.id} className={top ? "rm-top" : notApplicable ? "rm-na" : ""}>
+                    <tr key={r.id} className={`${top ? "rm-top" : notApplicable ? "rm-na" : ""} ${r.id === panelReq?.id ? "rm-selected-row" : ""}`}>
                       <td className={`rm-sticky rm-clause ${depth >= 2 ? "text-right" : ""}`}>{r.clause}</td>
                       <td className="rm-sticky rm-title" title={r.notApplicableReason ?? undefined}>
-                        <Link href={`/normen/${norm.id}/eisen/${r.id}`}>{r.title}</Link>
+                        <Link href={editing ? href({ eis: r.id }) : `/normen/${norm.id}/eisen/${r.id}`}>{r.title}</Link>
                         {leafWithout && !top && (
                           <span className="ml-1 text-brand-red-dark print:hidden" title="Nog geen document">
                             ●
@@ -240,7 +363,7 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                         )}
                       </td>
                       <td className="rm-na-col">
-                        {top ? null : canEdit && !inheritedNa ? (
+                        {top ? null : editing && !inheritedNa ? (
                           <CellToggle requirementId={r.id} on={r.notApplicable} label={`${r.clause} niet van toepassing`} notApplicable />
                         ) : notApplicable ? (
                           <span className="rm-mark">x</span>
@@ -251,7 +374,7 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
                         const on = linked.has(`${c.doc.id}:${r.id}`);
                         return (
                           <td key={c.doc.id}>
-                            {canEdit && !top ? (
+                            {editing && !top ? (
                               <CellToggle documentId={c.doc.id} requirementId={r.id} on={on} label={`${r.clause} × ${documentLabel(c.doc)}`} />
                             ) : on ? (
                               <span className="rm-mark">x</span>
@@ -266,7 +389,11 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
             </table>
           </div>
           <p className="mt-2 text-xs text-neutral-500 print:hidden">
-            {canEdit ? "Klik op een vakje om een kruisje te zetten of weg te halen; het wordt direct opgeslagen. " : ""}
+            {editing
+              ? "Klik op een vakje om een kruisje te zetten of weg te halen; het wordt direct opgeslagen. Oranje streep onder een kolomkop = document nog zonder link naar SharePoint (klik erop om het aan een bestaand document te koppelen). "
+              : canEdit
+                ? "Kruisjes zetten, kolommen en regels wijzigen: knop Matrix bewerken. "
+                : ""}
             Een kruisje is dezelfde koppeling als bij het document (Koppelingen wijzigen) en bij de normeis. ● = nog geen document. Normeisen en documenten
             openen met een klik.
           </p>
