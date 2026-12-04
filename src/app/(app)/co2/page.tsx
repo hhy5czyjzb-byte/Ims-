@@ -62,7 +62,7 @@ export default async function Co2Page({ searchParams }: { searchParams: Promise<
         description="Footprint per scope op basis van het vastgelegde energie- en brandstofverbruik en de emissiefactoren die golden in de verbruiksperiode."
         actions={
           <>
-            {can(user.role, "co2.manage") && (
+            {can(user, "co2.manage") && (
               <Link href="/co2/import" className="btn-secondary">
                 Verbruik importeren
               </Link>
@@ -106,7 +106,7 @@ export default async function Co2Page({ searchParams }: { searchParams: Promise<
       {fp.rows.length === 0 ? (
         <EmptyState>
           Nog geen verbruik vastgelegd voor {fp.range.label}. <Link href="/co2/verbruik">Verbruik invoeren</Link>
-          {can(user.role, "co2.manage") && (
+          {can(user, "co2.manage") && (
             <>
               {" "}
               of <Link href="/co2/import">importeren uit Excel</Link>

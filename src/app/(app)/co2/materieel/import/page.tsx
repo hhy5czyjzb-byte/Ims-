@@ -9,7 +9,7 @@ export const metadata = { title: "Voertuigenlijst inlezen" };
 
 export default async function VehicleImportPage() {
   const user = await requireUser();
-  if (!can(user.role, "co2.manage")) {
+  if (!can(user, "co2.manage")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

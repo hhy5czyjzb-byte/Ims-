@@ -15,7 +15,7 @@ export const metadata = { title: "Bedrijfsonderdelen" };
 
 export default async function DisciplinesPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
+  const canEdit = can(user, "masterdata.edit");
   const disciplines = await prisma.discipline.findMany({
     orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
     include: { _count: { select: { actions: true, risks: true, legalRequirements: true, environmentalAspects: true, reports: true, processes: true } } },

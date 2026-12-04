@@ -266,7 +266,7 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
               requirementGroups={requirementGroups}
               submitLabel="Opslaan"
             />
-            {can(user.role, "actions.editAny") && (
+            {can(user, "actions.editAny") && (
               <Form action={deleteAction.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
                 <SubmitButton variant="link" confirm="Actie definitief verwijderen? Overweeg liever de status 'Vervallen'.">
                   Actie verwijderen

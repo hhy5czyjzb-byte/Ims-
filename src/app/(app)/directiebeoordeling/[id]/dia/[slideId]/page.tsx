@@ -22,7 +22,7 @@ export default async function SlidePage({ params }: { params: Promise<{ id: stri
   const prev = review.slides[index - 1];
   const next = review.slides[index + 1];
   const base = `/directiebeoordeling/${id}`;
-  const canEdit = can(user.role, "review.edit") && review.status !== "APPROVED";
+  const canEdit = can(user, "review.edit") && review.status !== "APPROVED";
   const images = canEdit ? await prisma.reviewImage.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, role: true, name: true } }) : [];
 
   return (

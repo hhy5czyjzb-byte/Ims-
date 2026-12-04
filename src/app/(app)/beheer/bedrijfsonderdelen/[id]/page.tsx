@@ -15,7 +15,7 @@ export const metadata = { title: "Bedrijfsonderdeel" };
 export default async function DisciplinePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
+  const canEdit = can(user, "masterdata.edit");
   const d = await prisma.discipline.findUnique({
     where: { id },
     include: {

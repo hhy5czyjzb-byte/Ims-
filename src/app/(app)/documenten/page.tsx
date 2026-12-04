@@ -16,7 +16,7 @@ export const metadata = { title: "Documentbeheer" };
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ q?: string; filter?: string; sync?: string }> }) {
   const user = await requireUser();
   const { q, filter, sync } = await searchParams;
-  const canEdit = can(user.role, "documents.edit");
+  const canEdit = can(user, "documents.edit");
 
   const soon = new Date(Date.now() + 30 * 86_400_000);
   const where: Prisma.DocumentWhereInput = {

@@ -9,7 +9,7 @@ export const metadata = { title: "Importeren milieuaspecten" };
 
 export default async function AspectImportPage() {
   const user = await requireUser();
-  if (!can(user.role, "aspects.edit")) {
+  if (!can(user, "aspects.edit")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

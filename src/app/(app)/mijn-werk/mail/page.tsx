@@ -14,10 +14,16 @@ export const metadata = { title: "Voorbeeld herinneringsmail" };
 export default async function ReminderPreviewPage({ searchParams }: { searchParams: Promise<{ persoon?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  let person: { id: string; name: string; role: Role; email: string } = { id: user.id, name: user.name, role: user.role, email: user.email };
+  let person: { id: string; name: string; role: Role; email: string; customRoleId: string | null } = {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    email: user.email,
+    customRoleId: user.customRoleId,
+  };
   if (sp.persoon && sp.persoon !== user.id) {
-    if (!can(user.role, "mywork.others")) redirect("/geen-toegang");
-    const other = await prisma.user.findUnique({ where: { id: sp.persoon }, select: { id: true, name: true, role: true, email: true } });
+    if (!can(user, "mywork.others")) redirect("/geen-toegang");
+    const other = await prisma.user.findUnique({ where: { id: sp.persoon }, select: { id: true, name: true, role: true, email: true, customRoleId: true } });
     if (other) person = other;
   }
   const [mail, settings, prefs] = await Promise.all([

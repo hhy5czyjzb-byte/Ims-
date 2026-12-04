@@ -236,7 +236,7 @@ export default async function RiskDetailPage({ params }: { params: Promise<{ id:
             </tbody>
           </table>
         )}
-        {can(user.role, "actions.create") && (
+        {can(user, "actions.create") && (
           <Form
             resetOnSuccess
             action={createRiskAction.bind(null, id)}
@@ -275,7 +275,7 @@ export default async function RiskDetailPage({ params }: { params: Promise<{ id:
               requirementGroups={requirementGroups}
               submitLabel="Opslaan"
             />
-            {can(user.role, "risks.editAny") && (
+            {can(user, "risks.editAny") && (
               <Form action={deleteRisk.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
                 <SubmitButton
                   variant="link"

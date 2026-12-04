@@ -189,7 +189,7 @@ export async function setLocationAuditStatus(id: string, status: AuditStatus): P
     const user = await requireUser();
     const audit = await prisma.locationAudit.findUnique({ where: { id }, include: { answers: { include: { _count: { select: { actions: true } } } } } });
     if (!audit) throw new UserError("Audit niet gevonden.");
-    const isQhse = can(user.role, "legal.edit");
+    const isQhse = can(user, "legal.edit");
     const isAuditor = audit.auditorId === user.id;
     // Auditor mag starten en afronden; heropenen, annuleren en terugzetten alleen QHSE.
     const allowed =
@@ -283,7 +283,7 @@ export async function createLocationAuditAction(auditId: string, formData: FormD
   return safeAction(async () => {
     const user = await requirePermission("actions.create");
     const audit = await loadAudit(auditId);
-    if (!can(user.role, "legal.edit") && audit.auditorId !== user.id) throw new UserError("Alleen QHSE of de auditor kan hier acties aanmaken.");
+    if (!can(user, "legal.edit") && audit.auditorId !== user.id) throw new UserError("Alleen QHSE of de auditor kan hier acties aanmaken.");
     const { answerId, ...data } = parseForm(actionSchema, formData);
     const answer = await prisma.locationAuditAnswer.findFirst({ where: { id: answerId, auditId } });
     if (!answer) throw new UserError("Vraag niet gevonden.");

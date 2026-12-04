@@ -49,8 +49,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   if (viewed)
     await logAudit({ user, action: "VIEW", entityType: "Co2ReportVersion", entityId: viewed.id, summary: `Vastgesteld CO2-jaarverslag ${year} bekeken` });
   // Een vastgestelde versie is alleen-lezen.
-  const canEdit = !viewed && can(user.role, "co2.manage");
-  const canApprove = !viewed && can(user.role, "co2report.approve");
+  const canEdit = !viewed && can(user, "co2.manage");
+  const canApprove = !viewed && can(user, "co2report.approve");
   const { inv, progress, plan, texts, fleetManual, fleetVehicles, img, figs } = data;
   const years = progress.map((p) => p.year);
   const fuel = fuelSummary(
@@ -152,7 +152,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
             </strong>{" "}
             Deze versie is bevroren: cijfers, grafieken, teksten en foto&apos;s blijven zoals bij de vaststelling (bewijs) en kunnen niet meer worden gewijzigd.
             {viewed.note && <div className="mt-1 text-xs">Opmerking: {richToPlain(viewed.note)}</div>}
-            {can(user.role, "co2.manage") && (
+            {can(user, "co2.manage") && (
               <div className="mt-2">
                 <Link href={`/co2/rapportage?jaar=${year}&concept=1`} className="btn-secondary">
                   Concept {year} bekijken en bewerken →

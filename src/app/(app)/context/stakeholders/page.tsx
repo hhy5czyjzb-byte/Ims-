@@ -27,7 +27,7 @@ const influenceClass = (v: string | null) =>
 
 export default async function StakeholdersPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "context.edit");
+  const canEdit = can(user, "context.edit");
   const [stakeholders, obligations, legal] = await Promise.all([
     prisma.stakeholder.findMany({
       orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { name: "asc" }],

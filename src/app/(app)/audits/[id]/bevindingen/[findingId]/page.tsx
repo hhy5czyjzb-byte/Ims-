@@ -52,7 +52,7 @@ export default async function FindingPage({
   if (!finding) notFound();
   await logAudit({ user, action: "VIEW", entityType: "AuditFinding", entityId: findingId });
 
-  const canEdit = can(user.role, "audits.edit");
+  const canEdit = can(user, "audits.edit");
   const code = findingCode(finding.audit.number, finding.number);
   const late = finding.status === "OPEN" && isOverdue(finding.dueDate);
   const closeProblems = findingCloseProblems(finding);
@@ -245,7 +245,7 @@ export default async function FindingPage({
             ))}
           </ul>
         )}
-        {can(user.role, "actions.create") && finding.status === "OPEN" && (
+        {can(user, "actions.create") && finding.status === "OPEN" && (
           <Form
             resetOnSuccess
             action={createFindingAction.bind(null, id, findingId)}

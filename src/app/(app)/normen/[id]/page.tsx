@@ -44,7 +44,7 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
   if (!norm) notFound();
   await logAudit({ user, action: "VIEW", entityType: "Norm", entityId: id });
 
-  const canEdit = can(user.role, "norms.edit");
+  const canEdit = can(user, "norms.edit");
   const rows = flattenTree(norm.requirements);
   const parentOptions = rows.map((r) => ({ value: r.id, label: `${"  ".repeat(r.depth)}${r.clause} ${r.title}` }));
 

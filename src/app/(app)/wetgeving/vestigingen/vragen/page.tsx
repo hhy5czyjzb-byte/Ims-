@@ -17,7 +17,7 @@ export const metadata = { title: "Auditvragen" };
 export default async function QuestionsPage({ searchParams }: { searchParams: Promise<{ wijzig?: string }> }) {
   const user = await requireUser();
   const { wijzig } = await searchParams;
-  const canEdit = can(user.role, "legal.edit");
+  const canEdit = can(user, "legal.edit");
   const [questions, legal] = await Promise.all([
     prisma.complianceQuestion.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

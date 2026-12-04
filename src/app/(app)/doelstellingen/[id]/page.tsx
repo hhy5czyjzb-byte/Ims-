@@ -50,10 +50,10 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
   });
   if (!o) notFound();
   await logAudit({ user, action: "VIEW", entityType: "Objective", entityId: id });
-  const canEdit = can(user.role, "objectives.edit");
+  const canEdit = can(user, "objectives.edit");
   const canReview = canReviewObjective(user, o);
   const lookups = canEdit ? await getObjectiveLookups() : null;
-  const users = can(user.role, "actions.create")
+  const users = can(user, "actions.create")
     ? await prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })
     : [];
 
@@ -285,7 +285,7 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
             </tbody>
           </table>
         )}
-        {can(user.role, "actions.create") && (
+        {can(user, "actions.create") && (
           <Form resetOnSuccess action={createObjectiveAction.bind(null, o.id)} className="grid gap-3 sm:grid-cols-4">
             <Field label="Nieuwe actie" className="sm:col-span-2">
               <input name="title" required maxLength={300} className="input" />

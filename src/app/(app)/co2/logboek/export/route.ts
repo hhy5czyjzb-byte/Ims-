@@ -10,7 +10,7 @@ import { formatDateTime } from "@/lib/format";
 /** Export van de CO2-audit trail (zelfde filters als het logboek). */
 export async function GET(request: Request) {
   const user = await requireUser();
-  if (!can(user.role, "auditlog.view") && !can(user.role, "co2.manage")) return new Response("Geen toegang", { status: 403 });
+  if (!can(user, "auditlog.view") && !can(user, "co2.manage")) return new Response("Geen toegang", { status: 403 });
   const sp = Object.fromEntries(new URL(request.url).searchParams) as Co2AuditSearch;
   const rows = await prisma.auditLog.findMany({
     where: await co2AuditWhere(sp),

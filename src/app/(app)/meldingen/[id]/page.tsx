@@ -58,7 +58,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   await logAudit({ user, action: "VIEW", entityType: "Report", entityId: id });
 
   const editable = canEditReport(user, r);
-  const manage = can(user.role, "reports.manage");
+  const manage = can(user, "reports.manage");
   const code = reportDisplayCode(r);
   const problems = reportCloseProblems(r);
   const safety = SAFETY_TYPES.includes(r.type);
@@ -278,7 +278,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
             </tbody>
           </table>
         )}
-        {editable && can(user.role, "actions.create") && lookups && r.status !== "CLOSED" && r.status !== "REJECTED" && (
+        {editable && can(user, "actions.create") && lookups && r.status !== "CLOSED" && r.status !== "REJECTED" && (
           <Disclosure compact summary="Actie toevoegen">
             <Form action={createReportAction.bind(null, id)} resetOnSuccess className="grid gap-3 md:grid-cols-4">
               <Field label="Actie" className="md:col-span-4">

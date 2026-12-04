@@ -59,7 +59,7 @@ export const SCORE_BAND_CLASS: Record<ScoreBand, string> = {
 /** Mag de gebruiker de checklist invullen? QHSE altijd (zolang niet afgerond/geannuleerd); anders alleen de aangewezen auditor. */
 export function canFillLocationAudit(user: { id: string; role: Role }, audit: { status: AuditStatus; auditorId: string | null }): boolean {
   if (audit.status === "COMPLETED" || audit.status === "CANCELLED") return false;
-  if (can(user.role, "legal.edit")) return true;
+  if (can(user, "legal.edit")) return true;
   return audit.auditorId === user.id;
 }
 

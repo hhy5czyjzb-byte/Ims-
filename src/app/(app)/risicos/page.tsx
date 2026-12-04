@@ -103,7 +103,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
         description="Risico- en kansenregister inclusief RI&E. Beoordeling met de 5×5-matrix (kans × effect), vóór en na maatregelen, met eigenaar en acties."
         actions={
           <>
-            {can(user.role, "risks.editAny") && (
+            {can(user, "risks.editAny") && (
               <Link href="/risicos/import" className="btn-secondary">
                 Importeren uit Excel
               </Link>
@@ -116,7 +116,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
       />
       <RiskCharts />
 
-      {can(user.role, "risks.create") && (
+      {can(user, "risks.create") && (
         <div className="mb-6">
           <Disclosure summary="Nieuw risico of nieuwe kans">
             <RiskForm

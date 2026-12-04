@@ -16,7 +16,7 @@ const MAX_IMAGE_BYTES = 3_000_000;
  */
 export async function GET() {
   const user = await requireUser();
-  if (!can(user.role, "co2.manage")) return new Response("Geen toegang", { status: 403 });
+  if (!can(user, "co2.manage")) return new Response("Geen toegang", { status: 403 });
   await migrateReportPhotos();
   const [texts, map] = await Promise.all([getReportTexts(), getReportImages()]);
   const inline = inlineImageIds(texts);

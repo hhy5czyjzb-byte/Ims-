@@ -45,7 +45,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   if (!review) notFound();
   await logAudit({ user, action: "VIEW", entityType: "ManagementReview", entityId: id });
   const approved = review.status === "APPROVED";
-  const canEdit = can(user.role, "review.edit") && !approved;
+  const canEdit = can(user, "review.edit") && !approved;
   const users = canEdit ? await prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
 
   // Besluiten en openstaande punten op de dia's (besluitenblokken en vinkvakken) → voorstel voor acties.
@@ -103,7 +103,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         <p className="mb-4 rounded border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-900">
           Deze directiebeoordeling is vastgesteld en blijft ongewijzigd als bewijs. Voor een nieuwe versie of het volgende jaar: maak een nieuwe
           directiebeoordeling op basis van deze (op het overzicht).
-          {can(user.role, "review.edit") && (
+          {can(user, "review.edit") && (
             <Form action={reopenReview.bind(null, review.id)} className="mt-2">
               <SubmitButton variant="link" confirm="Vaststelling intrekken en weer bewerkbaar maken?">
                 Vaststelling intrekken
@@ -112,7 +112,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
           )}
         </p>
       ) : (
-        can(user.role, "review.approve") && (
+        can(user, "review.approve") && (
           <Disclosure compact summary="Vaststellen door de directie">
             <Form action={approveReview.bind(null, review.id)} className="mt-2 flex flex-wrap items-end gap-3">
               <Field label="Datum vergadering">
@@ -294,7 +294,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             </tbody>
           </table>
         )}
-        {can(user.role, "review.edit") && (
+        {can(user, "review.edit") && (
           <>
             {openProposals.length > 0 && (
               <div className="mb-4">

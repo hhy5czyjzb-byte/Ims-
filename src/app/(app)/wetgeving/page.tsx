@@ -32,7 +32,7 @@ export const metadata = { title: "Wet- en regelgeving" };
 export default async function LegalRegisterPage({ searchParams }: { searchParams: Promise<LegalSearch> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canEdit = can(user.role, "legal.edit");
+  const canEdit = can(user, "legal.edit");
 
   const [reqs, allActive, lookups, linkOptions, themes, normList] = await Promise.all([
     prisma.legalRequirement.findMany({

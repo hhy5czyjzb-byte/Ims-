@@ -191,7 +191,7 @@ export async function updateReport(id: string, formData: FormData): Promise<Acti
     const { requirementIds, ...form } = parseForm(updateSchema, formData, ["requirementIds"]);
     const data = accidentFields(form);
     // Alleen QHSE wijst een behandelaar toe of wijzigt het eigen nummer.
-    const manage = can(user.role, "reports.manage");
+    const manage = can(user, "reports.manage");
     const guarded = manage ? data : { ...data, ownerId: report.ownerId, ownerText: report.ownerText, externalRef: report.externalRef };
     await prisma.report.update({
       where: { id },

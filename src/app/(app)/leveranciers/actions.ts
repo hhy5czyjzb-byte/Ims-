@@ -506,8 +506,8 @@ export async function createSupplierAction(id: string, formData: FormData): Prom
     const e = await prisma.supplierEvaluation.findUnique({ where: { id }, include: { supplier: true, round: true } });
     if (!e) throw new UserError("Beoordeling niet gevonden.");
     const mayFill = canFillSupplierEvaluation(user, { evaluatorId: e.evaluatorId, status: e.status, roundStatus: e.round.status });
-    if (!mayFill && !can(user.role, "suppliers.manage")) throw new UserError("Je hebt geen rechten voor deze handeling.");
-    if (e.status === "RELEASED" && !can(user.role, "suppliers.manage")) throw new UserError("Deze beoordeling is vrijgegeven.");
+    if (!mayFill && !can(user, "suppliers.manage")) throw new UserError("Je hebt geen rechten voor deze handeling.");
+    if (e.status === "RELEASED" && !can(user, "suppliers.manage")) throw new UserError("Deze beoordeling is vrijgegeven.");
     const data = parseForm(actionSchema, formData);
     const a = await prisma.action.create({
       data: {

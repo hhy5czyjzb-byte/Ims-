@@ -39,7 +39,7 @@ export async function getLastRun(): Promise<LastRun | null> {
   return parseLastRun(row?.value);
 }
 
-const PEOPLE_SELECT = { id: true, name: true, email: true, role: true, active: true, weeklyMail: true } as const;
+const PEOPLE_SELECT = { id: true, name: true, email: true, role: true, customRoleId: true, active: true, weeklyMail: true } as const;
 
 /** Werk van alle actieve gebruikers (behalve auditors), een paar tegelijk om de database niet te overbelasten. */
 export async function loadEveryonesWork(today: Date) {
@@ -62,7 +62,7 @@ export function overviewRows(people: { id: string; name: string }[], work: Map<s
 }
 
 /** De mail van één persoon (voorbeeld, testmail). QHSE krijgt het overzicht per persoon als dat aanstaat. */
-export async function reminderFor(person: { id: string; name: string; role: Role }, baseUrl: string, today = new Date()) {
+export async function reminderFor(person: { id: string; name: string; role: Role; customRoleId?: string | null }, baseUrl: string, today = new Date()) {
   const settings = await getReminderSettings();
   const items = await loadMyWork(person, today);
   let overview: OverviewRow[] | undefined;

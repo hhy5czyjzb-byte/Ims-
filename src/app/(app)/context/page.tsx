@@ -31,8 +31,8 @@ export default async function ContextPage({ searchParams }: { searchParams: Prom
   const user = await requireUser();
   const sp = await searchParams;
   const analysis = await getAnalysis(sp.versie);
-  const canEdit = can(user.role, "context.edit");
-  const canApprove = can(user.role, "context.approve");
+  const canEdit = can(user, "context.edit");
+  const canApprove = can(user, "context.approve");
 
   if (!analysis) {
     return (

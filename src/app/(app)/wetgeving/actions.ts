@@ -169,7 +169,7 @@ export async function recordAssessment(id: string, formData: FormData): Promise<
     if (wantsAction && !needsAction(data.status)) {
       throw new UserError("Een actie vanuit een toetsing kan alleen bij 'voldoet niet' of 'voldoet deels'.");
     }
-    if (wantsAction && !can(user.role, "actions.create")) throw new UserError("Je mag geen acties aanmaken.");
+    if (wantsAction && !can(user, "actions.create")) throw new UserError("Je mag geen acties aanmaken.");
 
     const nextReviewDate = data.nextReviewDate ?? (data.status === "NOT_APPLICABLE" ? null : addMonths(data.date, req.reviewIntervalMonths));
     // De toetsing bepaalt de actuele status en de volgende toetsing, tenzij er al een nieuwere toetsing in de app is

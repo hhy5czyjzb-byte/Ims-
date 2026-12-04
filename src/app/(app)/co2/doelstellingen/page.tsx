@@ -32,7 +32,7 @@ export default async function TargetsPage() {
         description="Reductiedoelstellingen met voortgang ten opzichte van het basisjaar, en de maatregelen om ze te halen."
       />
       <Co2Nav />
-      {can(user.role, "co2.manage") && (
+      {can(user, "co2.manage") && (
         <div className="mb-6">
           <Disclosure summary="Doelstelling toevoegen" open={targets.length === 0}>
             <TargetForm formAction={createTarget} disciplines={lookups.disciplines} submitLabel="Opslaan" />

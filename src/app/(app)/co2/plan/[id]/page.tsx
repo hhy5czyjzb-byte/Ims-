@@ -18,7 +18,7 @@ export default async function MeasurePage({ params }: { params: Promise<{ id: st
   const action = await prisma.action.findUnique({ where: { id }, include: { co2Measure: true } });
   if (!action) notFound();
   await logAudit({ user, action: "VIEW", entityType: "Action", entityId: id });
-  const canEdit = can(user.role, "co2.manage");
+  const canEdit = can(user, "co2.manage");
   const lookups = canEdit ? await getMeasureLookups() : null;
   return (
     <>

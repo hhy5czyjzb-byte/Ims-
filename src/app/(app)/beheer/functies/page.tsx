@@ -14,7 +14,7 @@ export const metadata = { title: "Functies" };
 
 export default async function FunctionsPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
+  const canEdit = can(user, "masterdata.edit");
   const functions = await prisma.jobFunction.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { raciAssignments: true, users: true } } } });
   return (
     <>

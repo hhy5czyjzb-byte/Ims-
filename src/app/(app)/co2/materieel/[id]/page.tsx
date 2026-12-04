@@ -21,7 +21,7 @@ export default async function VehiclePage({ params }: { params: Promise<{ id: st
   const v = await prisma.equipment.findUnique({ where: { id }, include: { _count: { select: { consumptions: true } } } });
   if (!v) notFound();
   await logAudit({ user, action: "VIEW", entityType: "Equipment", entityId: id, summary: `Voertuig "${v.name}" bekeken` });
-  const canManage = can(user.role, "co2.manage");
+  const canManage = can(user, "co2.manage");
   const [carriers, lookups, history] = await Promise.all([
     prisma.energyCarrier.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     getLookups(),

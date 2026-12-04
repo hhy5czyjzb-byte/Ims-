@@ -9,7 +9,7 @@ export const metadata = { title: "Acties importeren" };
 
 export default async function ActionImportPage() {
   const user = await requireUser();
-  if (!can(user.role, "actions.editAny")) {
+  if (!can(user, "actions.editAny")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

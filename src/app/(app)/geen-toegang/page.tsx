@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { ROLE_LABEL } from "@/lib/labels";
 import { MODULES } from "@/lib/rbac-config";
 
 export const metadata = { title: "Geen toegang" };
@@ -21,8 +20,8 @@ export default async function NoAccessPage({ searchParams }: { searchParams: Pro
         ) : (
           <>Je rol heeft geen rechten voor deze pagina.</>
         )}{" "}
-        Je bent ingelogd als {user.name} ({ROLE_LABEL[user.role]}). Denk je dat je hier wel bij moet kunnen? Neem contact op met QHSE; die stelt de rechten per
-        rol in onder Stamgegevens → Rollen en rechten.
+        Je bent ingelogd als {user.name} ({user.roleLabel}). Denk je dat je hier wel bij moet kunnen? Neem contact op met QHSE; die stelt de rechten per rol in
+        onder Stamgegevens → Rollen en rechten.
       </p>
       <p className="mt-4 text-sm">
         <Link href="/">Naar het dashboard</Link>

@@ -31,6 +31,10 @@ model User {
   email         String       @unique
   name          String
   role          Role         @default(MIDDENKADER)
+  /// Eigen rol (Stamgegevens → Rollen en rechten). Gaat voor de rechten boven `role`; `role` blijft de basis
+  /// (MIDDENKADER, of AUDITOR bij een rol die alleen mag lezen).
+  customRoleId  String?
+  customRole    CustomRole?  @relation(fields: [customRoleId], references: [id], onDelete: Restrict)
   jobFunctionId String?
   jobFunction   JobFunction? @relation(fields: [jobFunctionId], references: [id], onDelete: SetNull)
   active        Boolean      @default(true)
@@ -175,22 +179,22 @@ model Norm {
 
 /// Eis of hoofdstuk van een norm. Hiërarchisch via parentId.
 model NormRequirement {
-  id          String            @id @default(cuid())
-  normId      String
-  norm        Norm              @relation(fields: [normId], references: [id], onDelete: Cascade)
-  parentId    String?
-  parent      NormRequirement?  @relation("RequirementTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children    NormRequirement[] @relation("RequirementTree")
-  clause      String // bijv. "7.5.3"
-  title       String
-  description String?
-  sortOrder   Int               @default(0)
+  id                  String            @id @default(cuid())
+  normId              String
+  norm                Norm              @relation(fields: [normId], references: [id], onDelete: Cascade)
+  parentId            String?
+  parent              NormRequirement?  @relation("RequirementTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children            NormRequirement[] @relation("RequirementTree")
+  clause              String // bijv. "7.5.3"
+  title               String
+  description         String?
+  sortOrder           Int               @default(0)
   /// Niet van toepassing (bijv. ISO 9001 8.3 zonder ontwerp en ontwikkeling, uitgesloten in het toepassingsgebied): telt
   /// niet mee in de dekking, de auditplanning, de gaten en bij het vullen van checklists. Geldt ook voor onderliggende eisen.
-  notApplicable       Boolean @default(false)
+  notApplicable       Boolean           @default(false)
   notApplicableReason String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   documents            Document[]            @relation("DocumentRequirements")
   legalRequirements    LegalRequirement[]    @relation("LegalNormRequirements")
@@ -1262,6 +1266,19 @@ model EnvironmentalAspect {
 }
 
 /// Instellingen die QHSE in de app beheert (sleutel → waarde).
+/// Eigen rol naast QHSE/Directie/Middenkader/Auditor; de rechten staan in AppSetting `rbac.settings` onder `c:<id>`.
+model CustomRole {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  /// Alleen lezen, zoals de auditor: krijgt nooit wijzigrechten.
+  readOnly    Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+}
+
 model AppSetting {
   key         String   @id
   value       String

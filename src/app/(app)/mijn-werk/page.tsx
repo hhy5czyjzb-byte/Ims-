@@ -78,14 +78,19 @@ function WorkTable({ items, today, showKind }: { items: WorkItem[]; today: Date;
 export default async function MyWorkPage({ searchParams }: { searchParams: Promise<{ persoon?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const mayPick = can(user.role, "mywork.others");
+  const mayPick = can(user, "mywork.others");
 
   // QHSE en directie kunnen het werk van een ander bekijken (bijv. bij afwezigheid of in een overleg).
-  let person: { id: string; name: string; role: Role } = { id: user.id, name: user.name ?? "", role: user.role };
+  let person: { id: string; name: string; role: Role; customRoleId: string | null } = {
+    id: user.id,
+    name: user.name ?? "",
+    role: user.role,
+    customRoleId: user.customRoleId,
+  };
   if (mayPick && sp.persoon && sp.persoon !== user.id) {
-    const other = await prisma.user.findUnique({ where: { id: sp.persoon }, select: { id: true, name: true, role: true } });
+    const other = await prisma.user.findUnique({ where: { id: sp.persoon }, select: { id: true, name: true, role: true, customRoleId: true } });
     if (other) {
-      person = { id: other.id, name: other.name ?? "", role: other.role };
+      person = { id: other.id, name: other.name ?? "", role: other.role, customRoleId: other.customRoleId };
       await logAudit({ user, action: "VIEW", entityType: "MyWork", entityId: other.id, summary: `Mijn werk bekeken van ${other.name ?? other.id}` });
     }
   }
@@ -192,7 +197,7 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
           {!reminder.enabled && (
             <p className="mb-3 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
               De herinneringsmail staat op dit moment <strong>uit voor iedereen</strong>.{" "}
-              {can(user.role, "reminders.manage") ? (
+              {can(user, "reminders.manage") ? (
                 <Link href="/beheer/herinneringen">Aanzetten bij Stamgegevens → Herinneringsmail</Link>
               ) : (
                 "QHSE kan hem aanzetten."

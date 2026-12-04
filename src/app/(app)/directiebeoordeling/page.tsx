@@ -14,7 +14,7 @@ export const metadata = { title: "Directiebeoordeling" };
 
 export default async function ReviewsPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "review.edit");
+  const canEdit = can(user, "review.edit");
   const reviews = await prisma.managementReview.findMany({
     orderBy: [{ year: "desc" }, { createdAt: "desc" }],
     include: { slides: { where: { order: 0 }, take: 1 }, approvedBy: { select: { name: true } }, _count: { select: { slides: true, actions: true } } },

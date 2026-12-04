@@ -55,13 +55,13 @@ export default async function ConsumptionPage({ searchParams }: { searchParams: 
       <PageHeader title="CO2-prestatieladder" description="Energie- en brandstofverbruik per periode, discipline, locatie en materieel." />
       <Co2Nav />
 
-      {can(user.role, "co2.enter") && (
+      {can(user, "co2.enter") && (
         <div className="mb-6">
           <Disclosure summary="Verbruik invoeren" open={rows.length === 0}>
             {opts.carriers.length === 0 ? (
               <p className="text-sm text-neutral-600">
                 Er zijn nog geen energiedragers.{" "}
-                {can(user.role, "co2.manage") ? <Link href="/co2/factoren">Voeg ze toe onder Emissiefactoren.</Link> : "Vraag QHSE om ze toe te voegen."}
+                {can(user, "co2.manage") ? <Link href="/co2/factoren">Voeg ze toe onder Emissiefactoren.</Link> : "Vraag QHSE om ze toe te voegen."}
               </p>
             ) : (
               <Form resetOnSuccess action={createConsumption} className="grid gap-4 md:grid-cols-4">

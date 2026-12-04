@@ -16,7 +16,7 @@ export const metadata = { title: "Functie" };
 export default async function FunctionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
+  const canEdit = can(user, "masterdata.edit");
   const f = await prisma.jobFunction.findUnique({
     where: { id },
     include: { users: { select: { id: true, name: true } }, _count: { select: { raciAssignments: true } } },

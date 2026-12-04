@@ -126,7 +126,7 @@ export default async function FleetPage({
 }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canEdit = can(user.role, "co2.manage");
+  const canEdit = can(user, "co2.manage");
   const [manual, vehicles] = await Promise.all([
     prisma.fleetCount.findMany({ orderBy: [{ year: "asc" }] }),
     prisma.equipment.findMany({

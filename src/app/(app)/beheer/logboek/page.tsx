@@ -13,7 +13,7 @@ const ACTIONS = ["LOGIN", "VIEW", "CREATE", "UPDATE", "DELETE", "SYNC"];
 
 export default async function AuditLogPage({ searchParams }: { searchParams: Promise<{ actie?: string; type?: string }> }) {
   const user = await requireUser();
-  if (!can(user.role, "auditlog.view")) {
+  if (!can(user, "auditlog.view")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

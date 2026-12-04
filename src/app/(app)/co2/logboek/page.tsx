@@ -21,7 +21,7 @@ const ACTION_CLASS: Record<string, string> = {
 
 export default async function Co2LogPage({ searchParams }: { searchParams: Promise<Co2AuditSearch> }) {
   const user = await requireUser();
-  if (!can(user.role, "auditlog.view") && !can(user.role, "co2.manage")) {
+  if (!can(user, "auditlog.view") && !can(user, "co2.manage")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

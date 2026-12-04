@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { can } from "@/lib/rbac";
 import { getLookups, getRequirementOptions } from "@/lib/lookups";
-import { RACI_CLASS, RACI_LABEL, ROLE_LABEL } from "@/lib/labels";
+import { RACI_CLASS, RACI_LABEL } from "@/lib/labels";
 import { residual, riskDisplayCode } from "@/lib/risk";
 import { ScoreBadge } from "@/components/risk-matrix";
 import { LegalLinkItems, legalLinkSelect } from "@/components/legal-links";
@@ -57,7 +57,7 @@ export default async function ProcessDetailPage({
   });
   if (!live) notFound();
 
-  const canEdit = can(user.role, "processes.edit");
+  const canEdit = can(user, "processes.edit");
   const editing = canEdit && bewerken === "1";
 
   // Versies: wie niet bewerkt ziet de laatst vrijgegeven versie; ?versie= toont een bepaalde versie; QHSE ziet het concept.
@@ -173,7 +173,7 @@ export default async function ProcessDetailPage({
       {header}
       {!canEdit && (
         <p className="mb-4 rounded-md bg-neutral-100 px-3 py-2 text-xs text-neutral-600 print:hidden">
-          Alleen QHSE kan processen aanmaken, wijzigen en vrijgeven. Je bent nu ingelogd als <b>{ROLE_LABEL[user.role]}</b>.
+          Alleen QHSE kan processen aanmaken, wijzigen en vrijgeven. Je bent nu ingelogd als <b>{user.roleLabel}</b>.
         </p>
       )}
       {shownMeta && shownMeta.id !== latest?.id && (
@@ -322,7 +322,7 @@ export default async function ProcessDetailPage({
 
       <ReleaseCard
         processId={id}
-        canRelease={can(user.role, "processes.release") && !shownMeta}
+        canRelease={can(user, "processes.release") && !shownMeta}
         status={live.status}
         version={live.version}
         problems={shownMeta ? [] : problems}

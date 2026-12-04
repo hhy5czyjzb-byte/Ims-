@@ -108,7 +108,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
         description="Alle acties op één plek: taken, directe correcties, corrigerende maatregelen en verbeteringen — uit meldingen (afwijkingen, klachten, ongevallen), audits, risico's, wet- en regelgeving, milieuaspecten, CO2 en de directiebeoordeling."
         actions={
           <>
-            {can(user.role, "actions.editAny") && (
+            {can(user, "actions.editAny") && (
               <Link href="/acties/import" className="btn-secondary">
                 Importeren uit Excel
               </Link>
@@ -155,7 +155,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      {can(user.role, "actions.create") && (
+      {can(user, "actions.create") && (
         <div className="mb-6">
           <Disclosure summary="Nieuwe actie">
             <ActionForm formAction={createAction} lookups={lookups} requirementGroups={requirementGroups} submitLabel="Actie aanmaken" />

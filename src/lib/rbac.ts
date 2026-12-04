@@ -48,81 +48,106 @@ export type Permission = keyof typeof PERMISSIONS;
 /** Auditor: mag alles bekijken (ook het logboek), niets wijzigen. De middleware weigert ook elke server-actie van een auditor. */
 export const isReadOnlyRole = (role: Role | undefined | null) => role === "AUDITOR";
 
-/**
- * De rechten die nu gelden: de standaard (`PERMISSIONS`) met de aanpassingen uit Stamgegevens → Rollen en rechten.
- * `requireUser` zet ze aan het begin van elk verzoek (`applyRbacSettings` in `rbac-data.ts`); zonder aanpassingen of
- * in tests geldt de standaard.
- */
-let effective: Record<Permission, readonly Role[]> = PERMISSIONS;
-let hiddenModules: Partial<Record<Role, readonly string[]>> = {};
+/** Wie: een rol, of een gebruiker met rol en eventueel een eigen rol (Stamgegevens → Rollen en rechten). */
+export type RoleSubject = Role | { role: Role; customRoleId?: string | null } | null | undefined;
+/** Gebruiker voor de functies hieronder. */
+export type RbacUser = { id: string; role: Role; customRoleId?: string | null };
 
-export function setEffectiveRbac(table: Record<Permission, readonly Role[]>, hidden: Partial<Record<Role, readonly string[]>>) {
+/** Sleutel van een eigen rol in de rechtentabel. */
+export const customRoleKey = (id: string) => `c:${id}`;
+
+/**
+ * De rechten die nu gelden: de standaard (`PERMISSIONS`) met de aanpassingen uit Stamgegevens → Rollen en rechten,
+ * per rolsleutel (vaste rol of `c:<id>`). `requireUser` zet ze aan het begin van elk verzoek (`applyRbacSettings` in
+ * `rbac-data.ts`); zonder aanpassingen of in tests geldt de standaard.
+ */
+let effective: Record<Permission, readonly string[]> = PERMISSIONS;
+let hiddenModules: Record<string, readonly string[]> = {};
+let activeCustomRoles: ReadonlySet<string> = new Set();
+
+export function setEffectiveRbac(
+  table: Record<Permission, readonly string[]>,
+  hidden: Record<string, readonly string[]>,
+  customRoleIds: Iterable<string> = [],
+) {
   effective = table;
   hiddenModules = hidden;
+  activeCustomRoles = new Set(customRoleIds);
+}
+
+/** De rolsleutel waarmee de rechten worden opgezocht. QHSE blijft QHSE; een (nog bestaande) eigen rol gaat voor. */
+export function roleKeyOf(subject: RoleSubject): string | null {
+  if (!subject) return null;
+  if (typeof subject === "string") return subject;
+  if (subject.role === "QHSE") return "QHSE";
+  if (subject.customRoleId && activeCustomRoles.has(subject.customRoleId)) return customRoleKey(subject.customRoleId);
+  return subject.role;
 }
 
 /** Onderdelen (sleutels uit `MODULES`) die deze rol niet ziet. QHSE ziet altijd alles. */
-export function hiddenModulesFor(role: Role | undefined | null): readonly string[] {
-  if (!role || role === "QHSE") return [];
-  return hiddenModules[role] ?? [];
+export function hiddenModulesFor(subject: RoleSubject): readonly string[] {
+  const key = roleKeyOf(subject);
+  if (!key || key === "QHSE") return [];
+  return hiddenModules[key] ?? [];
 }
 
-export function can(role: Role | undefined | null, permission: Permission): boolean {
-  if (!role) return false;
-  return (effective[permission] ?? PERMISSIONS[permission]).includes(role);
+export function can(subject: RoleSubject, permission: Permission): boolean {
+  const key = roleKeyOf(subject);
+  if (!key) return false;
+  return (effective[permission] ?? (PERMISSIONS[permission] as readonly string[])).includes(key);
 }
 
 /** Mag deze gebruiker deze actie wijzigen? QHSE altijd; anderen alleen als eigenaar of aanmaker. */
-export function canEditAction(user: { id: string; role: Role }, action: { ownerId: string | null; createdById: string | null }): boolean {
+export function canEditAction(user: RbacUser, action: { ownerId: string | null; createdById: string | null }): boolean {
   if (isReadOnlyRole(user.role)) return false;
-  if (can(user.role, "actions.editAny")) return true;
+  if (can(user, "actions.editAny")) return true;
   return action.ownerId === user.id || action.createdById === user.id;
 }
 
 /** Mag deze gebruiker dit risico wijzigen? QHSE altijd; middenkader alleen als eigenaar of aanmaker. */
-export function canEditRisk(user: { id: string; role: Role }, risk: { ownerId: string | null; createdById: string | null }): boolean {
+export function canEditRisk(user: RbacUser, risk: { ownerId: string | null; createdById: string | null }): boolean {
   if (isReadOnlyRole(user.role)) return false;
-  if (can(user.role, "risks.editAny")) return true;
-  if (!can(user.role, "risks.create")) return false;
+  if (can(user, "risks.editAny")) return true;
+  if (!can(user, "risks.create")) return false;
   return risk.ownerId === user.id || risk.createdById === user.id;
 }
 
 /** Mag deze gebruiker een toetsing vastleggen? Met `legal.edit` altijd; met `legal.assessOwn` als eigenaar van de eis. */
-export function canAssessLegal(user: { id: string; role: Role }, req: { ownerId: string | null }): boolean {
+export function canAssessLegal(user: RbacUser, req: { ownerId: string | null }): boolean {
   if (isReadOnlyRole(user.role)) return false;
-  if (can(user.role, "legal.edit")) return true;
-  return can(user.role, "legal.assessOwn") && req.ownerId === user.id;
+  if (can(user, "legal.edit")) return true;
+  return can(user, "legal.assessOwn") && req.ownerId === user.id;
 }
 
 /** Mag deze gebruiker de voortgang van een doelstelling beoordelen? QHSE altijd; anderen als eigenaar. */
-export function canReviewObjective(user: { id: string; role: Role }, o: { ownerId: string | null }): boolean {
+export function canReviewObjective(user: RbacUser, o: { ownerId: string | null }): boolean {
   if (isReadOnlyRole(user.role)) return false;
-  if (can(user.role, "objectives.edit")) return true;
+  if (can(user, "objectives.edit")) return true;
   return o.ownerId === user.id;
 }
 
 /** Mag deze gebruiker een melding wijzigen? QHSE altijd; anderen alleen als melder of behandelaar, zolang die niet is afgesloten. */
-export function canEditReport(user: { id: string; role: Role }, report: { reportedById: string | null; ownerId: string | null; status: string }): boolean {
+export function canEditReport(user: RbacUser, report: { reportedById: string | null; ownerId: string | null; status: string }): boolean {
   if (isReadOnlyRole(user.role)) return false;
-  if (can(user.role, "reports.manage")) return true;
+  if (can(user, "reports.manage")) return true;
   if (report.status === "CLOSED" || report.status === "REJECTED") return false;
   return report.reportedById === user.id || report.ownerId === user.id;
 }
 
 /** Mag deze gebruiker een verbruiksregel wijzigen? QHSE altijd; middenkader alleen eigen invoer. */
-export function canEditConsumption(user: { id: string; role: Role }, c: { createdById: string | null }): boolean {
+export function canEditConsumption(user: RbacUser, c: { createdById: string | null }): boolean {
   if (isReadOnlyRole(user.role)) return false;
-  if (can(user.role, "co2.manage")) return true;
-  return can(user.role, "co2.enter") && c.createdById === user.id;
+  if (can(user, "co2.manage")) return true;
+  return can(user, "co2.enter") && c.createdById === user.id;
 }
 
 /**
  * Mag deze gebruiker een leveranciersbeoordeling invullen? QHSE altijd (tot vrijgeven); anders alleen de aangewezen
  * beoordelaar zolang de beoordeling een concept is. Vrijgegeven = alleen-lezen.
  */
-export function canFillSupplierEvaluation(user: { id: string; role: Role }, e: { evaluatorId: string | null; status: string; roundStatus: string }): boolean {
+export function canFillSupplierEvaluation(user: RbacUser, e: { evaluatorId: string | null; status: string; roundStatus: string }): boolean {
   if (isReadOnlyRole(user.role) || e.status === "RELEASED" || e.roundStatus !== "OPEN") return false;
-  if (can(user.role, "suppliers.manage")) return true;
+  if (can(user, "suppliers.manage")) return true;
   return e.status === "DRAFT" && e.evaluatorId === user.id;
 }
 

@@ -58,7 +58,7 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
   if (!req) notFound();
   await logAudit({ user, action: "VIEW", entityType: "LegalRequirement", entityId: id });
 
-  const canEdit = can(user.role, "legal.edit");
+  const canEdit = can(user, "legal.edit");
   const canAssess = canAssessLegal(user, req);
   const code = legalDisplayCode(req);
   const openActions = req.actions.filter((a) => a.status === "OPEN" || a.status === "IN_PROGRESS").length;
@@ -216,7 +216,7 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
               defaultOwnerId={req.ownerId}
               users={lookups.users}
               openActions={openActions}
-              canCreateActions={can(user.role, "actions.create")}
+              canCreateActions={can(user, "actions.create")}
             />
             <div className="md:col-span-4">
               <SubmitButton>Toetsing opslaan</SubmitButton>
@@ -280,7 +280,7 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
               </tbody>
             </table>
           )}
-          {can(user.role, "actions.create") && (
+          {can(user, "actions.create") && (
             <Disclosure summary="Actie toevoegen">
               <Form resetOnSuccess action={createLegalAction.bind(null, id)} className="grid gap-2 md:grid-cols-2">
                 <Field label="Actie" className="md:col-span-2">

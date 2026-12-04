@@ -18,7 +18,7 @@ export const metadata = { title: "Beoordelingsrondes" };
 
 export default async function RoundsPage() {
   const user = await requireUser();
-  const canManage = can(user.role, "suppliers.manage");
+  const canManage = can(user, "suppliers.manage");
   const [rounds, criticalCount, users] = await Promise.all([
     loadRounds(),
     prisma.supplier.count({ where: { active: true, critical: true } }),

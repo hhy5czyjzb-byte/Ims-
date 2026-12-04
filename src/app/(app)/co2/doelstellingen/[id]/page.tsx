@@ -160,7 +160,7 @@ export default async function TargetDetailPage({ params }: { params: Promise<{ i
             </tbody>
           </table>
         )}
-        {can(user.role, "actions.create") && (
+        {can(user, "actions.create") && (
           <Form
             resetOnSuccess
             action={createMeasure.bind(null, id)}
@@ -186,7 +186,7 @@ export default async function TargetDetailPage({ params }: { params: Promise<{ i
         )}
       </section>
 
-      {can(user.role, "co2.manage") && (
+      {can(user, "co2.manage") && (
         <div className="mt-6">
           <Disclosure summary="Doelstelling wijzigen">
             <TargetForm

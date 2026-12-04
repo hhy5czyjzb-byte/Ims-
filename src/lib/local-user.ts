@@ -6,7 +6,7 @@ import type { Role } from "@prisma/client";
 /** Cookie met de gebruiker als wie je meekijkt ("Bekijken als") in de lokale modus. */
 export const VIEW_AS_COOKIE = "ims_bekijk_als";
 
-type SessionUser = { id: string; name: string; email: string; role: Role };
+type BaseUser = { id: string; name: string; email: string; role: Role };
 
 /** De lokale gebruiker (QHSE), aangemaakt bij het eerste gebruik. */
 export async function getLocalUser() {
@@ -18,7 +18,7 @@ export async function getLocalUser() {
 }
 
 /** Huidige gebruiker in de lokale modus: de gekozen "Bekijken als"-gebruiker, anders de lokale gebruiker. */
-export async function getLocalSessionUser(): Promise<SessionUser> {
+export async function getLocalSessionUser(): Promise<BaseUser> {
   const viewAs = (await cookies()).get(VIEW_AS_COOKIE)?.value;
   if (viewAs) {
     const u = await prisma.user.findFirst({ where: { id: viewAs, active: true } });

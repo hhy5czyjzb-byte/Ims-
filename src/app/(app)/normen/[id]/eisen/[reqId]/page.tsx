@@ -51,7 +51,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
   if (!req || req.normId !== id) notFound();
   await logAudit({ user, action: "VIEW", entityType: "NormRequirement", entityId: reqId });
 
-  const canEdit = can(user.role, "norms.edit");
+  const canEdit = can(user, "norms.edit");
   const context = req.contextLinks.length
     ? await prisma.contextAnalysis.findFirst({
         where: { status: "APPROVED" },

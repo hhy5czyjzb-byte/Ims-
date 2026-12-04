@@ -6,6 +6,9 @@ import { unstable_rethrow } from "next/navigation";
 import type { ImportResult, ImportRow } from "@/lib/spreadsheet-import";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import type { Role } from "@prisma/client";
+import { ROLE_LABEL } from "@/lib/labels";
+import { baseRoleFor } from "@/lib/rbac-config";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { localMode } from "@/lib/env";
@@ -322,11 +325,22 @@ export async function updateJobFunction(id: string, formData: FormData): Promise
 }
 
 const ROLES = ["QHSE", "DIRECTIE", "MIDDENKADER", "AUDITOR"] as const;
+
+/** Gekozen rol: een vaste rol, of een eigen rol `c:<id>` (basisrol MIDDENKADER, of AUDITOR als die alleen mag lezen). */
+async function roleChoice(value: string): Promise<{ role: Role; customRoleId: string | null; label: string }> {
+  if ((ROLES as readonly string[]).includes(value)) return { role: value as Role, customRoleId: null, label: ROLE_LABEL[value as Role] };
+  if (value.startsWith("c:")) {
+    const c = await prisma.customRole.findUnique({ where: { id: value.slice(2) } });
+    if (c) return { role: baseRoleFor(c.readOnly), customRoleId: c.id, label: c.name };
+  }
+  throw new UserError("Kies een rol.");
+}
+
 const userSchema = z.object({
   name: requiredText(200),
   jobFunctionId: optionalId,
   active: z.literal("on").optional(),
-  role: z.enum(ROLES).optional(),
+  role: z.string().trim().max(60).optional(),
   email: z.string().trim().toLowerCase().email("Ongeldig e-mailadres.").max(200).optional(),
 });
 
@@ -337,10 +351,15 @@ const userSchema = z.object({
 export async function updateUserMasterData(id: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("masterdata.edit");
-    const { active, role, email, ...data } = parseForm(userSchema, formData);
+    const { active, role: roleValue, email, ...data } = parseForm(userSchema, formData);
     if (id === user.id && active !== "on") throw new UserError("Je kunt jezelf niet op niet actief zetten.");
-    if (id === user.id && role && role !== "QHSE") throw new UserError("Je kunt je eigen rol QHSE niet afnemen (anders kun je hier niets meer beheren).");
-    const current = await prisma.user.findUnique({ where: { id }, select: { entraObjectId: true, email: true, role: true } });
+    if (id === user.id && roleValue && roleValue !== "QHSE")
+      throw new UserError("Je kunt je eigen rol QHSE niet afnemen (anders kun je hier niets meer beheren).");
+    const choice = roleValue ? await roleChoice(roleValue) : null;
+    const current = await prisma.user.findUnique({
+      where: { id },
+      select: { entraObjectId: true, email: true, role: true, customRole: { select: { name: true } } },
+    });
     if (!current) throw new UserError("Gebruiker niet gevonden.");
     let newEmail: string | undefined;
     if (email && email !== current.email.toLowerCase()) {
@@ -351,14 +370,20 @@ export async function updateUserMasterData(id: string, formData: FormData): Prom
     }
     await prisma.user.update({
       where: { id },
-      data: { ...data, active: active === "on", ...(role ? { role } : {}), ...(newEmail ? { email: newEmail } : {}) },
+      data: {
+        ...data,
+        active: active === "on",
+        ...(choice ? { role: choice.role, customRoleId: choice.customRoleId } : {}),
+        ...(newEmail ? { email: newEmail } : {}),
+      },
     });
+    const before = current.customRole?.name ?? ROLE_LABEL[current.role];
     await logAudit({
       user,
       action: "UPDATE",
       entityType: "User",
       entityId: id,
-      summary: `Gebruiker "${data.name}" gewijzigd${role && role !== current.role ? ` (rol ${current.role} → ${role})` : ""}`,
+      summary: `Gebruiker "${data.name}" gewijzigd${choice && choice.label !== before ? ` (rol ${before} → ${choice.label})` : ""}`,
     });
     revalidateMasterData();
     redirect("/beheer/gebruikers");
@@ -368,7 +393,7 @@ export async function updateUserMasterData(id: string, formData: FormData): Prom
 const newUserSchema = z.object({
   name: requiredText(200),
   email: z.string().trim().toLowerCase().email("Ongeldig e-mailadres.").max(200),
-  role: z.enum(ROLES),
+  role: z.string().trim().min(1, "Kies een rol.").max(60),
   jobFunctionId: optionalId,
 });
 
@@ -382,8 +407,11 @@ export async function createUser(formData: FormData): Promise<ActionResult> {
     const data = parseForm(newUserSchema, formData);
     if (await prisma.user.findFirst({ where: { email: { equals: data.email, mode: "insensitive" } }, select: { id: true } }))
       throw new UserError("Er bestaat al een gebruiker met dit e-mailadres.");
-    const created = await prisma.user.create({ data: { name: data.name, email: data.email, role: data.role, jobFunctionId: data.jobFunctionId ?? null } });
-    await logAudit({ user, action: "CREATE", entityType: "User", entityId: created.id, summary: `Gebruiker "${data.name}" toegevoegd (${data.role})` });
+    const choice = await roleChoice(data.role);
+    const created = await prisma.user.create({
+      data: { name: data.name, email: data.email, role: choice.role, customRoleId: choice.customRoleId, jobFunctionId: data.jobFunctionId ?? null },
+    });
+    await logAudit({ user, action: "CREATE", entityType: "User", entityId: created.id, summary: `Gebruiker "${data.name}" toegevoegd (${choice.label})` });
     revalidateMasterData();
   });
 }

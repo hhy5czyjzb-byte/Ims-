@@ -31,7 +31,7 @@ De normen vragen geen papieren systeem, maar dat we **aantoonbaar** werken volge
 - **Directie** leest mee en stelt vast: de contextanalyse, het CO2-jaarverslag en de directiebeoordeling.
 - **Auditor** (extern) mag bekijken, maar niets wijzigen.
 
-Dit is de standaard; QHSE kan per rol instellen welke onderdelen iemand ziet en wat hij mag (Stamgegevens → Rollen en rechten). Overige medewerkers lezen de documenten via SharePoint/Appy, niet in deze app.`,
+Dit is de standaard; QHSE kan per rol instellen welke onderdelen iemand ziet en wat hij mag, en zelf rollen toevoegen (Stamgegevens → Rollen en rechten). Overige medewerkers lezen de documenten via SharePoint/Appy, niet in deze app.`,
       },
       {
         title: "Hoe het samenhangt",
@@ -580,13 +580,24 @@ Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE di
       },
       {
         title: "Rollen en rechten",
-        text: `Iedere gebruiker heeft één **rol**: QHSE, Directie, Middenkader of Auditor. De rol bepaalt wat iemand in het IMS ziet en mag. Een **functie** (bijvoorbeeld uitvoerder) is iets anders: die staat in de RACI van de processen en geeft geen rechten. **Eigenaar** ben je van een actie, risico, wettelijke eis of doelstelling; rechten met 'eigen' gelden voor wat je eigenaar bent.
+        text: `Iedere gebruiker heeft één **rol**. Die bepaalt wat iemand in het IMS ziet en mag. Er zijn vier vaste rollen (QHSE, Directie, Middenkader en Auditor) en QHSE kan zelf **eigen rollen** toevoegen, bijvoorbeeld 'Interne auditor' of 'Projectleider'. Een **functie** (bijvoorbeeld uitvoerder) is iets anders: die staat in de RACI van de processen en geeft geen rechten. **Eigenaar** ben je van een actie, risico, wettelijke eis of doelstelling; rechten met 'eigen' gelden voor wat je eigenaar bent.
 
-Bij **Rollen en rechten** zet QHSE per rol en per onderdeel twee dingen aan of uit:
-- **Onderdeel tonen**: staat het uit, dan ziet die rol het onderdeel niet in het menu, op het dashboard en in Mijn werk, en geven de pagina's 'Geen toegang'. Zo kun je bijvoorbeeld de auditor alleen de onderdelen laten zien die bij zijn audit horen.
+**Wat een rol mag** — bij Rollen en rechten zet QHSE per rol en per onderdeel twee dingen aan of uit:
+- **Onderdeel tonen**: staat het uit, dan ziet die rol het onderdeel niet in het menu, op het dashboard en in Mijn werk, en geven de pagina's 'Geen toegang'. Zo laat je bijvoorbeeld de auditor alleen de onderdelen zien die bij zijn audit horen.
 - **Rechten**: bijvoorbeeld 'Melden', 'Eigen wettelijke eisen toetsen' of 'Alle acties wijzigen'.
 
-Vast: QHSE ziet en mag altijd alles, zodat niemand zichzelf kan buitensluiten. De auditor kan alleen kijken; je kunt onderdelen voor hem uitzetten en leesrechten (zoals het logboek) geven, maar nooit iets laten wijzigen. Gele vakjes wijken af van de standaard; met **Standaard terugzetten** ga je terug. Elke wijziging staat in het logboek.`,
+Klik op **Opslaan**. Gele vakjes wijken af van de standaard; met **Vaste rollen naar standaard** zet je QHSE, Directie, Middenkader en Auditor terug (eigen rollen blijven zoals ze zijn).
+
+**Zo voeg je een eigen rol toe**
+1. Klik bij Eigen rollen op **+ Rol toevoegen**.
+2. Geef een naam en eventueel een omschrijving. Vink **Alleen lezen** aan als de rol nooit iets mag wijzigen (zoals een auditor).
+3. Kies bij **Begin met de rechten van** een bestaande rol om van te kopiëren, of 'Niets'.
+4. Klik op **Rol toevoegen**. De rol krijgt een eigen kolom in de tabel: zet daar de onderdelen en rechten goed en klik op Opslaan.
+5. Geef de rol aan de personen bij **Gebruikers** (keuzelijst Rol, onder 'Eigen rollen').
+
+Met **✎ Wijzigen** pas je de naam, omschrijving of 'alleen lezen' aan; met ▲▼ verplaats je de kolom. Een rol kan pas weg (✕) als niemand hem meer heeft.
+
+**Vast**: QHSE ziet en mag altijd alles, zodat niemand zichzelf kan buitensluiten. Een rol die alleen leest kan nooit iets wijzigen; je kunt wel onderdelen uitzetten en leesrechten (zoals het logboek) geven. Met de Microsoft 365-login heeft iemand met een eigen rol nog steeds een IMS-groep in Entra ID nodig om in te loggen. Elke wijziging staat in het logboek.`,
         links: [
           { href: "/beheer/rechten", label: "Rollen en rechten" },
           { href: "/beheer/gebruikers", label: "Gebruikers" },

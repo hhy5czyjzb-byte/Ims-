@@ -14,7 +14,7 @@ export const metadata = { title: "DKMP" };
 
 export default async function DkmpPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "co2.manage");
+  const canEdit = can(user, "co2.manage");
   const [items, carriers] = await Promise.all([
     prisma.dataQualityItem.findMany({
       orderBy: [{ sortOrder: "asc" }, { section: "asc" }, { stream: "asc" }],

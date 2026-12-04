@@ -15,7 +15,7 @@ export const metadata = { title: "Checklists" };
 
 export default async function ChecklistsPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "audits.edit");
+  const canEdit = can(user, "audits.edit");
   const [templates, norms] = await Promise.all([
     prisma.checklistTemplate.findMany({
       orderBy: [{ active: "desc" }, { name: "asc" }],

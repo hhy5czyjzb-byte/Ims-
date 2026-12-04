@@ -9,7 +9,7 @@ export const metadata = { title: "Vestigingen importeren" };
 
 export default async function LocationImportPage() {
   const user = await requireUser();
-  if (!can(user.role, "masterdata.edit")) {
+  if (!can(user, "masterdata.edit")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

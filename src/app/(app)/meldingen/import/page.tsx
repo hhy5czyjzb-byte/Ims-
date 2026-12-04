@@ -9,7 +9,7 @@ export const metadata = { title: "Meldingen importeren" };
 
 export default async function ReportImportPage() {
   const user = await requireUser();
-  if (!can(user.role, "reports.manage")) {
+  if (!can(user, "reports.manage")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

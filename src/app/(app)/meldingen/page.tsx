@@ -66,7 +66,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const raw = await searchParams;
   const group = reportGroup(raw.groep);
   const sp: ReportSearch = { ...raw, groep: group.key };
-  const canManage = can(user.role, "reports.manage");
+  const canManage = can(user, "reports.manage");
   const now = new Date();
   const yearAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
   const months = lastMonths(12);
@@ -107,7 +107,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           </>
         }
       />
-      {can(user.role, "reports.create") && (
+      {can(user, "reports.create") && (
         <div className="mb-4">
           <Disclosure summary="Melding doen">
             <ReportForm choices={reportChoices} suppliers={reportSuppliers} formAction={createReport} lookups={lookups} submitLabel="Melding opslaan" />

@@ -24,7 +24,7 @@ export default async function ContextFactorPage({ params }: { params: Promise<{ 
   const f = await prisma.contextFactor.findUnique({ where: { id } });
   if (!f) notFound();
   await logAudit({ user, action: "VIEW", entityType: "ContextFactor", entityId: id });
-  const canEdit = can(user.role, "context.edit");
+  const canEdit = can(user, "context.edit");
   const analysis = await getAnalysis();
   const [risks, aspects, section] = await Promise.all([
     prisma.risk.findMany({

@@ -37,7 +37,7 @@ export async function sendMyTestReminder(): Promise<MessageResult> {
     const user = await requireUser();
     if (!mailConfigured()) throw new UserError("Er is geen mailserver ingesteld (SMTP_HOST en MAIL_FROM). Bekijk het voorbeeld in de app.");
     if (!isRealAddress(user.email)) throw new UserError(`Je e-mailadres (${user.email}) is geen echte mailbox.`);
-    const mail = await reminderFor({ id: user.id, name: user.name, role: user.role }, await appUrl());
+    const mail = await reminderFor(user, await appUrl());
     await sendMail({ to: user.email, subject: `[Test] ${mail.subject}`, text: mail.text, html: mail.html });
     await logAudit({ user, action: "CREATE", entityType: "Reminder", entityId: user.id, summary: `Testmail herinnering verstuurd aan ${user.email}` });
     return `Testmail verstuurd naar ${user.email}.`;

@@ -9,7 +9,7 @@ export const metadata = { title: "Importeren compliance-audit" };
 
 export default async function LocationAuditImportPage() {
   const user = await requireUser();
-  if (!can(user.role, "legal.edit")) {
+  if (!can(user, "legal.edit")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

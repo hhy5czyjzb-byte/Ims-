@@ -20,7 +20,10 @@ const DAY = 86_400_000;
  * Alles wat bij deze persoon ligt (zie `my-work.ts`). Alleen lezen; geen rechtencontrole (die doet de aanroeper).
  * Met `role`: zonder de onderdelen die voor die rol uitstaan (Stamgegevens → Rollen en rechten).
  */
-export async function loadMyWork(person: { id: string; name: string | null; role?: Role }, today = new Date()): Promise<WorkItem[]> {
+export async function loadMyWork(
+  person: { id: string; name: string | null; role?: Role; customRoleId?: string | null },
+  today = new Date(),
+): Promise<WorkItem[]> {
   const horizon = new Date(startOfDay(today).getTime() + (HORIZON_DAYS + 1) * DAY);
   const id = person.id;
 
@@ -176,7 +179,7 @@ export async function loadMyWork(person: { id: string; name: string | null; role
 
   if (person.role) {
     await applyRbacSettings();
-    const hidden = hiddenModulesFor(person.role);
+    const hidden = hiddenModulesFor({ role: person.role, customRoleId: person.customRoleId });
     if (hidden.length) return sortWork(items.filter((i) => pathVisible(hidden, i.href)));
   }
   return sortWork(items);

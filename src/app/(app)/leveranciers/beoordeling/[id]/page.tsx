@@ -99,7 +99,7 @@ export default async function SupplierEvaluationPage({ params, searchParams }: {
     summary: `Beoordeling ${e.supplier.name} ${e.round.version} bekeken`,
   });
 
-  const canManage = can(user.role, "suppliers.manage");
+  const canManage = can(user, "suppliers.manage");
   const canFill = canFillSupplierEvaluation(user, { evaluatorId: e.evaluatorId, status: e.status, roundStatus: e.round.status });
   const on = evaluationDate(e);
   const certs = e.supplier.certificates;

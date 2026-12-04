@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { loadCustomRoles } from "@/lib/rbac-data";
+import { RoleSelect, roleValue } from "@/components/role-select";
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { can } from "@/lib/rbac";
@@ -22,13 +24,18 @@ export const metadata = { title: "Gebruiker" };
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
-  const [u, functions] = await Promise.all([
+  const canEdit = can(user, "masterdata.edit");
+  const [u, functions, customRoles] = await Promise.all([
     prisma.user.findUnique({
       where: { id },
-      include: { jobFunction: true, _count: { select: { ownedActions: true, ownedRisks: true, ownedProcesses: true, ownedLegalRequirements: true } } },
+      include: {
+        customRole: { select: { name: true } },
+        jobFunction: true,
+        _count: { select: { ownedActions: true, ownedRisks: true, ownedProcesses: true, ownedLegalRequirements: true } },
+      },
     }),
     prisma.jobFunction.findMany({ orderBy: { name: "asc" } }),
+    loadCustomRoles(),
   ]);
   if (!u) notFound();
   const links = canEdit && u.id !== user.id ? await userLinks(u.id) : [];
@@ -40,7 +47,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader
         title={u.name}
-        description={`${u.email} · ${ROLE_LABEL[u.role]} · laatste login ${formatDateTime(u.lastLoginAt)}`}
+        description={`${u.email} · ${u.customRole?.name ?? ROLE_LABEL[u.role]} · laatste login ${formatDateTime(u.lastLoginAt)}`}
         breadcrumb={[
           { href: "/beheer", label: "Stamgegevens" },
           { href: "/beheer/gebruikers", label: "Gebruikers" },
@@ -80,13 +87,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                   </>
                 }
               >
-                <select name="role" defaultValue={u.role} className="input" disabled={u.id === user.id}>
-                  {(["MIDDENKADER", "DIRECTIE", "QHSE", "AUDITOR"] as const).map((r) => (
-                    <option key={r} value={r}>
-                      {ROLE_LABEL[r]}
-                    </option>
-                  ))}
-                </select>
+                <RoleSelect defaultValue={roleValue(u)} customRoles={customRoles} disabled={u.id === user.id} />
               </Field>
               {u.id === user.id && <p className="text-xs text-neutral-500">Je eigen rol kun je niet wijzigen.</p>}
               <label className="flex items-center gap-2 text-sm">

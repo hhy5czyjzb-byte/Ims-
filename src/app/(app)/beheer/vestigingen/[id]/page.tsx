@@ -17,7 +17,7 @@ export const metadata = { title: "Vestiging" };
 export default async function LocationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
+  const canEdit = can(user, "masterdata.edit");
   const l = await prisma.location.findUnique({
     where: { id },
     include: {

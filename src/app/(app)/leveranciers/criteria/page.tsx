@@ -18,7 +18,7 @@ type Crit = Awaited<ReturnType<typeof prisma.supplierCriterion.findMany>>[number
 
 export default async function CriteriaPage() {
   const user = await requireUser();
-  const canManage = can(user.role, "suppliers.manage");
+  const canManage = can(user, "suppliers.manage");
   const [criteria, t] = await Promise.all([
     prisma.supplierCriterion.findMany({ orderBy: [{ sortOrder: "asc" }], include: { _count: { select: { scores: true } } } }),
     getThresholds(),

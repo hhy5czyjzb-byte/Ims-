@@ -38,7 +38,7 @@ const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number
 export default async function AspectsPage({ searchParams }: { searchParams: Promise<AspectSearch> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canEdit = can(user.role, "aspects.edit");
+  const canEdit = can(user, "aspects.edit");
   const rule = await getSignificanceRule();
 
   const [rows, allActive, lookups, processes, linkOptions, suggestions] = await Promise.all([

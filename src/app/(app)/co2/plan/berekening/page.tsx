@@ -37,7 +37,7 @@ const STREAM_UNIT: Record<string, string> = {
 
 export default async function CalculationPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "co2.manage");
+  const canEdit = can(user, "co2.manage");
   const d = await loadPlanData();
   const { calc, baseYear, targetYear, pva, target, scopeTargets, measures, inv, groups } = d;
   const pt = pva.target;

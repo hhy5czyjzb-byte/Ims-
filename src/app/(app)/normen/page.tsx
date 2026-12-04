@@ -17,7 +17,7 @@ export const metadata = { title: "Normenbeheer" };
 export default async function NormsPage() {
   const user = await requireUser();
   const norms = await getNormCoverage();
-  const canEdit = can(user.role, "norms.edit");
+  const canEdit = can(user, "norms.edit");
 
   return (
     <>

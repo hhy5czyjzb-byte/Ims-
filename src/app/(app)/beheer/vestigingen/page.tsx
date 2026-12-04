@@ -15,7 +15,7 @@ export const metadata = { title: "Vestigingen" };
 
 export default async function LocationsPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
+  const canEdit = can(user, "masterdata.edit");
   const locations = await prisma.location.findMany({
     orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
     include: {

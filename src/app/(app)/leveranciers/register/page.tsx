@@ -25,7 +25,7 @@ type SP = { q?: string; soort?: string; kritisch?: string; oordeel?: string; act
 export default async function SupplierRegisterPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canManage = can(user.role, "suppliers.manage");
+  const canManage = can(user, "suppliers.manage");
   const where: Prisma.SupplierWhereInput = {
     ...(sp.q ? { OR: [{ name: { contains: sp.q, mode: "insensitive" } }, { products: { contains: sp.q, mode: "insensitive" } }] } : {}),
     ...(enumValues<SupplierType>(sp.soort, ["SUPPLIER", "SUBCONTRACTOR"]).length

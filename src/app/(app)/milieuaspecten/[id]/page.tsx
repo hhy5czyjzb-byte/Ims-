@@ -68,7 +68,7 @@ export default async function AspectDetailPage({ params }: { params: Promise<{ i
   if (!a) notFound();
   await logAudit({ user, action: "VIEW", entityType: "EnvironmentalAspect", entityId: id });
 
-  const canEdit = can(user.role, "aspects.edit");
+  const canEdit = can(user, "aspects.edit");
   const e = numOrNull(a.effectScore);
   const b = numOrNull(a.exposure);
   const w = numOrNull(a.probability);
@@ -261,7 +261,7 @@ export default async function AspectDetailPage({ params }: { params: Promise<{ i
             </tbody>
           </table>
         )}
-        {can(user.role, "actions.create") && (
+        {can(user, "actions.create") && (
           <Form
             resetOnSuccess
             action={createAspectAction.bind(null, id)}

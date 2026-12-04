@@ -16,7 +16,7 @@ export const metadata = { title: "Versies context- en stakeholderanalyse" };
 
 export default async function ContextVersionsPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "context.edit");
+  const canEdit = can(user, "context.edit");
   const [versions, history] = await Promise.all([
     prisma.contextAnalysis.findMany({
       orderBy: { createdAt: "desc" },

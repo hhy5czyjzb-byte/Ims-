@@ -17,21 +17,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           await prisma.user.findMany({
             where: { active: true },
             orderBy: [{ role: "asc" }, { name: "asc" }],
-            select: { id: true, name: true, role: true, email: true },
+            select: { id: true, name: true, role: true, email: true, customRole: { select: { name: true } } },
           })
         ).map((u) => ({
           id: u.email === LOCAL_USER.email ? "" : u.id,
-          label: `${u.name} (${ROLE_LABEL[u.role]})${u.email === LOCAL_USER.email ? " — jijzelf" : ""}`,
+          label: `${u.name} (${u.customRole?.name ?? ROLE_LABEL[u.role]})${u.email === LOCAL_USER.email ? " — jijzelf" : ""}`,
           isSelf: u.email === LOCAL_USER.email,
           realId: u.id,
         })),
       }
     : null;
-  const hidden = hiddenModulesFor(user.role);
+  const hidden = hiddenModulesFor(user);
   const hiddenHrefs = MODULES.filter((m) => hidden.includes(m.key)).flatMap((m) => m.paths);
   return (
     <div className="min-h-screen lg:flex">
-      <Sidebar user={{ name: user.name, roleLabel: ROLE_LABEL[user.role] }} viewAs={viewAs} hiddenHrefs={hiddenHrefs} />
+      <Sidebar user={{ name: user.name, roleLabel: user.roleLabel }} viewAs={viewAs} hiddenHrefs={hiddenHrefs} />
       <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6" data-user-name={user.name}>
         <div className="mx-auto max-w-7xl">
           {/* Alleen bij afdrukken / PDF: logo en kenmerk in de koptekst van elke pagina. */}

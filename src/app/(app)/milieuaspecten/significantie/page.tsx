@@ -14,7 +14,7 @@ export const metadata = { title: "Significantie milieuaspecten" };
 
 export default async function SignificancePage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "aspects.edit");
+  const canEdit = can(user, "aspects.edit");
   const rule = await getSignificanceRule();
   const [significant, total] = await Promise.all([
     prisma.environmentalAspect.count({ where: { active: true, inOperation: true, significant: true } }),

@@ -83,7 +83,7 @@ function CategoryStatusChart({ rows }: { rows: { category: ObjectiveCategory; st
 export default async function ObjectivesPage({ searchParams }: { searchParams: Promise<ObjectiveSearch> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canEdit = can(user.role, "objectives.edit");
+  const canEdit = can(user, "objectives.edit");
   const now = new Date();
   const [list, all, lookups] = await Promise.all([
     prisma.objective.findMany({

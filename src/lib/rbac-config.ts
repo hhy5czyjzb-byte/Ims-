@@ -1,5 +1,5 @@
 import type { Role } from "@prisma/client";
-import { PERMISSIONS, type Permission } from "./rbac";
+import { customRoleKey, PERMISSIONS, type Permission } from "./rbac";
 
 /**
  * Rollen en rechten instellen (Stamgegevens → Rollen en rechten). Puur deel, getest.
@@ -13,8 +13,24 @@ import { PERMISSIONS, type Permission } from "./rbac";
 
 export const RBAC_SETTINGS_KEY = "rbac.settings";
 
-/** Rollen in de volgorde van de kolommen. */
-export const RBAC_ROLES: readonly Role[] = ["QHSE", "DIRECTIE", "MIDDENKADER", "AUDITOR"];
+/** Een rol in de tabel: een vaste rol (sleutel = de enum) of een eigen rol (sleutel `c:<id>`, zie `customRoleKey`). */
+export type RoleDef = { key: string; label: string; readOnly: boolean; builtIn: boolean; id?: string };
+
+/** De vaste rollen in de volgorde van de kolommen. */
+export const BUILTIN_ROLES: readonly RoleDef[] = [
+  { key: "QHSE", label: "QHSE", readOnly: false, builtIn: true },
+  { key: "DIRECTIE", label: "Directie", readOnly: false, builtIn: true },
+  { key: "MIDDENKADER", label: "Middenkader", readOnly: false, builtIn: true },
+  { key: "AUDITOR", label: "Auditor", readOnly: true, builtIn: true },
+];
+
+/** Vaste rollen + eigen rollen (in volgorde). */
+export function roleDefs(custom: readonly { id: string; name: string; readOnly: boolean }[]): RoleDef[] {
+  return [...BUILTIN_ROLES, ...custom.map((c) => ({ key: customRoleKey(c.id), label: c.name, readOnly: c.readOnly, builtIn: false, id: c.id }))];
+}
+
+/** Basisrol (enum) van een eigen rol: bepaalt de vaste regels (alleen lezen = AUDITOR). */
+export const baseRoleFor = (readOnly: boolean): Role => (readOnly ? "AUDITOR" : "MIDDENKADER");
 
 export type PermissionInfo = {
   label: string;
@@ -106,14 +122,14 @@ export const MODULES: readonly ModuleInfo[] = [
 ];
 
 export type RbacSettings = {
-  /** Afwijkende rechten: per recht de rollen die het hebben (QHSE wordt altijd toegevoegd). */
-  grants: Partial<Record<Permission, Role[]>>;
-  /** Per rol de onderdelen die hij niet ziet. */
-  hidden: Partial<Record<Role, string[]>>;
+  /** Afwijkende rechten: per recht de rolsleutels die het hebben (QHSE wordt altijd toegevoegd). */
+  grants: Partial<Record<Permission, string[]>>;
+  /** Per rolsleutel de onderdelen die hij niet ziet. */
+  hidden: Record<string, string[]>;
 };
 
-const ROLE_SET = new Set<string>(RBAC_ROLES);
-const isRole = (r: unknown): r is Role => typeof r === "string" && ROLE_SET.has(r);
+const EMPTY: RbacSettings = { grants: {}, hidden: {} };
+const isRoleKey = (r: unknown): r is string => typeof r === "string" && (BUILTIN_ROLES.some((b) => b.key === r) || /^c:[\w-]{1,40}$/.test(r));
 const isPermission = (p: string): p is Permission => Object.prototype.hasOwnProperty.call(PERMISSIONS, p);
 const hideableKeys = new Set(MODULES.filter((m) => m.hideable).map((m) => m.key));
 
@@ -132,12 +148,12 @@ export function parseRbacSettings(raw: string | null | undefined): RbacSettings 
   if (o.grants && typeof o.grants === "object") {
     for (const [p, roles] of Object.entries(o.grants as Record<string, unknown>)) {
       if (!isPermission(p) || !Array.isArray(roles) || PERMISSION_INFO[p].locked) continue;
-      out.grants[p] = [...new Set(roles.filter(isRole))];
+      out.grants[p] = [...new Set(roles.filter(isRoleKey))];
     }
   }
   if (o.hidden && typeof o.hidden === "object") {
     for (const [r, keys] of Object.entries(o.hidden as Record<string, unknown>)) {
-      if (!isRole(r) || r === "QHSE" || !Array.isArray(keys)) continue;
+      if (!isRoleKey(r) || r === "QHSE" || !Array.isArray(keys)) continue;
       const list = [...new Set(keys.filter((k): k is string => typeof k === "string" && hideableKeys.has(k)))];
       if (list.length) out.hidden[r] = list;
     }
@@ -145,29 +161,32 @@ export function parseRbacSettings(raw: string | null | undefined): RbacSettings 
   return out;
 }
 
-/** Mag deze rol dit recht krijgen? QHSE heeft alles, de auditor alleen leesrechten, `locked` = standaard. */
-export function permissionEditable(permission: Permission, role: Role): boolean {
+/** Mag deze rol dit recht krijgen? QHSE heeft alles, een rol die alleen leest alleen leesrechten, `locked` = standaard. */
+export function permissionEditable(permission: Permission, role: RoleDef): boolean {
   const info = PERMISSION_INFO[permission];
-  if (info.locked || role === "QHSE") return false;
-  if (role === "AUDITOR") return !!info.viewOnly;
+  if (info.locked || role.key === "QHSE") return false;
+  if (role.readOnly) return !!info.viewOnly;
   return true;
 }
 
-/** De rollen die een recht nu hebben, met de vaste regels toegepast. */
-export function rolesFor(settings: RbacSettings, permission: Permission): Role[] {
-  const base: readonly Role[] = settings.grants[permission] ?? PERMISSIONS[permission];
-  const defaults: readonly Role[] = PERMISSIONS[permission];
-  return RBAC_ROLES.filter((r) => {
-    if (r === "QHSE") return true;
-    if (!permissionEditable(permission, r)) return defaults.includes(r) && (r !== "AUDITOR" || !!PERMISSION_INFO[permission].viewOnly);
-    return base.includes(r);
-  });
+const defaultHas = (permission: Permission, key: string) => (PERMISSIONS[permission] as readonly string[]).includes(key);
+
+/** De rolsleutels die een recht nu hebben, met de vaste regels toegepast. */
+export function rolesFor(settings: RbacSettings, permission: Permission, roles: readonly RoleDef[] = BUILTIN_ROLES): string[] {
+  const granted: readonly string[] | undefined = settings.grants[permission];
+  return roles
+    .filter((r) => {
+      if (r.key === "QHSE") return true;
+      if (!permissionEditable(permission, r)) return defaultHas(permission, r.key) && (!r.readOnly || !!PERMISSION_INFO[permission].viewOnly);
+      return granted ? granted.includes(r.key) : defaultHas(permission, r.key);
+    })
+    .map((r) => r.key);
 }
 
-/** De hele rechtentabel zoals hij nu geldt. */
-export function effectiveTable(settings: RbacSettings): Record<Permission, readonly Role[]> {
-  const out = {} as Record<Permission, readonly Role[]>;
-  for (const p of Object.keys(PERMISSIONS) as Permission[]) out[p] = rolesFor(settings, p);
+/** De hele rechtentabel zoals hij nu geldt (per recht de rolsleutels). */
+export function effectiveTable(settings: RbacSettings, roles: readonly RoleDef[] = BUILTIN_ROLES): Record<Permission, readonly string[]> {
+  const out = {} as Record<Permission, readonly string[]>;
+  for (const p of Object.keys(PERMISSIONS) as Permission[]) out[p] = rolesFor(settings, p, roles);
   return out;
 }
 
@@ -185,54 +204,84 @@ export function moduleForPath(path: string): ModuleInfo | undefined {
   return best;
 }
 
-/** Ziet deze rol het onderdeel van dit pad? (QHSE altijd; paden buiten een onderdeel altijd.) */
+/** Ziet deze rol het onderdeel van dit pad? (paden buiten een onderdeel altijd.) */
 export function pathVisible(hidden: readonly string[], path: string): boolean {
   if (!hidden.length) return true;
   const m = moduleForPath(path);
   return !m || !m.hideable || !hidden.includes(m.key);
 }
 
-/** Wijkt dit vakje af van de standaard? (voor de markering in de tabel) */
-export function differsFromDefault(settings: RbacSettings, permission: Permission, role: Role): boolean {
-  return rolesFor(settings, permission).includes(role) !== rolesFor({ grants: {}, hidden: {} }, permission).includes(role);
+/** Wijkt dit vakje af van de standaard? (voor de markering in de tabel; bij een eigen rol is alles 'eigen keuze') */
+export function differsFromDefault(settings: RbacSettings, permission: Permission, role: RoleDef): boolean {
+  if (!role.builtIn) return false;
+  return rolesFor(settings, permission, [role]).length !== rolesFor(EMPTY, permission, [role]).length;
 }
 
 /**
- * Nieuwe instelling uit het formulier: vinkjes `perm:<recht>:<rol>` en `mod:<onderdeel>:<rol>`. Alleen afwijkingen van
- * de standaard worden bewaard, zodat een latere wijziging van de standaard gewoon doorwerkt.
+ * Nieuwe instelling uit het formulier: vinkjes `perm:<recht>:<rolsleutel>` en `mod:<onderdeel>:<rolsleutel>`. Alleen
+ * afwijkingen van de standaard worden bewaard, zodat een latere wijziging van de standaard gewoon doorwerkt.
  */
-export function settingsFromForm(checked: ReadonlySet<string>): RbacSettings {
+export function settingsFromForm(checked: ReadonlySet<string>, roles: readonly RoleDef[] = BUILTIN_ROLES): RbacSettings {
   const out: RbacSettings = { grants: {}, hidden: {} };
   for (const p of Object.keys(PERMISSIONS) as Permission[]) {
     if (PERMISSION_INFO[p].locked) continue;
-    const defaults = rolesFor({ grants: {}, hidden: {} }, p);
-    const roles = RBAC_ROLES.filter((r) => (permissionEditable(p, r) ? checked.has(`perm:${p}:${r}`) : defaults.includes(r)));
-    const same = roles.length === defaults.length && roles.every((r) => defaults.includes(r));
-    if (!same) out.grants[p] = roles;
+    const defaults = rolesFor(EMPTY, p, roles);
+    const keys = roles.filter((r) => (permissionEditable(p, r) ? checked.has(`perm:${p}:${r.key}`) : defaults.includes(r.key))).map((r) => r.key);
+    const same = keys.length === defaults.length && keys.every((k) => defaults.includes(k));
+    if (!same) out.grants[p] = keys;
   }
-  for (const r of RBAC_ROLES) {
-    if (r === "QHSE") continue;
-    const hidden = MODULES.filter((m) => m.hideable && !checked.has(`mod:${m.key}:${r}`)).map((m) => m.key);
-    if (hidden.length) out.hidden[r] = hidden;
+  for (const r of roles) {
+    if (r.key === "QHSE") continue;
+    const hidden = MODULES.filter((m) => m.hideable && !checked.has(`mod:${m.key}:${r.key}`)).map((m) => m.key);
+    if (hidden.length) out.hidden[r.key] = hidden;
   }
   return out;
 }
 
+/** Nieuwe eigen rol: begint met de rechten en onderdelen van een bestaande rol (of met niets). */
+export function copyRoleSettings(settings: RbacSettings, from: RoleDef | undefined, to: RoleDef, roles: readonly RoleDef[]): RbacSettings {
+  const all = [...roles.filter((r) => r.key !== to.key), to];
+  const out: RbacSettings = { grants: { ...settings.grants }, hidden: { ...settings.hidden } };
+  for (const p of Object.keys(PERMISSIONS) as Permission[]) {
+    if (PERMISSION_INFO[p].locked) continue;
+    const current = rolesFor(settings, p, all).filter((k) => k !== to.key);
+    const give = !!from && current.includes(from.key) && permissionEditable(p, to);
+    const next = give ? [...current, to.key] : current;
+    const defaults = rolesFor(EMPTY, p, all);
+    const same = next.length === defaults.length && next.every((k) => defaults.includes(k));
+    if (same) delete out.grants[p];
+    else out.grants[p] = next;
+  }
+  delete out.hidden[to.key];
+  // Begint de rol leeg, dan ziet hij alle onderdelen (alleen bekijken) en heeft hij geen rechten.
+  const hidden = from && from.key !== "QHSE" ? (settings.hidden[from.key] ?? []) : [];
+  if (hidden.length) out.hidden[to.key] = [...hidden];
+  return out;
+}
+
+/** Een verwijderde eigen rol uit de instelling halen. */
+export function removeRoleSettings(settings: RbacSettings, key: string): RbacSettings {
+  const out: RbacSettings = { grants: {}, hidden: { ...settings.hidden } };
+  for (const [p, keys] of Object.entries(settings.grants) as [Permission, string[]][]) out.grants[p] = keys.filter((k) => k !== key);
+  delete out.hidden[key];
+  return out;
+}
+
 /** Leesbare lijst van wat er verandert (voor het logboek). */
-export function describeChanges(before: RbacSettings, after: RbacSettings, roleLabel: (r: Role) => string): string[] {
+export function describeChanges(before: RbacSettings, after: RbacSettings, roles: readonly RoleDef[] = BUILTIN_ROLES): string[] {
   const lines: string[] = [];
   for (const m of MODULES) {
-    for (const r of RBAC_ROLES) {
-      if (!m.hideable || r === "QHSE") continue;
-      const was = !(before.hidden[r] ?? []).includes(m.key);
-      const now = !(after.hidden[r] ?? []).includes(m.key);
-      if (was !== now) lines.push(`${m.label} — ${roleLabel(r)}: ${now ? "tonen" : "niet tonen"}`);
+    for (const r of roles) {
+      if (!m.hideable || r.key === "QHSE") continue;
+      const was = !(before.hidden[r.key] ?? []).includes(m.key);
+      const now = !(after.hidden[r.key] ?? []).includes(m.key);
+      if (was !== now) lines.push(`${m.label} — ${r.label}: ${now ? "tonen" : "niet tonen"}`);
     }
     for (const p of m.permissions) {
-      const a = rolesFor(before, p);
-      const b = rolesFor(after, p);
-      for (const r of RBAC_ROLES)
-        if (a.includes(r) !== b.includes(r)) lines.push(`${m.label} — ${PERMISSION_INFO[p].label} — ${roleLabel(r)}: ${b.includes(r) ? "aan" : "uit"}`);
+      const a = rolesFor(before, p, roles);
+      const b = rolesFor(after, p, roles);
+      for (const r of roles)
+        if (a.includes(r.key) !== b.includes(r.key)) lines.push(`${m.label} — ${PERMISSION_INFO[p].label} — ${r.label}: ${b.includes(r.key) ? "aan" : "uit"}`);
     }
   }
   return lines;

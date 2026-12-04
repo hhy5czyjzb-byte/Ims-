@@ -2,47 +2,57 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
-import { ROLE_LABEL } from "@/lib/labels";
 import { formatDateTime } from "@/lib/format";
 import {
   differsFromDefault,
   MODULES,
   parseRbacSettings,
+  roleDefs,
   PERMISSION_INFO,
   permissionEditable,
-  RBAC_ROLES,
   RBAC_SETTINGS_KEY,
   rolesFor,
+  type RbacSettings,
+  type RoleDef,
 } from "@/lib/rbac-config";
 import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
+import { Disclosure, Field } from "@/components/ui";
 import { BeheerNav } from "../beheer-nav";
-import { resetRbacSettings, saveRbacSettings } from "./actions";
+import { createCustomRole, deleteCustomRole, moveCustomRole, resetRbacSettings, saveRbacSettings, updateCustomRole } from "./actions";
 
 export const metadata = { title: "Rollen en rechten" };
 
-const ROLE_HEAD: Record<string, string> = { QHSE: "QHSE", DIRECTIE: "Directie", MIDDENKADER: "Middenkader", AUDITOR: "Auditor" };
-
-/** Per rol instellen welke onderdelen iemand ziet en wat hij mag. Iedereen die Stamgegevens ziet kan het lezen; QHSE wijzigt. */
-export default async function RightsPage() {
+/** Per rol instellen welke onderdelen iemand ziet en wat hij mag, en eigen rollen toevoegen. Iedereen die Stamgegevens ziet kan het lezen; QHSE wijzigt. */
+export default async function RightsPage({ searchParams }: { searchParams: Promise<{ rol?: string }> }) {
   const user = await requireUser();
-  const canEdit = can(user.role, "rbac.manage");
-  const [row, counts] = await Promise.all([
+  const sp = await searchParams;
+  const canEdit = can(user, "rbac.manage");
+  const [row, baseCounts, customList] = await Promise.all([
     prisma.appSetting.findUnique({ where: { key: RBAC_SETTINGS_KEY }, include: { updatedBy: { select: { name: true } } } }),
-    prisma.user.groupBy({ by: ["role"], where: { active: true }, _count: true }),
+    prisma.user.groupBy({ by: ["role"], where: { active: true, customRoleId: null }, _count: true }),
+    prisma.customRole.findMany({
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      include: { _count: { select: { users: { where: { active: true } } } } },
+    }),
   ]);
+  // Vers gelezen (niet uit applyRbacSettings): na opslaan toont de pagina direct de nieuwe stand.
   const settings = parseRbacSettings(row?.value);
-  const count = (r: string) => counts.find((c) => c.role === r)?._count ?? 0;
-  const changed = Object.keys(settings.grants).length + Object.keys(settings.hidden).length > 0;
-  const shown = (key: string, role: (typeof RBAC_ROLES)[number]) => role === "QHSE" || !(settings.hidden[role] ?? []).includes(key);
+  const roles = roleDefs(customList);
+  const count = (r: RoleDef) =>
+    r.builtIn ? (baseCounts.find((c) => c.role === r.key)?._count ?? 0) : (customList.find((c) => c.id === r.id)?._count.users ?? 0);
+  const builtInChanged = roles.some(
+    (r) => r.builtIn && MODULES.some((m) => (m.hideable && !shownIn(settings, m.key, r)) || m.permissions.some((p) => differsFromDefault(settings, p, r))),
+  );
+  const custom = roles.filter((r) => !r.builtIn);
 
   return (
     <>
       <PageHeader
         title="Rollen en rechten"
-        description="Per rol instellen welke onderdelen iemand ziet en wat hij daarin mag. Wie welke rol heeft, stel je per persoon in bij Gebruikers."
+        description="Per rol instellen welke onderdelen iemand ziet en wat hij daarin mag, en zelf rollen toevoegen. Wie welke rol heeft, stel je per persoon in bij Gebruikers."
       />
       <BeheerNav active="/beheer/rechten" />
 
@@ -51,44 +61,135 @@ export default async function RightsPage() {
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[10rem_1fr]">
           <dt className="font-semibold">Rol</dt>
           <dd>
-            Bepaalt wat iemand in het IMS ziet en mag: <strong>QHSE</strong>, <strong>Directie</strong>, <strong>Middenkader</strong> of{" "}
-            <strong>Auditor</strong>. Per persoon in te stellen bij <Link href="/beheer/gebruikers">Gebruikers</Link> (met de Microsoft 365-login komt de rol
-            uit de groep in Entra ID). Wat een rol mag, stel je hieronder in.
+            Bepaalt wat iemand in het IMS ziet en mag. Er zijn vier vaste rollen (<strong>QHSE</strong>, <strong>Directie</strong>, <strong>Middenkader</strong>
+            , <strong>Auditor</strong>) en je kunt hieronder <strong>eigen rollen</strong> toevoegen, bijvoorbeeld &lsquo;Interne auditor&rsquo; of
+            &lsquo;Projectleider&rsquo;. Per persoon kies je de rol bij <Link href="/beheer/gebruikers">Gebruikers</Link>.
           </dd>
           <dt className="font-semibold">Functie</dt>
           <dd>
-            De functie in de organisatie (bijv. uitvoerder, projectleider). Wordt gebruikt in de RACI van de processen en geeft <em>geen</em> rechten. Beheer
-            bij <Link href="/beheer/functies">Functies</Link>.
+            De functie in de organisatie (bijv. uitvoerder). Wordt gebruikt in de RACI van de processen en geeft <em>geen</em> rechten. Beheer bij{" "}
+            <Link href="/beheer/functies">Functies</Link>.
           </dd>
           <dt className="font-semibold">Eigenaar</dt>
           <dd>
             Geen rol, maar iemand die bij een actie, risico, wettelijke eis of doelstelling als eigenaar staat. Rechten met &lsquo;eigen&rsquo; gelden voor wat
-            je eigenaar (of aanmaker) bent; zo mag middenkader de eigen wettelijke eisen toetsen en de eigen acties afwerken.
+            je eigenaar (of aanmaker) bent.
           </dd>
           <dt className="font-semibold">Vast</dt>
           <dd>
-            QHSE ziet en mag altijd alles (zo kan niemand zichzelf buitensluiten). De auditor kan alleen kijken: je kunt onderdelen voor de auditor uitzetten en
-            leesrechten geven, maar nooit wijzigrechten.
+            QHSE ziet en mag altijd alles (zo kan niemand zichzelf buitensluiten). Een rol die <strong>alleen lezen</strong> is (de auditor, of een eigen rol
+            met dat vinkje) kan nooit iets wijzigen; je kunt wel onderdelen uitzetten en leesrechten geven.
           </dd>
         </dl>
+      </section>
+
+      <section className="card mb-6" id="eigen-rollen">
+        <h2 className="mb-2">Eigen rollen</h2>
+        {customList.length === 0 ? (
+          <p className="text-sm text-neutral-600">Nog geen eigen rollen.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Rol</th>
+                <th>Soort</th>
+                <th className="text-right">Personen</th>
+                {canEdit && <th className="print:hidden" />}
+              </tr>
+            </thead>
+            <tbody>
+              {customList.map((c, i) => (
+                <tr key={c.id} id={`rol-${c.id}`}>
+                  <td>
+                    <div className="font-medium">{c.name}</div>
+                    {c.description && <div className="text-xs text-neutral-500">{c.description}</div>}
+                    {canEdit && sp.rol === c.id && (
+                      <Form action={updateCustomRole.bind(null, c.id)} className="mt-2 grid gap-2 sm:grid-cols-2" key={c.updatedAt.toISOString()}>
+                        <RoleFields name={c.name} description={c.description ?? ""} readOnly={c.readOnly} />
+                        <div className="flex gap-2 sm:col-span-2">
+                          <SubmitButton>Opslaan</SubmitButton>
+                          <Link href="/beheer/rechten#eigen-rollen" className="btn-secondary no-underline">
+                            Annuleren
+                          </Link>
+                        </div>
+                      </Form>
+                    )}
+                  </td>
+                  <td className="text-sm">{c.readOnly ? "Alleen lezen" : "Lezen en (volgens de rechten) wijzigen"}</td>
+                  <td className="text-right tabular-nums">{c._count.users ? <Link href="/beheer/gebruikers">{c._count.users}</Link> : 0}</td>
+                  {canEdit && (
+                    <td className="text-right whitespace-nowrap print:hidden">
+                      <span className="inline-flex flex-wrap justify-end gap-1">
+                        <Link href={`/beheer/rechten?rol=${c.id}#rol-${c.id}`} className="btn-secondary px-2 py-1 text-xs no-underline">
+                          ✎ Wijzigen
+                        </Link>
+                        <ActionButton action={moveCustomRole.bind(null, c.id, -1)} label="▲" title="Kolom naar links" disabled={i === 0} />
+                        <ActionButton action={moveCustomRole.bind(null, c.id, 1)} label="▼" title="Kolom naar rechts" disabled={i === customList.length - 1} />
+                        <ActionButton
+                          action={deleteCustomRole.bind(null, c.id)}
+                          label="✕"
+                          title={c._count.users ? "Kan pas weg als niemand deze rol meer heeft" : "Rol verwijderen"}
+                          confirm={`Rol "${c.name}" verwijderen?`}
+                        />
+                      </span>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {canEdit && (
+          <div className="mt-3 print:hidden">
+            <Disclosure summary="+ Rol toevoegen">
+              <Form action={createCustomRole} resetOnSuccess className="grid gap-3 sm:grid-cols-2">
+                <RoleFields name="" description="" readOnly={false} />
+                <Field label="Begin met de rechten van">
+                  <select name="from" defaultValue="MIDDENKADER" className="input">
+                    <option value="">Niets (alle onderdelen bekijken, geen rechten)</option>
+                    {roles
+                      .filter((r) => r.key !== "QHSE")
+                      .map((r) => (
+                        <option key={r.key} value={r.key}>
+                          {r.label}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+                <div className="sm:col-span-2">
+                  <SubmitButton>Rol toevoegen</SubmitButton>
+                  <p className="mt-1 text-xs text-neutral-500">Daarna pas je de rechten aan in de nieuwe kolom hieronder en kies je de rol bij de personen.</p>
+                </div>
+              </Form>
+            </Disclosure>
+          </div>
+        )}
       </section>
 
       <Form action={saveRbacSettings} key={row?.updatedAt.toISOString() ?? "standaard"}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <p className="text-sm text-neutral-600">
-            {changed ? (
+            {row ? (
               <>
-                Aangepast{row?.updatedBy ? ` door ${row.updatedBy.name}` : ""} op {row ? formatDateTime(row.updatedAt) : ""}.{" "}
+                Laatst gewijzigd{row.updatedBy ? ` door ${row.updatedBy.name}` : ""} op {formatDateTime(row.updatedAt)}.{" "}
+              </>
+            ) : null}
+            {builtInChanged ? (
+              <>
                 <span className="rounded bg-amber-100 px-1">Geel</span> = anders dan de standaard.
               </>
             ) : (
-              "Dit is de standaardinstelling."
+              "De vaste rollen staan op de standaard."
             )}
           </p>
           {canEdit && (
             <div className="flex flex-wrap items-center gap-2">
-              {changed && (
-                <ActionButton action={resetRbacSettings} label="Standaard terugzetten" confirm="Alle rollen en rechten terugzetten naar de standaard?" />
+              {builtInChanged && (
+                <ActionButton
+                  action={resetRbacSettings}
+                  label="Vaste rollen naar standaard"
+                  confirm="De rechten van QHSE, Directie, Middenkader en Auditor terugzetten naar de standaard? Eigen rollen blijven zoals ze zijn."
+                />
               )}
               <SubmitButton>Opslaan</SubmitButton>
             </div>
@@ -99,10 +200,11 @@ export default async function RightsPage() {
           <thead>
             <tr>
               <th>Onderdeel / recht</th>
-              {RBAC_ROLES.map((r) => (
-                <th key={r} className="w-28 text-center">
-                  {ROLE_HEAD[r]}
+              {roles.map((r) => (
+                <th key={r.key} className="w-28 text-center">
+                  {r.label}
                   <div className="text-xs font-normal opacity-80">
+                    {!r.builtIn && <div>{r.readOnly ? "eigen rol · alleen lezen" : "eigen rol"}</div>}
                     {count(r)} {count(r) === 1 ? "persoon" : "personen"}
                   </div>
                 </th>
@@ -111,7 +213,7 @@ export default async function RightsPage() {
           </thead>
           <tbody>
             {MODULES.map((m) => (
-              <ModuleRows key={m.key} moduleKey={m.key} canEdit={canEdit} settings={settings} shown={shown} />
+              <ModuleRows key={m.key} moduleKey={m.key} canEdit={canEdit} settings={settings} roles={roles} />
             ))}
           </tbody>
         </table>
@@ -124,9 +226,29 @@ export default async function RightsPage() {
       </Form>
       <p className="mt-4 text-xs text-neutral-500">
         Een onderdeel dat uitstaat verdwijnt uit het menu, de pagina&apos;s geven &lsquo;Geen toegang&rsquo; en het dashboard en Mijn werk laten het weg. Namen
-        en gegevens uit dat onderdeel kunnen nog wel voorkomen op andere pagina&apos;s (bijv. de herkomst van een actie). Elke wijziging staat in het{" "}
+        en gegevens uit dat onderdeel kunnen nog wel voorkomen op andere pagina&apos;s (bijv. de herkomst van een actie).
+        {custom.length > 0 && " Bij een eigen rol is elk vakje een eigen keuze (er is geen standaard)."} Met de Microsoft 365-login heeft iemand met een eigen
+        rol nog steeds een IMS-groep in Entra ID nodig om in te loggen; de eigen rol bepaalt daarna de rechten. Elke wijziging staat in het{" "}
         <Link href="/beheer/logboek">logboek</Link>.
       </p>
+    </>
+  );
+}
+
+const shownIn = (settings: RbacSettings, key: string, role: RoleDef) => role.key === "QHSE" || !(settings.hidden[role.key] ?? []).includes(key);
+
+function RoleFields({ name, description, readOnly }: { name: string; description: string; readOnly: boolean }) {
+  return (
+    <>
+      <Field label="Naam">
+        <input name="name" required minLength={2} maxLength={60} defaultValue={name} className="input" placeholder="Bijv. Interne auditor" />
+      </Field>
+      <Field label="Omschrijving (optioneel)">
+        <input name="description" maxLength={500} defaultValue={description} className="input" placeholder="Voor wie is deze rol?" />
+      </Field>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="readOnly" defaultChecked={readOnly} /> Alleen lezen (zoals de auditor: kan nooit iets wijzigen)
+      </label>
     </>
   );
 }
@@ -145,17 +267,7 @@ function Cell({ name, checked, editable, differs, title }: { name: string; check
   );
 }
 
-function ModuleRows({
-  moduleKey,
-  canEdit,
-  settings,
-  shown,
-}: {
-  moduleKey: string;
-  canEdit: boolean;
-  settings: ReturnType<typeof parseRbacSettings>;
-  shown: (key: string, role: (typeof RBAC_ROLES)[number]) => boolean;
-}) {
+function ModuleRows({ moduleKey, canEdit, settings, roles }: { moduleKey: string; canEdit: boolean; settings: RbacSettings; roles: RoleDef[] }) {
   const m = MODULES.find((x) => x.key === moduleKey)!;
   return (
     <>
@@ -164,37 +276,37 @@ function ModuleRows({
           {m.label}
           <div className="text-xs font-normal text-neutral-500">{m.hideable ? "Onderdeel tonen (bekijken)" : "Altijd zichtbaar"}</div>
         </td>
-        {RBAC_ROLES.map((r) => {
-          const on = shown(m.key, r);
+        {roles.map((r) => {
+          const on = shownIn(settings, m.key, r);
           return (
             <Cell
-              key={r}
-              name={`mod:${m.key}:${r}`}
+              key={r.key}
+              name={`mod:${m.key}:${r.key}`}
               checked={!m.hideable || on}
-              editable={canEdit && m.hideable && r !== "QHSE"}
-              differs={m.hideable && !on}
-              title={`${m.label} tonen voor ${ROLE_LABEL[r]}`}
+              editable={canEdit && m.hideable && r.key !== "QHSE"}
+              differs={r.builtIn && m.hideable && !on}
+              title={`${m.label} tonen voor ${r.label}`}
             />
           );
         })}
       </tr>
       {m.permissions.map((p) => {
         const info = PERMISSION_INFO[p];
-        const roles = rolesFor(settings, p);
+        const has = rolesFor(settings, p, roles);
         return (
           <tr key={p}>
             <td className="pl-6">
               {info.label}
               {info.help && <div className="text-xs text-neutral-500">{info.help}</div>}
             </td>
-            {RBAC_ROLES.map((r) => (
+            {roles.map((r) => (
               <Cell
-                key={r}
-                name={`perm:${p}:${r}`}
-                checked={roles.includes(r)}
+                key={r.key}
+                name={`perm:${p}:${r.key}`}
+                checked={has.includes(r.key)}
                 editable={canEdit && permissionEditable(p, r)}
                 differs={differsFromDefault(settings, p, r)}
-                title={`${info.label} — ${ROLE_LABEL[r]}`}
+                title={`${info.label} — ${r.label}`}
               />
             ))}
           </tr>

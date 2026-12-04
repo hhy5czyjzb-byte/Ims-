@@ -37,7 +37,7 @@ export default async function ChecklistPage({ params }: { params: Promise<{ id: 
   });
   if (!t) notFound();
   await logAudit({ user, action: "VIEW", entityType: "ChecklistTemplate", entityId: id });
-  const canEdit = can(user.role, "audits.edit");
+  const canEdit = can(user, "audits.edit");
   const norms = canEdit
     ? await prisma.norm.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { code: "asc" }], select: { id: true, code: true } })
     : [];

@@ -30,7 +30,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
   if (!doc) notFound();
   await logAudit({ user, action: "VIEW", entityType: "Document", entityId: id });
 
-  const canEdit = can(user.role, "documents.edit");
+  const canEdit = can(user, "documents.edit");
 
   // Voorbeeld via Graph (met de rechten van de gebruiker); stil overslaan als dat niet kan.
   let previewUrl: string | null = null;

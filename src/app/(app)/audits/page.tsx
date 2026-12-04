@@ -83,7 +83,7 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
             <Link href="/audits/checklists" className="btn-secondary">
               Checklists
             </Link>
-            {can(user.role, "audits.edit") && (
+            {can(user, "audits.edit") && (
               <Link href="/audits/import" className="btn-secondary">
                 Importeren uit Excel
               </Link>
@@ -101,7 +101,7 @@ export default async function AuditsPage({ searchParams }: { searchParams: Promi
         <StatCard label="Open observaties" value={openOf("OBSERVATION")} hint="alle jaren" />
       </div>
 
-      {can(user.role, "audits.edit") && (
+      {can(user, "audits.edit") && (
         <div className="mb-6">
           <Disclosure summary="Audit plannen">
             <AuditForm

@@ -9,7 +9,7 @@ export const metadata = { title: "Importeren wet- en regelgeving" };
 
 export default async function LegalImportPage() {
   const user = await requireUser();
-  if (!can(user.role, "legal.edit")) {
+  if (!can(user, "legal.edit")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

@@ -40,8 +40,8 @@ export default async function NormCoveragePage({
 }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canEdit = can(user.role, "audits.edit");
-  const canEditNorms = canEdit && can(user.role, "norms.edit");
+  const canEdit = can(user, "audits.edit");
+  const canEditNorms = canEdit && can(user, "norms.edit");
   const thisYear = new Date().getUTCFullYear();
   const from = Number(sp.vanaf) >= 2000 && Number(sp.vanaf) <= 2100 ? Number(sp.vanaf) : thisYear - 1;
   const showAll = canEdit && sp.alle === "1";

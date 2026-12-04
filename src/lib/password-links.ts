@@ -47,13 +47,22 @@ export async function findValidToken(code: string) {
 }
 
 /** Tekst van de mail (ook voor mailto als er geen mailserver is ingesteld). */
-export function linkMail(p: { name: string; email: string; role: Role; purpose: LinkPurpose; url: string; expiresAt: Date; minutes?: number }) {
+export function linkMail(p: {
+  name: string;
+  email: string;
+  role: Role;
+  roleName?: string;
+  purpose: LinkPurpose;
+  url: string;
+  expiresAt: Date;
+  minutes?: number;
+}) {
   const until = p.expiresAt.toLocaleString("nl-NL", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Amsterdam" });
   const subject = p.purpose === "INVITE" ? "Uitnodiging IMS Rouwmaat Groep: stel je wachtwoord in" : "IMS Rouwmaat Groep: nieuw wachtwoord instellen";
   const paragraphs =
     p.purpose === "INVITE"
       ? [
-          `Je hebt toegang gekregen tot het integraal managementsysteem (IMS) van Rouwmaat Groep, met de rol ${ROLE_LABEL[p.role]}.`,
+          `Je hebt toegang gekregen tot het integraal managementsysteem (IMS) van Rouwmaat Groep, met de rol ${p.roleName ?? ROLE_LABEL[p.role]}.`,
           `Stel via de knop hieronder je eigen wachtwoord in (minimaal 12 tekens). Daarna log je in met je e-mailadres ${p.email} en dat wachtwoord.`,
           `De link werkt één keer en is geldig tot ${until}.`,
         ]
@@ -79,7 +88,8 @@ export async function sendPasswordLink(
   minutes?: number,
 ) {
   const link = await createPasswordLink(user.id, purpose, createdById, minutes);
-  const mail = linkMail({ ...user, purpose, ...link });
+  const custom = await prisma.user.findUnique({ where: { id: user.id }, select: { customRole: { select: { name: true } } } });
+  const mail = linkMail({ ...user, roleName: custom?.customRole?.name, purpose, ...link });
   let mailed = false;
   let mailError: string | null = null;
   if (mailConfigured()) {

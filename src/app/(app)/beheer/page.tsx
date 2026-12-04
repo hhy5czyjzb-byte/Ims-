@@ -18,8 +18,8 @@ export const metadata = { title: "Stamgegevens" };
 
 export default async function MasterDataPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
-  const showBackups = localMode && can(user.role, "backup.manage");
+  const canEdit = can(user, "masterdata.edit");
+  const showBackups = localMode && can(user, "backup.manage");
   const backups = showBackups ? listBackups().slice(0, 8) : [];
   const [locations, locNoAddress, disciplines, functions, users, norms, auditCount, choiceCount] = await Promise.all([
     prisma.location.count({ where: { active: true } }),
@@ -55,7 +55,7 @@ export default async function MasterDataPage() {
       title: "Herinneringsmail",
       value: reminders.enabled ? "Aan" : "Uit",
       text: "Wekelijkse mail met wat te laat is of binnenkort verloopt; aan of uit, voor iedereen of per persoon.",
-      show: can(user.role, "reminders.manage"),
+      show: can(user, "reminders.manage"),
     },
     { href: "/normen", title: "Normen", value: String(norms), text: "Normen en eisen toevoegen, wijzigen en verwijderen." },
     { href: "/milieuaspecten/significantie", title: "Significantie", value: "⚙", text: "Wanneer is een milieuaspect significant?" },
@@ -71,7 +71,7 @@ export default async function MasterDataPage() {
       title: "Logboek",
       value: auditCount.toLocaleString("nl-NL"),
       text: "Audit trail: wie deed wat en wanneer.",
-      show: can(user.role, "auditlog.view"),
+      show: can(user, "auditlog.view"),
     },
   ];
 

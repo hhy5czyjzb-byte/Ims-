@@ -24,7 +24,7 @@ type SP = { ronde?: string; status?: string; soort?: string; oordeel?: string; b
 export default async function SupplierEvaluationsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canManage = can(user.role, "suppliers.manage");
+  const canManage = can(user, "suppliers.manage");
   const rounds = await loadRounds();
   const round = rounds.find((r) => r.id === sp.ronde) ?? rounds.find((r) => r.status === "OPEN") ?? rounds[0];
 

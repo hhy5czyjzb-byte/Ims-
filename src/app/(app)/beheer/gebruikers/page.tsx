@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { loadCustomRoles } from "@/lib/rbac-data";
+import { RoleSelect } from "@/components/role-select";
 import { can } from "@/lib/rbac";
 import { authMode } from "@/lib/env";
 import { prisma } from "@/lib/db";
@@ -16,20 +18,21 @@ export const metadata = { title: "Gebruikers" };
 
 export default async function UsersPage() {
   const me = await requireUser();
-  const canEdit = can(me.role, "masterdata.edit");
-  const [users, functions] = await Promise.all([
+  const canEdit = can(me, "masterdata.edit");
+  const [users, functions, customRoles] = await Promise.all([
     prisma.user.findMany({
       orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }],
-      include: { jobFunction: true, _count: { select: { ownedActions: true } } },
+      include: { jobFunction: true, customRole: { select: { name: true } }, _count: { select: { ownedActions: true } } },
     }),
     prisma.jobFunction.findMany({ orderBy: { name: "asc" } }),
+    loadCustomRoles(),
   ]);
   const mode = authMode;
   return (
     <>
       <PageHeader
         title="Stamgegevens"
-        description="Personen in het IMS met hun rol (QHSE, directie, middenkader, auditor) en functie. De rol bepaalt wat iemand ziet en mag (zie Rollen en rechten); de functie is alleen informatief (RACI). Personen kunnen eigenaar zijn van acties, risico's, wettelijke eisen, processen en doelstellingen."
+        description="Personen in het IMS met hun rol (QHSE, directie, middenkader, auditor of een eigen rol) en functie. De rol bepaalt wat iemand ziet en mag (zie Rollen en rechten); de functie is alleen informatief (RACI). Personen kunnen eigenaar zijn van acties, risico's, wettelijke eisen, processen en doelstellingen."
       />
       <BeheerNav active="/beheer/gebruikers" />
       {canEdit && (
@@ -43,13 +46,7 @@ export default async function UsersPage() {
                 <input name="email" type="email" required maxLength={200} className="input" placeholder="naam@rouwmaat.nl" />
               </Field>
               <Field label="Rol">
-                <select name="role" defaultValue="MIDDENKADER" className="input">
-                  {(["MIDDENKADER", "DIRECTIE", "QHSE", "AUDITOR"] as const).map((r) => (
-                    <option key={r} value={r}>
-                      {ROLE_LABEL[r]}
-                    </option>
-                  ))}
-                </select>
+                <RoleSelect defaultValue="MIDDENKADER" customRoles={customRoles} />
               </Field>
               <Field label="Functie">
                 <Select name="jobFunctionId" placeholder="Geen" options={functions.map((f) => ({ value: f.id, label: f.name }))} />
@@ -93,16 +90,18 @@ export default async function UsersPage() {
                 <td>
                   <Badge
                     className={
-                      u.role === "QHSE"
-                        ? "bg-brand-red text-white"
-                        : u.role === "DIRECTIE"
-                          ? "bg-brand-grey-light text-neutral-900"
-                          : u.role === "AUDITOR"
-                            ? "bg-sky-100 text-sky-900"
-                            : undefined
+                      u.customRole
+                        ? "bg-violet-100 text-violet-900"
+                        : u.role === "QHSE"
+                          ? "bg-brand-red text-white"
+                          : u.role === "DIRECTIE"
+                            ? "bg-brand-grey-light text-neutral-900"
+                            : u.role === "AUDITOR"
+                              ? "bg-sky-100 text-sky-900"
+                              : undefined
                     }
                   >
-                    {ROLE_LABEL[u.role]}
+                    {u.customRole?.name ?? ROLE_LABEL[u.role]}
                   </Badge>
                 </td>
                 <td>{u.jobFunction?.name ?? "—"}</td>

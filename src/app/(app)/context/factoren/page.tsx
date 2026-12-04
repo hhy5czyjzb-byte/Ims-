@@ -15,7 +15,7 @@ export const metadata = { title: "Contextfactoren" };
 
 export default async function ContextFactorsPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "context.edit");
+  const canEdit = can(user, "context.edit");
   const [factors, links, riskNames, aspectNames] = await Promise.all([
     prisma.contextFactor.findMany({ orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { name: "asc" }] }),
     getFactorLinks(),

@@ -19,7 +19,7 @@ export const metadata = { title: "Keuzelijsten" };
  */
 export default async function ChoiceListsPage({ searchParams }: { searchParams: Promise<{ lijst?: string }> }) {
   const user = await requireUser();
-  const canEdit = can(user.role, "masterdata.edit");
+  const canEdit = can(user, "masterdata.edit");
   const { lijst } = await searchParams;
   const def = choiceListDef(lijst ?? "") ?? CHOICE_LISTS[0];
   if (canEdit) await ensureChoiceDefaults(); // standaardwaarden eenmalig in de database, zodat ze te wijzigen zijn

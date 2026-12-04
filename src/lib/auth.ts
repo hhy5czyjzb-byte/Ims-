@@ -15,6 +15,7 @@ import { logAudit } from "@/lib/audit";
 import { can, hiddenModulesFor, roleFromGroups, type Permission } from "@/lib/rbac";
 import { moduleForPath, pathVisible } from "@/lib/rbac-config";
 import { applyRbacSettings } from "@/lib/rbac-data";
+import { ROLE_LABEL } from "@/lib/labels";
 import { UserError } from "@/lib/action-result";
 import { verifyPassword } from "@/lib/passwords";
 
@@ -213,16 +214,30 @@ export const authOptions: NextAuthOptions = {
   },
 };
 
-export type SessionUser = { id: string; name: string; email: string; role: Role };
+/**
+ * `role` = de basisrol (vaste regels zoals alleen lezen); `customRoleId` = een eigen rol uit Stamgegevens → Rollen en
+ * rechten, die voor de rechten voorgaat (zie `roleKeyOf`); `roleLabel` = de naam om te tonen.
+ */
+export type SessionUser = { id: string; name: string; email: string; role: Role; customRoleId: string | null; roleLabel: string };
+type BaseUser = Pick<SessionUser, "id" | "name" | "email" | "role">;
+
+/** Eigen rol van een gebruiker (één keer per verzoek). */
+const customRoleOf = cache((id: string) =>
+  prisma.user.findUnique({ where: { id }, select: { customRole: { select: { id: true, name: true } } } }).then((u) => u?.customRole ?? null),
+);
+
+async function withCustomRole(user: BaseUser): Promise<SessionUser> {
+  const custom = user.role === "QHSE" ? null : await customRoleOf(user.id).catch(() => null);
+  return { ...user, customRoleId: custom?.id ?? null, roleLabel: custom?.name ?? ROLE_LABEL[user.role] };
+}
 
 /**
  * Huidige gebruiker in een servercomponent/-actie; stuurt door naar login als niet ingelogd. Laat ook de rollen en
  * rechten uit Stamgegevens gelden en stuurt naar "Geen toegang" als de rol dit onderdeel niet mag zien.
  */
 export async function requireUser(): Promise<SessionUser> {
-  const user = await resolveUser();
-  await applyRbacSettings();
-  const hidden = hiddenModulesFor(user.role);
+  const [user] = await Promise.all([resolveUser().then(withCustomRole), applyRbacSettings()]);
+  const hidden = hiddenModulesFor(user);
   if (hidden.length) {
     const { headers } = await import("next/headers");
     const path = (await headers()).get("x-ims-path");
@@ -231,7 +246,7 @@ export async function requireUser(): Promise<SessionUser> {
   return user;
 }
 
-async function resolveUser(): Promise<SessionUser> {
+async function resolveUser(): Promise<BaseUser> {
   // Lokale modus (fase 1): geen inlog; de middleware staat alleen verzoeken via localhost toe.
   if (localMode) return getLocalSessionUser();
   const session = await getServerSession(authOptions);
@@ -247,15 +262,21 @@ async function resolveUser(): Promise<SessionUser> {
   return { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role };
 }
 
-/** Rol van de huidige gebruiker zonder door te sturen (null als niet ingelogd), bijv. voor knoppen in de paginakop. */
-export async function currentRole(): Promise<Role | null> {
+/** Rol (met eigen rol) van de huidige gebruiker zonder door te sturen (null als niet ingelogd), bijv. voor knoppen in de paginakop. */
+export async function currentRole(): Promise<{ role: Role; customRoleId: string | null } | null> {
   try {
     await applyRbacSettings();
-    if (localMode) return (await getLocalSessionUser()).role;
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id || !session.user.role) return null;
-    if (authMode === "password" && session.user.pwv !== -1) return (await currentDbUser(session.user.id))?.role ?? null;
-    return session.user.role;
+    let base: { id: string; role: Role } | null;
+    if (localMode) base = await getLocalSessionUser();
+    else {
+      const session = await getServerSession(authOptions);
+      if (!session?.user?.id || !session.user.role) return null;
+      if (authMode === "password" && session.user.pwv !== -1) base = (await currentDbUser(session.user.id)) ?? null;
+      else base = { id: session.user.id, role: session.user.pwv === -1 ? "QHSE" : session.user.role };
+    }
+    if (!base) return null;
+    const custom = base.role === "QHSE" ? null : await customRoleOf(base.id);
+    return { role: base.role, customRoleId: custom?.id ?? null };
   } catch {
     return null;
   }
@@ -269,7 +290,7 @@ const currentDbUser = cache((id: string) =>
 /** Vereis een recht; anders een foutmelding (wordt door error.tsx getoond). */
 export async function requirePermission(permission: Permission): Promise<SessionUser> {
   const user = await requireUser();
-  if (!can(user.role, permission)) {
+  if (!can(user, permission)) {
     throw new UserError("Je hebt geen rechten voor deze handeling.");
   }
   return user;
@@ -281,7 +302,7 @@ export async function requirePermission(permission: Permission): Promise<Session
  */
 export async function requirePagePermission(permission: Permission): Promise<SessionUser> {
   const user = await requireUser();
-  if (!can(user.role, permission)) redirect("/geen-toegang");
+  if (!can(user, permission)) redirect("/geen-toegang");
   return user;
 }
 

@@ -131,7 +131,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const user = await requireUser();
   const sp = await searchParams;
   const compact = sp.weergave === "compact";
-  const canEdit = can(user.role, "co2.manage");
+  const canEdit = can(user, "co2.manage");
   const [d, lookups] = await Promise.all([loadPlanData(), canEdit ? getMeasureLookups() : Promise.resolve(null)]);
   const { measures, groupOf, calc, baseYear, target, pva, inv } = d;
   const byGroup = (g: string) => measures.filter((m) => groupOf(m.co2Measure?.streamGroup) === g);

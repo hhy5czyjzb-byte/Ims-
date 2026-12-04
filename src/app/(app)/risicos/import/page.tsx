@@ -9,7 +9,7 @@ export const metadata = { title: "Risico's en kansen importeren" };
 
 export default async function RiskImportPage() {
   const user = await requireUser();
-  if (!can(user.role, "risks.editAny")) {
+  if (!can(user, "risks.editAny")) {
     return (
       <div className="card max-w-xl">
         <h2>Geen toegang</h2>

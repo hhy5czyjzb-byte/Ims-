@@ -21,7 +21,7 @@ function pctText(pct: number | null) {
 
 export default async function LocationAuditsPage() {
   const user = await requireUser();
-  const canEdit = can(user.role, "legal.edit");
+  const canEdit = can(user, "legal.edit");
 
   const [locations, audits, openActions, questionCount, lookups] = await Promise.all([
     prisma.location.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),

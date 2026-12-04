@@ -41,7 +41,7 @@ const SCORE_CLASS: Record<string, string> = {
 export default async function SupplierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const canManage = can(user.role, "suppliers.manage");
+  const canManage = can(user, "suppliers.manage");
   const s = await prisma.supplier.findUnique({
     where: { id },
     include: {

@@ -130,7 +130,7 @@ export default async function DashboardPage() {
   ]);
 
   // Mijn werk: alles wat bij deze gebruiker ligt (acties, toetsingen, audits, beoordelingen, meldingen).
-  const myWork = workSummary(await loadMyWork({ id: user.id, name: user.name, role: user.role }, today), today);
+  const myWork = workSummary(await loadMyWork(user, today), today);
 
   // Restrisico's (open + beheerst): positie na maatregelen, of bruto als nog niet beoordeeld.
   const riskCounts: Record<string, number> = {};
@@ -180,7 +180,7 @@ export default async function DashboardPage() {
 
   // Back-upwaarschuwing (lokale modus, alleen QHSE): geen geslaagde back-up in de laatste 2 dagen.
   let backupWarning: string | null = null;
-  if (localMode && can(user.role, "backup.manage")) {
+  if (localMode && can(user, "backup.manage")) {
     const lastOk = listBackups().find((b) => b.verify?.ok);
     if (!lastOk) backupWarning = "Er is nog geen geteste back-up van de database.";
     else if (Date.now() - new Date(lastOk.createdAt).getTime() > 2 * 86_400_000)
@@ -189,7 +189,7 @@ export default async function DashboardPage() {
 
   // Context- en stakeholderanalyse: herbeoordeling verlopen of nog niet vastgesteld (QHSE en directie).
   let contextWarning: string | null = null;
-  if (can(user.role, "context.approve")) {
+  if (can(user, "context.approve")) {
     const ctx = await prisma.contextAnalysis.findFirst({ where: { status: "APPROVED" }, orderBy: { approvedAt: "desc" }, select: { nextReviewDate: true } });
     const anyCtx = ctx ?? (await prisma.contextAnalysis.findFirst({ select: { id: true } }));
     if (anyCtx && !ctx) contextWarning = "De context- en stakeholderanalyse is nog niet vastgesteld.";
@@ -201,7 +201,7 @@ export default async function DashboardPage() {
   const supplier = await supplierSignals();
 
   // Onderdelen die voor deze rol uitstaan (Stamgegevens → Rollen en rechten) niet tonen.
-  const hidden = hiddenModulesFor(user.role);
+  const hidden = hiddenModulesFor(user);
   const see = (path: string) => pathVisible(hidden, path);
 
   const legalSummary = complianceSummary(legalStatuses.map((l) => l.status));

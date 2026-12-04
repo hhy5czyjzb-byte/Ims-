@@ -97,8 +97,8 @@ export default async function AuditDetailPage({
   if (!audit) notFound();
   await logAudit({ user, action: "VIEW", entityType: "Audit", entityId: id });
 
-  const canEdit = can(user.role, "audits.edit");
-  const canEditText = canEdit && can(user.role, "norms.edit");
+  const canEdit = can(user, "audits.edit");
+  const canEditText = canEdit && can(user, "norms.edit");
   const findingQuestion = canEdit && fsp.bevinding ? audit.questions.find((q) => q.id === fsp.bevinding) : undefined;
   const qStats = questionStats(audit.questions.map((q) => q.answer));
   const templates = canEdit

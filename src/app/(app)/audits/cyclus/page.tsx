@@ -79,7 +79,7 @@ export default async function AuditProgramPage({
 }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canEdit = can(user.role, "audits.edit");
+  const canEdit = can(user, "audits.edit");
   const today = new Date();
   const thisYear = today.getUTCFullYear();
   const from = Number(sp.van) >= 2000 && Number(sp.van) <= 2100 ? Number(sp.van) : thisYear - 1;

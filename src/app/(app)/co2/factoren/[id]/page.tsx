@@ -26,7 +26,7 @@ const SCOPES = [
 export default async function CarrierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const canManage = can(user.role, "co2.manage");
+  const canManage = can(user, "co2.manage");
   const c = await prisma.energyCarrier.findUnique({
     where: { id },
     include: { factors: { orderBy: { validFrom: "desc" } }, _count: { select: { consumptions: true } } },

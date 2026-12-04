@@ -22,7 +22,7 @@ export default async function EquipmentPage({
 }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canManage = can(user.role, "co2.manage");
+  const canManage = can(user, "co2.manage");
   const where: Prisma.EquipmentWhereInput[] = [];
   if (sp.soort) where.push({ vehicleType: sp.soort === "geen" ? null : sp.soort });
   if (sp.brandstof) where.push({ fuelType: sp.brandstof === "geen" ? null : sp.brandstof });

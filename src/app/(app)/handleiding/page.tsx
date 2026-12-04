@@ -92,7 +92,7 @@ function ChapterForm({ chapter }: { chapter?: ManualChapterView }) {
 export default async function ManualPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canEdit = can(user.role, "manual.edit");
+  const canEdit = can(user, "manual.edit");
   const query = (sp.zoek ?? "").trim().slice(0, 100);
 
   const [editsRow, versionRow] = await Promise.all([

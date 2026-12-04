@@ -56,10 +56,10 @@ export default async function LocationAuditPage({ params }: { params: Promise<{ 
   if (!audit) notFound();
   await logAudit({ user, action: "VIEW", entityType: "LocationAudit", entityId: id, summary: `${locationAuditCode(audit.number)} bekeken` });
 
-  const isQhse = can(user.role, "legal.edit");
+  const isQhse = can(user, "legal.edit");
   const isAuditor = audit.auditorId === user.id;
   const canFill = canFillLocationAudit(user, audit);
-  const canAct = can(user.role, "actions.create") && (isQhse || isAuditor);
+  const canAct = can(user, "actions.create") && (isQhse || isAuditor);
   const lookups = canAct || isQhse ? await getLookups() : null;
   const code = locationAuditCode(audit.number);
   const score = locationAuditScore(audit.answers.map((a) => a.verdict));

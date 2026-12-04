@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { can, canAssessLegal, hiddenModulesFor, PERMISSIONS, setEffectiveRbac, type Permission } from "./rbac";
+import { can, canAssessLegal, canEditRisk, hiddenModulesFor, PERMISSIONS, roleKeyOf, setEffectiveRbac, type Permission } from "./rbac";
 import {
+  BUILTIN_ROLES,
+  copyRoleSettings,
+  removeRoleSettings,
+  roleDefs,
   describeChanges,
   effectiveTable,
   MODULES,
@@ -35,9 +39,10 @@ test("vaste regels: QHSE altijd, auditor alleen leesrechten, locked niet in te s
   assert.deepEqual(rolesFor(s, "norms.edit"), ["QHSE", "DIRECTIE"]);
   assert.deepEqual(rolesFor(s, "rbac.manage"), ["QHSE"]);
   assert.deepEqual(rolesFor(s, "auditlog.view"), ["QHSE", "DIRECTIE"]);
-  assert.equal(permissionEditable("auditlog.view", "AUDITOR"), true);
-  assert.equal(permissionEditable("legal.edit", "AUDITOR"), false);
-  assert.equal(permissionEditable("legal.edit", "QHSE"), false);
+  const role = (key: string) => BUILTIN_ROLES.find((r) => r.key === key)!;
+  assert.equal(permissionEditable("auditlog.view", role("AUDITOR")), true);
+  assert.equal(permissionEditable("legal.edit", role("AUDITOR")), false);
+  assert.equal(permissionEditable("legal.edit", role("QHSE")), false);
   assert.equal(PERMISSION_INFO["rbac.manage"].locked, true);
 });
 
@@ -72,9 +77,9 @@ test("settingsFromForm bewaart alleen afwijkingen; describeChanges", () => {
   const s = settingsFromForm(checked);
   assert.deepEqual(s.hidden, { AUDITOR: ["co2"] });
   assert.deepEqual(s.grants, { "risks.create": ["QHSE", "DIRECTIE", "MIDDENKADER"], "legal.assessOwn": ["QHSE"] });
-  const lines = describeChanges(none, s, (r) => r);
+  const lines = describeChanges(none, s);
   assert.equal(lines.length, 3);
-  assert.ok(lines.some((l) => l.includes("CO2-prestatieladder — AUDITOR: niet tonen")));
+  assert.ok(lines.some((l) => l.includes("CO2-prestatieladder — Auditor: niet tonen")));
 });
 
 test("can() en hiddenModulesFor() volgen de ingestelde rechten", () => {
@@ -91,4 +96,53 @@ test("can() en hiddenModulesFor() volgen de ingestelde rechten", () => {
     setEffectiveRbac(PERMISSIONS, {});
   }
   assert.equal(can("MIDDENKADER", "actions.create"), true);
+});
+
+test("eigen rollen: kopiëren van een rol, eigen rechten, alleen lezen, verwijderen", () => {
+  const roles = roleDefs([
+    { id: "pl", name: "Projectleider", readOnly: false },
+    { id: "ia", name: "Interne auditor", readOnly: true },
+  ]);
+  const pl = roles.find((r) => r.id === "pl")!;
+  const ia = roles.find((r) => r.id === "ia")!;
+  // Projectleider begint met de rechten van middenkader, de interne auditor met die van middenkader maar alleen lezen.
+  let s = copyRoleSettings(
+    none,
+    roles.find((r) => r.key === "MIDDENKADER"),
+    pl,
+    roles,
+  );
+  s = copyRoleSettings(
+    s,
+    roles.find((r) => r.key === "MIDDENKADER"),
+    ia,
+    roles,
+  );
+  assert.ok(rolesFor(s, "risks.create", roles).includes("c:pl"));
+  assert.ok(!rolesFor(s, "risks.create", roles).includes("c:ia"));
+  assert.ok(!rolesFor(s, "norms.edit", roles).includes("c:pl"));
+  assert.deepEqual(rolesFor(s, "risks.create", BUILTIN_ROLES), ["QHSE", "MIDDENKADER"], "vaste rollen ongewijzigd");
+
+  // Rechten van de eigen rol gelden via can() voor een gebruiker met die rol.
+  try {
+    setEffectiveRbac(effectiveTable(s, roles), s.hidden, ["pl", "ia"]);
+    const plUser = { id: "u1", role: "MIDDENKADER" as const, customRoleId: "pl" };
+    assert.equal(roleKeyOf(plUser), "c:pl");
+    assert.equal(can(plUser, "risks.create"), true);
+    assert.equal(canEditRisk(plUser, { ownerId: "u1", createdById: null }), true);
+    assert.equal(can({ role: "QHSE", customRoleId: "pl" }, "norms.edit"), true, "QHSE gaat voor");
+    // Verwijderde/onbekende eigen rol = de basisrol.
+    assert.equal(roleKeyOf({ role: "DIRECTIE", customRoleId: "weg" }), "DIRECTIE");
+  } finally {
+    setEffectiveRbac(PERMISSIONS, {});
+  }
+
+  // Verwijderen haalt de sleutel overal weg.
+  const r = removeRoleSettings(s, "c:pl");
+  assert.ok(!Object.values(r.grants).some((k) => k?.includes("c:pl")));
+  assert.ok(!("c:pl" in r.hidden));
+  // Beginnen met niets: geen rechten, wel alle onderdelen zien.
+  const empty = copyRoleSettings(none, undefined, pl, roles);
+  assert.equal(rolesFor(empty, "actions.create", roles).includes("c:pl"), false);
+  assert.equal(empty.hidden["c:pl"], undefined);
 });

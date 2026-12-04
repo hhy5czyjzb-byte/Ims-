@@ -2,7 +2,6 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
-import { ROLE_LABEL } from "@/lib/labels";
 import { getLookups } from "@/lib/lookups";
 import { Disclosure, EmptyState, Field, Select } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
@@ -24,7 +23,7 @@ export default async function ProcessesPage() {
     prisma.discipline.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     getLookups(),
   ]);
-  const canEdit = can(user.role, "processes.edit");
+  const canEdit = can(user, "processes.edit");
 
   // Proceskaart: kolom per discipline, plus bedrijfsbrede processen.
   const columns = [{ id: null as string | null, name: "Bedrijfsbreed" }, ...disciplines.map((d) => ({ id: d.id as string | null, name: d.name }))].map(
@@ -40,7 +39,7 @@ export default async function ProcessesPage() {
 
       {!canEdit && (
         <p className="mb-4 rounded-md bg-neutral-100 px-3 py-2 text-xs text-neutral-600 print:hidden">
-          Alleen QHSE kan processen aanmaken en wijzigen. Je bent nu ingelogd als <b>{ROLE_LABEL[user.role]}</b>.
+          Alleen QHSE kan processen aanmaken en wijzigen. Je bent nu ingelogd als <b>{user.roleLabel}</b>.
         </p>
       )}
       {canEdit && (

@@ -23,7 +23,7 @@ const gram = (kg: unknown) => (kg === null || kg === undefined ? "—" : (Number
 export default async function FactorsPage({ searchParams }: { searchParams: Promise<{ jaar?: string; alle?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const canManage = can(user.role, "co2.manage");
+  const canManage = can(user, "co2.manage");
   const allYears = await prisma.emissionFactor.findMany({ distinct: ["validFrom"], select: { validFrom: true }, orderBy: { validFrom: "desc" } });
   const years = [...new Set(allYears.map((f) => f.validFrom.getUTCFullYear()))].sort((a, b) => b - a);
   const year = Number(sp.jaar) || years[0] || new Date().getUTCFullYear();
