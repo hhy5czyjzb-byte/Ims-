@@ -1,5 +1,6 @@
 import type { ObjectiveCategory, ObjectiveStatus } from "@prisma/client";
 import { normText, type ImportField } from "@/lib/spreadsheet-import";
+import { addMonths } from "@/lib/compliance";
 
 /** Code van een doelstelling: D-001 (of het eigen nummer). */
 export const objectiveCode = (n: number) => `D-${String(n).padStart(3, "0")}`;
@@ -183,4 +184,39 @@ export function smartCheck(o: SmartInput): { ok: boolean; letters: Record<SmartK
   };
   const missing = SMART_LETTERS.filter((l) => !letters[l.key]).map((l) => `${l.label} (${l.hint})`);
   return { ok: missing.length === 0, letters, missing };
+}
+
+/** Statussen waarbij een toelichting (oorzaak en vervolg) verplicht is. */
+export const EXPLANATION_REQUIRED: ObjectiveStatus[] = ["AT_RISK", "OFF_TRACK", "NOT_ACHIEVED"];
+/** Eindstatussen: geen volgende beoordeling meer. */
+export const CLOSED_STATUSES: ObjectiveStatus[] = ["ACHIEVED", "NOT_ACHIEVED", "PARTIAL", "CANCELLED"];
+
+/** Controle van een beoordeling (nieuw of gewijzigd); null = in orde. */
+export function reviewProblem(r: { status: ObjectiveStatus; date: Date; explanation?: string | null }, now = new Date()): string | null {
+  if (r.status === "NOT_ASSESSED") return "Kies een status.";
+  if (r.date.getTime() > now.getTime() + 86_400_000) return "De datum van de beoordeling kan niet in de toekomst liggen.";
+  if (EXPLANATION_REQUIRED.includes(r.status) && !r.explanation?.trim()) return "Geef bij deze status een toelichting (oorzaak en vervolg).";
+  return null;
+}
+
+/**
+ * Actuele stand van een doelstelling uit zijn beoordelingen (na toevoegen, wijzigen of verwijderen): de meest recente
+ * beoordeling bepaalt status, laatst beoordeeld en de volgende beoordeling; de gemeten waarde is die van de meest recente
+ * beoordeling met een waarde. Zonder beoordelingen: nog niet beoordeeld, volgende = start (of aanmaakdatum) + frequentie.
+ */
+export function objectiveStateFromReviews<V>(
+  reviews: { date: Date; createdAt: Date; status: ObjectiveStatus; currentValue: V | null }[],
+  o: { reviewIntervalMonths: number; startDate: Date | null; createdAt: Date },
+): { status: ObjectiveStatus; lastReviewDate: Date | null; nextReviewDate: Date | null; currentValue: V | null } {
+  const sorted = [...reviews].sort((a, b) => b.date.getTime() - a.date.getTime() || b.createdAt.getTime() - a.createdAt.getTime());
+  const latest = sorted[0];
+  if (!latest)
+    return { status: "NOT_ASSESSED", lastReviewDate: null, nextReviewDate: addMonths(o.startDate ?? o.createdAt, o.reviewIntervalMonths), currentValue: null };
+  const withValue = sorted.find((r) => r.currentValue !== null && r.currentValue !== undefined);
+  return {
+    status: latest.status,
+    lastReviewDate: latest.date,
+    nextReviewDate: CLOSED_STATUSES.includes(latest.status) ? null : addMonths(latest.date, o.reviewIntervalMonths),
+    currentValue: withValue?.currentValue ?? null,
+  };
 }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { elapsedPct, positionPct, quarterTicks, scheduleZone, timelineRange, visualProgress } from "@/lib/objective-visual";
-import { matchNorms, numberFromText } from "@/lib/objectives";
+import { matchNorms, numberFromText, objectiveStateFromReviews, reviewProblem } from "@/lib/objectives";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -56,4 +56,31 @@ test("matchNorms op code of naam; onbekende namen gemeld", () => {
   assert.deepEqual(matchNorms("ISO 9001, VCA; co2-prestatieladder", norms), { ids: ["a", "c", "d"], unknown: [] });
   assert.deepEqual(matchNorms("iso14001; ISO 14001; BRL 9999", norms), { ids: ["b"], unknown: ["BRL 9999"] });
   assert.deepEqual(matchNorms("", norms), { ids: [], unknown: [] });
+});
+
+test("objectiveStateFromReviews: de meest recente beoordeling bepaalt de stand", () => {
+  const o = { reviewIntervalMonths: 3, startDate: d("2027-01-01"), createdAt: d("2026-12-01") };
+  const r = (date: string, status: "ON_TRACK" | "AT_RISK" | "ACHIEVED", currentValue: number | null, created = date) => ({
+    date: d(date),
+    createdAt: d(created),
+    status,
+    currentValue,
+  });
+  assert.deepEqual(objectiveStateFromReviews([], o), { status: "NOT_ASSESSED", lastReviewDate: null, nextReviewDate: d("2027-04-01"), currentValue: null });
+  const s = objectiveStateFromReviews([r("2027-03-31", "ON_TRACK", 5), r("2027-06-30", "AT_RISK", null)], o);
+  assert.equal(s.status, "AT_RISK");
+  assert.deepEqual(s.lastReviewDate, d("2027-06-30"));
+  assert.deepEqual(s.nextReviewDate, d("2027-09-30"));
+  assert.equal(s.currentValue, 5);
+  // zelfde datum: de laatst vastgelegde telt
+  assert.equal(objectiveStateFromReviews([r("2027-06-30", "ACHIEVED", 9, "2027-07-02"), r("2027-06-30", "ON_TRACK", 7, "2027-07-01")], o).status, "ACHIEVED");
+  assert.equal(objectiveStateFromReviews([r("2027-06-30", "ACHIEVED", 9)], o).nextReviewDate, null);
+});
+
+test("reviewProblem: toelichting bij achterstand, geen datum in de toekomst", () => {
+  const now = d("2027-05-01");
+  assert.equal(reviewProblem({ status: "ON_TRACK", date: d("2027-04-01") }, now), null);
+  assert.match(reviewProblem({ status: "OFF_TRACK", date: d("2027-04-01"), explanation: " " }, now) ?? "", /toelichting/);
+  assert.match(reviewProblem({ status: "ON_TRACK", date: d("2027-06-01") }, now) ?? "", /toekomst/);
+  assert.match(reviewProblem({ status: "NOT_ASSESSED", date: d("2027-04-01") }, now) ?? "", /status/);
 });

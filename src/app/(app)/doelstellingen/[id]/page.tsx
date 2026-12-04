@@ -1,8 +1,9 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { can, canReviewObjective } from "@/lib/rbac";
+import { can, canEditObjectiveReview, canReviewObjective } from "@/lib/rbac";
 import { logAudit } from "@/lib/audit";
 import { formatDate, toDateInput } from "@/lib/format";
 import {
@@ -22,7 +23,8 @@ import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ObjectiveForm } from "@/components/objective-form";
 import { SmartCard } from "@/components/smart-card";
-import { createObjectiveAction, deleteObjective, reviewObjective, updateObjective } from "../actions";
+import { ActionButton } from "@/components/action-button";
+import { createObjectiveAction, deleteObjective, deleteObjectiveReview, reviewObjective, updateObjective, updateObjectiveReview } from "../actions";
 import type { ObjectiveStatus } from "@prisma/client";
 import { RichTextarea } from "@/components/rich-textarea";
 import { RichText } from "@/components/rich-text";
@@ -33,8 +35,11 @@ const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const fmt = (v: number | null, unit?: string | null) =>
   v === null ? "—" : `${v.toLocaleString("nl-NL", { maximumFractionDigits: 2 })}${unit ? ` ${unit}` : ""}`;
 
-export default async function ObjectivePage({ params }: { params: Promise<{ id: string }> }) {
+const REVIEW_STATUSES: ObjectiveStatus[] = ["ON_TRACK", "AT_RISK", "OFF_TRACK", "ACHIEVED", "PARTIAL", "NOT_ACHIEVED", "CANCELLED"];
+
+export default async function ObjectivePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ beoordeling?: string }> }) {
   const { id } = await params;
+  const { beoordeling: editReviewId } = await searchParams;
   const user = await requireUser();
   const o = await prisma.objective.findUnique({
     where: { id },
@@ -149,7 +154,7 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
                 <Field label="Status">
                   <select name="status" required className="input" defaultValue={suggestion ?? (o.status === "NOT_ASSESSED" ? "" : o.status)}>
                     <option value="">— Kies —</option>
-                    {(["ON_TRACK", "AT_RISK", "OFF_TRACK", "ACHIEVED", "PARTIAL", "NOT_ACHIEVED", "CANCELLED"] as ObjectiveStatus[]).map((s) => (
+                    {REVIEW_STATUSES.map((s) => (
                       <option key={s} value={s}>
                         {OBJECTIVE_STATUS_LABEL[s]}
                         {s === suggestion ? " (voorstel)" : ""}
@@ -184,8 +189,14 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <section className="card lg:col-span-2">
-          <h2 className="mb-3">Beoordelingen (historie)</h2>
+        <section className="card lg:col-span-2 scroll-mt-4" id="beoordelingen">
+          <h2 className="mb-1">Beoordelingen (historie)</h2>
+          {o.reviews.some((r) => canEditObjectiveReview(user, o, r)) && (
+            <p className="mb-3 text-xs text-neutral-500 print:hidden">
+              Een beoordeling aanpassen of verwijderen kan met &quot;Wijzigen&quot;. De status, gemeten waarde en volgende beoordeling van de doelstelling
+              worden daarna opnieuw bepaald uit de meest recente beoordeling.
+            </p>
+          )}
           {o.reviews.length === 0 ? (
             <p className="text-sm text-neutral-500">Nog niet beoordeeld.</p>
           ) : (
@@ -197,22 +208,93 @@ export default async function ObjectivePage({ params }: { params: Promise<{ id: 
                   <th>Gemeten</th>
                   <th>Toelichting</th>
                   <th>Door</th>
+                  <th className="print:hidden">
+                    <span className="sr-only">Wijzigen</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {o.reviews.map((r) => (
-                  <tr key={r.id}>
-                    <td className="whitespace-nowrap">{formatDate(r.date)}</td>
-                    <td>
-                      <Badge className={OBJECTIVE_STATUS_CLASS[r.status]}>{OBJECTIVE_STATUS_LABEL[r.status]}</Badge>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {r.currentValue !== null ? fmt(n(r.currentValue), o.unit) : r.progressPct !== null ? `${r.progressPct}%` : "—"}
-                    </td>
-                    <RichText as="td" className="text-sm" text={r.explanation} />
-                    <td className="text-xs">{r.user?.name ?? "—"}</td>
-                  </tr>
-                ))}
+                {o.reviews.map((r) => {
+                  const editable = canEditObjectiveReview(user, o, r);
+                  const editing = editable && editReviewId === r.id;
+                  return (
+                    <Fragment key={r.id}>
+                      <tr className={editing ? "bg-amber-50" : undefined}>
+                        <td className="whitespace-nowrap">{formatDate(r.date)}</td>
+                        <td>
+                          <Badge className={OBJECTIVE_STATUS_CLASS[r.status]}>{OBJECTIVE_STATUS_LABEL[r.status]}</Badge>
+                        </td>
+                        <td className="whitespace-nowrap">
+                          {r.currentValue !== null ? fmt(n(r.currentValue), o.unit) : r.progressPct !== null ? `${r.progressPct}%` : "—"}
+                        </td>
+                        <RichText as="td" className="text-sm" text={r.explanation} />
+                        <td className="text-xs">{r.user?.name ?? "—"}</td>
+                        <td className="text-right whitespace-nowrap print:hidden">
+                          {editable && !editing && (
+                            <Link href={`/doelstellingen/${o.id}?beoordeling=${r.id}#beoordeling-${r.id}`} className="text-xs">
+                              Wijzigen
+                            </Link>
+                          )}
+                        </td>
+                      </tr>
+                      {editing && (
+                        <tr className="bg-amber-50 print:hidden" id={`beoordeling-${r.id}`}>
+                          <td colSpan={6}>
+                            <Form
+                              key={`${r.id}-${r.date.toISOString()}-${r.status}`}
+                              action={updateObjectiveReview.bind(null, r.id)}
+                              className="grid gap-3 py-2 sm:grid-cols-4"
+                            >
+                              <Field label="Datum">
+                                <input name="date" type="date" required className="input" defaultValue={toDateInput(r.date)} max={toDateInput(new Date())} />
+                              </Field>
+                              <Field label="Status">
+                                <select name="status" required className="input" defaultValue={r.status}>
+                                  {REVIEW_STATUSES.map((s) => (
+                                    <option key={s} value={s}>
+                                      {OBJECTIVE_STATUS_LABEL[s]}
+                                    </option>
+                                  ))}
+                                </select>
+                              </Field>
+                              <Field label={`Gemeten waarde${o.unit ? ` (${o.unit})` : ""}`}>
+                                <input
+                                  name="currentValue"
+                                  inputMode="decimal"
+                                  className="input"
+                                  defaultValue={r.currentValue !== null ? String(n(r.currentValue)).replace(".", ",") : ""}
+                                />
+                              </Field>
+                              <Field label="Of voortgang %">
+                                <input name="progressPct" type="number" min={0} max={100} className="input" defaultValue={r.progressPct ?? ""} />
+                              </Field>
+                              <Field
+                                label="Toelichting (oorzaak en vervolg)"
+                                className="sm:col-span-4"
+                                hint="Verplicht bij aandacht nodig, achter op schema of niet behaald."
+                              >
+                                <RichTextarea name="explanation" rows={3} defaultValue={r.explanation ?? ""} />
+                              </Field>
+                              <div className="flex flex-wrap items-center gap-3 sm:col-span-4">
+                                <SubmitButton>Opslaan</SubmitButton>
+                                <Link href={`/doelstellingen/${o.id}#beoordelingen`} className="text-sm">
+                                  Annuleren
+                                </Link>
+                                <span className="ml-auto">
+                                  <ActionButton
+                                    action={deleteObjectiveReview.bind(null, r.id)}
+                                    label="Beoordeling verwijderen"
+                                    confirm={`Beoordeling van ${formatDate(r.date)} verwijderen? De status van de doelstelling wordt dan opnieuw bepaald uit de overige beoordelingen.`}
+                                  />
+                                </span>
+                              </div>
+                            </Form>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           )}

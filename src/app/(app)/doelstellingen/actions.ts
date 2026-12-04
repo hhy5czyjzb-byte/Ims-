@@ -8,13 +8,16 @@ import { prisma } from "@/lib/db";
 import { requirePermission, requireUser } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { safeAction, UserError, type ActionResult } from "@/lib/action-result";
-import { canReviewObjective } from "@/lib/rbac";
+import { canEditObjectiveReview, canReviewObjective } from "@/lib/rbac";
+import { diffFields } from "@/lib/audit-diff";
 import { optionalDate, optionalId, optionalText, parseForm, requiredText } from "@/lib/forms";
 import { addMonths } from "@/lib/compliance";
 import { disciplineMap } from "@/lib/masterdata";
 import { OBJECTIVE_STATUS_LABEL } from "@/lib/labels";
 import {
   objectiveDisplayCode,
+  objectiveStateFromReviews,
+  reviewProblem,
   smartCheck,
   type SmartInput,
   matchNorms,
@@ -164,9 +167,8 @@ export async function reviewObjective(id: string, formData: FormData): Promise<A
     if (!canReviewObjective(user, o)) throw new UserError("Alleen QHSE of de eigenaar kan de voortgang beoordelen.");
     const data = parseForm(reviewSchema, formData);
     const date = data.date ?? new Date();
-    if (date.getTime() > Date.now() + 86_400_000) throw new UserError("De datum van de beoordeling kan niet in de toekomst liggen.");
-    if ((data.status === "OFF_TRACK" || data.status === "NOT_ACHIEVED" || data.status === "AT_RISK") && !data.explanation)
-      throw new UserError("Geef bij deze status een toelichting (oorzaak en vervolg).");
+    const problem = reviewProblem({ status: data.status, date, explanation: data.explanation });
+    if (problem) throw new UserError(problem);
     await prisma.objectiveReview.create({
       data: {
         objectiveId: id,
@@ -178,17 +180,7 @@ export async function reviewObjective(id: string, formData: FormData): Promise<A
         userId: user.id,
       },
     });
-    const latest = await prisma.objectiveReview.findFirst({ where: { objectiveId: id }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
-    if (latest)
-      await prisma.objective.update({
-        where: { id },
-        data: {
-          status: latest.status,
-          currentValue: latest.currentValue ?? o.currentValue,
-          lastReviewDate: latest.date,
-          nextReviewDate: ["ACHIEVED", "NOT_ACHIEVED", "PARTIAL", "CANCELLED"].includes(latest.status) ? null : addMonths(latest.date, o.reviewIntervalMonths),
-        },
-      });
+    await recalcObjective(id);
     await logAudit({
       user,
       action: "UPDATE",
@@ -197,6 +189,90 @@ export async function reviewObjective(id: string, formData: FormData): Promise<A
       summary: `Doelstelling ${objectiveDisplayCode(o)} beoordeeld: ${OBJECTIVE_STATUS_LABEL[data.status].toLowerCase()}`,
     });
     revalidate(id);
+  });
+}
+
+/** Status, gemeten waarde en beoordelingsdata van de doelstelling opnieuw uit de (overgebleven) beoordelingen. */
+async function recalcObjective(id: string) {
+  const o = await prisma.objective.findUniqueOrThrow({
+    where: { id },
+    select: {
+      reviewIntervalMonths: true,
+      startDate: true,
+      createdAt: true,
+      reviews: { select: { date: true, createdAt: true, status: true, currentValue: true } },
+    },
+  });
+  const state = objectiveStateFromReviews(o.reviews, o);
+  await prisma.objective.update({ where: { id }, data: state });
+  return state;
+}
+
+const REVIEW_LABELS = { date: "Datum", status: "Status", currentValue: "Gemeten waarde", progressPct: "Voortgang %", explanation: "Toelichting" };
+
+async function loadEditableReview(reviewId: string) {
+  const user = await requireUser();
+  const review = await prisma.objectiveReview.findUnique({ where: { id: reviewId }, include: { objective: true } });
+  if (!review) throw new UserError("Beoordeling niet gevonden.");
+  if (!canEditObjectiveReview(user, review.objective, review)) throw new UserError("Alleen QHSE of degene die de beoordeling vastlegde kan hem wijzigen.");
+  return { user, review, o: review.objective };
+}
+
+export async function updateObjectiveReview(reviewId: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const { user, review, o } = await loadEditableReview(reviewId);
+    const data = parseForm(reviewSchema, formData);
+    const after = { ...data, date: data.date ?? review.date };
+    const problem = reviewProblem({ status: after.status, date: after.date, explanation: after.explanation });
+    if (problem) throw new UserError(problem);
+    const changes = diffFields(
+      { ...review, status: OBJECTIVE_STATUS_LABEL[review.status] },
+      { ...after, status: OBJECTIVE_STATUS_LABEL[after.status] },
+      REVIEW_LABELS,
+    );
+    if (changes.length === 0) redirect(`/doelstellingen/${o.id}#beoordelingen`);
+    await prisma.objectiveReview.update({
+      where: { id: reviewId },
+      data: { date: after.date, status: after.status, currentValue: after.currentValue, progressPct: after.progressPct, explanation: after.explanation },
+    });
+    const state = await recalcObjective(o.id);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "Objective",
+      entityId: o.id,
+      summary: `Beoordeling van doelstelling ${objectiveDisplayCode(o)} gewijzigd; status nu ${OBJECTIVE_STATUS_LABEL[state.status].toLowerCase()}`,
+      details: { reviewId, changes },
+    });
+    revalidate(o.id);
+    redirect(`/doelstellingen/${o.id}#beoordelingen`);
+  });
+}
+
+export async function deleteObjectiveReview(reviewId: string): Promise<ActionResult> {
+  return safeAction(async () => {
+    const { user, review, o } = await loadEditableReview(reviewId);
+    await prisma.objectiveReview.delete({ where: { id: reviewId } });
+    const state = await recalcObjective(o.id);
+    await logAudit({
+      user,
+      action: "DELETE",
+      entityType: "Objective",
+      entityId: o.id,
+      summary: `Beoordeling van ${review.date.toISOString().slice(0, 10)} (${OBJECTIVE_STATUS_LABEL[review.status].toLowerCase()}) bij doelstelling ${objectiveDisplayCode(o)} verwijderd; status nu ${OBJECTIVE_STATUS_LABEL[state.status].toLowerCase()}`,
+      details: {
+        reviewId,
+        removed: {
+          date: review.date,
+          status: review.status,
+          currentValue: review.currentValue?.toString() ?? null,
+          progressPct: review.progressPct,
+          explanation: review.explanation,
+        },
+      },
+    });
+    revalidate(o.id);
+    redirect(`/doelstellingen/${o.id}#beoordelingen`);
   });
 }
 

@@ -126,6 +126,13 @@ export function canReviewObjective(user: RbacUser, o: { ownerId: string | null }
   return o.ownerId === user.id;
 }
 
+/** Mag deze gebruiker een beoordeling van een doelstelling wijzigen of verwijderen? QHSE altijd; anders wie hem vastlegde (en nog mag beoordelen). */
+export function canEditObjectiveReview(user: RbacUser, o: { ownerId: string | null }, review: { userId: string | null }): boolean {
+  if (isReadOnlyRole(user.role)) return false;
+  if (can(user, "objectives.edit")) return true;
+  return review.userId === user.id && canReviewObjective(user, o);
+}
+
 /** Mag deze gebruiker een melding wijzigen? QHSE altijd; anderen alleen als melder of behandelaar, zolang die niet is afgesloten. */
 export function canEditReport(user: RbacUser, report: { reportedById: string | null; ownerId: string | null; status: string }): boolean {
   if (isReadOnlyRole(user.role)) return false;

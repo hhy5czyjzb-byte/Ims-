@@ -358,7 +358,9 @@ Op het dashboard staat dezelfde ring per doelstelling klein bij de kaart Doelste
 2. Vul bij **Voortgang beoordelen** de gemeten waarde in (of het voortgangspercentage). De app stelt een status voor op basis van voortgang en verstreken tijd.
 3. Kies de **status**: op koers, aandacht nodig, achter op schema, behaald, deels behaald, niet behaald of vervallen.
 4. Bij aandacht nodig, achter op schema of niet behaald: schrijf bij **Toelichting** wat de oorzaak is en wat je gaat doen. Maak zo nodig een extra actie.
-5. Klik op **Beoordeling vastleggen**. De volgende beoordeling wordt automatisch gepland.`,
+5. Klik op **Beoordeling vastleggen**. De volgende beoordeling wordt automatisch gepland.
+
+Een fout gemaakt? Klik bij **Beoordelingen (historie)** achter de beoordeling op **Wijzigen**: pas datum, status, gemeten waarde, percentage of toelichting aan en klik **Opslaan**, of klik **Beoordeling verwijderen**. De status, de laatst gemeten waarde en de volgende beoordeling van de doelstelling worden daarna opnieuw bepaald uit de meest recente beoordeling die overblijft. QHSE kan elke beoordeling wijzigen, de eigenaar alleen de beoordelingen die die zelf heeft vastgelegd. Elke wijziging staat met oud → nieuw in het logboek.`,
         links: [{ href: "/doelstellingen", label: "Doelstellingen" }],
       },
       {
