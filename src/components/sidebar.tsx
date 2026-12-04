@@ -8,6 +8,7 @@ import { useEffect, useState, useTransition } from "react";
 import { setViewAs } from "@/app/(app)/view-as-actions";
 import { brand } from "@/theme/brand";
 import { AppVersion } from "./app-version";
+import { MENU_COOKIE } from "@/lib/menu";
 
 type NavItem = { href: string; label: string; soon?: boolean };
 
@@ -49,8 +50,24 @@ const NAV: { title?: string; items: NavItem[] }[] = [
 type ViewAs = { currentId: string; users: { id: string; label: string; isSelf: boolean; realId: string }[] } | null;
 
 /** `hiddenHrefs`: onderdelen die voor deze rol uitstaan (Stamgegevens → Rollen en rechten). */
-export function Sidebar({ user, viewAs, hiddenHrefs = [] }: { user: { name: string; roleLabel: string }; viewAs: ViewAs; hiddenHrefs?: string[] }) {
+export function Sidebar({
+  user,
+  viewAs,
+  hiddenHrefs = [],
+  initialCollapsed = false,
+}: {
+  user: { name: string; roleLabel: string };
+  viewAs: ViewAs;
+  hiddenHrefs?: string[];
+  initialCollapsed?: boolean;
+}) {
   const pathname = usePathname();
+  // Computer: menu in- en uitklappen (blijft bewaard). Telefoon/tablet: lade achter ☰ (zie hieronder).
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const toggleCollapsed = (value: boolean) => {
+    setCollapsed(value);
+    document.cookie = `${MENU_COOKIE}=${value ? "dicht" : "open"}; path=/; max-age=31536000; samesite=lax`;
+  };
   const nav = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !hiddenHrefs.includes(i.href)) })).filter((g) => g.items.length);
   const [pending, startTransition] = useTransition();
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -90,9 +107,25 @@ export function Sidebar({ user, viewAs, hiddenHrefs = [] }: { user: { name: stri
         <span className="ml-auto truncate text-sm font-medium text-neutral-600">{current?.label}</span>
       </header>
       {open && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden print:hidden" onClick={() => setOpen(false)} aria-hidden />}
+      {collapsed && (
+        <div className="sticky top-0 hidden h-screen w-12 shrink-0 flex-col items-center border-r border-neutral-200 bg-white py-3 lg:flex print:hidden">
+          <button
+            type="button"
+            onClick={() => toggleCollapsed(false)}
+            aria-label="Menu uitklappen"
+            title="Menu uitklappen"
+            className="inline-flex size-9 items-center justify-center rounded-md text-neutral-700 hover:bg-neutral-100"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <span className="mt-3 text-xs font-medium tracking-wide text-neutral-500 [writing-mode:vertical-rl]">Menu</span>
+        </div>
+      )}
       <aside
         id="hoofdmenu"
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-neutral-200 bg-white shadow-xl transition-transform duration-200 lg:static lg:z-auto lg:w-60 lg:translate-x-0 lg:shadow-none print:hidden ${open ? "translate-x-0" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-neutral-200 bg-white shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-60 lg:translate-x-0 lg:self-start lg:shadow-none print:hidden ${open ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "lg:hidden" : ""}`}
       >
         <button
           type="button"
@@ -101,6 +134,15 @@ export function Sidebar({ user, viewAs, hiddenHrefs = [] }: { user: { name: stri
           className="absolute top-3 right-3 inline-flex size-9 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 lg:hidden"
         >
           ✕
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleCollapsed(true)}
+          aria-label="Menu inklappen"
+          title="Menu inklappen"
+          className="absolute top-3 right-2 hidden size-8 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 lg:inline-flex"
+        >
+          «
         </button>
         <div className="border-b border-neutral-200 px-5 py-4">
           <Link href="/" aria-label="Naar dashboard">

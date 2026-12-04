@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { Sidebar } from "@/components/sidebar";
+import { MENU_COOKIE } from "@/lib/menu";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { LOCAL_USER, localMode } from "@/lib/env";
@@ -28,10 +30,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }
     : null;
   const hidden = hiddenModulesFor(user);
+  const menuCollapsed = (await cookies()).get(MENU_COOKIE)?.value === "dicht";
   const hiddenHrefs = MODULES.filter((m) => hidden.includes(m.key)).flatMap((m) => m.paths);
   return (
     <div className="min-h-screen lg:flex">
-      <Sidebar user={{ name: user.name, roleLabel: user.roleLabel }} viewAs={viewAs} hiddenHrefs={hiddenHrefs} />
+      <Sidebar user={{ name: user.name, roleLabel: user.roleLabel }} viewAs={viewAs} hiddenHrefs={hiddenHrefs} initialCollapsed={menuCollapsed} />
       <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6" data-user-name={user.name}>
         <div className="mx-auto max-w-7xl">
           {/* Alleen bij afdrukken / PDF: logo en kenmerk in de koptekst van elke pagina. */}

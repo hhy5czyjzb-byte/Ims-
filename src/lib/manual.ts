@@ -93,7 +93,7 @@ Elk onderdeel kan als bewijs aan een **normeis** hangen. Zo zie je per norm welk
     sections: [
       {
         title: "Menu en navigeren",
-        text: `Links staat het menu. Op een telefoon of tablet zit het achter de knop ☰ bovenin. Met **← Terug** links boven de titel ga je terug naar de vorige pagina.
+        text: `Links staat het menu. Het blijft staan als je de pagina scrollt. Met **«** rechtsboven in het menu klap je het in tot een smalle strook (meer ruimte voor brede tabellen); met ☰ in die strook klap je het weer uit. De app onthoudt je keuze. Op een telefoon of tablet zit het menu achter de knop ☰ bovenin. Met **← Terug** links boven de titel ga je terug naar de vorige pagina.
 
 Veel onderdelen hebben tabbladen bovenaan. Op de telefoon kun je die opzij vegen.`,
       },
