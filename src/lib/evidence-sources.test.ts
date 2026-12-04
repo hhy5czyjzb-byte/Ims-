@@ -58,3 +58,9 @@ test("sortLinkedRequirements: per norm, dan paragraaf (4.9 vóór 4.10)", () => 
     ["ISO 14001 1.1", "ISO 9001 4.9", "ISO 9001 4.10"],
   );
 });
+
+test("defaultSourceName: naam uit het voorstel, anders het label van het onderdeel", async () => {
+  const { defaultSourceName } = await import("./evidence-sources");
+  assert.equal(defaultSourceName("context"), "Context- en stakeholderanalyse");
+  assert.equal(defaultSourceName("co2"), "CO2-prestatieladder");
+});

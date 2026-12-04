@@ -48,7 +48,6 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
       environmentalAspects: { select: aspectLinkSelect, orderBy: { number: "asc" } },
       checklistItems: { include: { audit: { select: { id: true, number: true, title: true, status: true, plannedDate: true, completedDate: true } } } },
       findings: { include: { audit: { select: { id: true, number: true } } }, orderBy: { createdAt: "desc" } },
-      contextLinks: { select: { id: true } },
       evidenceSources: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
     },
   });
@@ -56,7 +55,8 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
   await logAudit({ user, action: "VIEW", entityType: "NormRequirement", entityId: reqId });
 
   const canEdit = can(user, "norms.edit");
-  const context = req.contextLinks.length
+  // De bron van Context en stakeholders toont welke versie van de analyse geldt.
+  const context = req.evidenceSources.some((s) => s.moduleKey === "context")
     ? await prisma.contextAnalysis.findFirst({
         where: { status: "APPROVED" },
         orderBy: { approvedAt: "desc" },
@@ -84,22 +84,9 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {req.contextLinks.length > 0 && (
-          <Section title="Context en stakeholders" empty="">
-            <li>
-              <Link href="/context">Context- en stakeholderanalyse</Link>
-              <span className="ml-1 text-xs text-neutral-500">
-                {context ? `(vastgestelde versie van ${formatDate(context.approvedAt)})` : "(nog geen vastgestelde versie)"}
-              </span>
-            </li>
-            <li className="text-xs text-neutral-500">
-              Met contextfactoren, stakeholders en verplichtingen. Koppelen of loskoppelen doe je op de pagina Context en stakeholders.
-            </li>
-          </Section>
-        )}
         {(req.evidenceSources.length > 0 || canEdit) && (
           <div className="card">
-            <h2 className="mb-2">Eigen bewijsbronnen</h2>
+            <h2 className="mb-2">Bewijsbronnen</h2>
             {req.evidenceSources.length ? (
               <ul className="space-y-1 text-sm">
                 {req.evidenceSources.map((s) => {
@@ -109,6 +96,11 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
                       <Link href={`/normen/bewijsbronnen/${s.id}`}>{s.name}</Link>
                       {moduleLabel(s.moduleKey) && <span className="text-xs text-neutral-500">({moduleLabel(s.moduleKey)})</span>}
                       {!s.active && <span className="text-xs text-neutral-500">niet actief</span>}
+                      {s.moduleKey === "context" && (
+                        <span className="text-xs text-neutral-500">
+                          {context ? `vastgestelde versie van ${formatDate(context.approvedAt)}` : "nog geen vastgestelde versie"}
+                        </span>
+                      )}
                       {href &&
                         (isExternalHref(href) ? (
                           <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs">
@@ -129,7 +121,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
                 })}
               </ul>
             ) : (
-              <p className="text-sm text-neutral-500">Geen eigen bewijsbronnen gekoppeld.</p>
+              <p className="text-sm text-neutral-500">Geen bewijsbronnen gekoppeld.</p>
             )}
             {canEdit && (
               <div className="mt-3 print:hidden">
@@ -146,7 +138,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
                   </Form>
                 ) : null}
                 <p className="mt-1 text-xs text-neutral-500">
-                  Bijv. de leveranciersbeoordeling, audits of een registratie in SharePoint/Appy.{" "}
+                  Bijv. de context- en stakeholderanalyse, de leveranciersbeoordeling, audits of een registratie in SharePoint/Appy.{" "}
                   <Link href="/normen/bewijsbronnen">Bewijsbronnen beheren of toevoegen</Link>
                 </p>
               </div>

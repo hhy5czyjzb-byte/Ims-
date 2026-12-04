@@ -9,7 +9,7 @@ import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { diffFields } from "@/lib/audit-diff";
 import { optionalText, parseForm, requiredText } from "@/lib/forms";
-import { checkEvidenceLink, EVIDENCE_MODULES, leavesForClauses, moduleLabel, SUGGESTED_SOURCES } from "@/lib/evidence-sources";
+import { checkEvidenceLink, defaultSourceName, EVIDENCE_MODULES, leavesForClauses, moduleLabel, SUGGESTED_SOURCES } from "@/lib/evidence-sources";
 
 /** Eigen bewijsbronnen (Normenbeheer → Bewijsbronnen): aanmaken, wijzigen, koppelen aan normeisen. Recht `norms.edit`. */
 
@@ -42,6 +42,8 @@ function readSource(formData: FormData) {
 
 function refresh(id?: string) {
   revalidatePath("/normen", "layout");
+  // Onderdelen tonen hun eigen bewijsbronnen (blok "Normeisen"), bijv. Context en stakeholders.
+  revalidatePath("/", "layout");
   if (id) revalidatePath(`/normen/bewijsbronnen/${id}`);
 }
 
@@ -134,6 +136,57 @@ export async function saveEvidenceRequirements(id: string, formData: FormData): 
         summary: `Bewijsbron "${source.name}": normeisen gewijzigd (${old.size} → ${ids.length}; +${added}, −${removed})`,
       });
     refresh(id);
+  });
+}
+
+/**
+ * Vanaf de pagina van een onderdeel (blok "Normeisen", `ModuleEvidenceCard`): de normeisen van de bewijsbron van dat onderdeel.
+ * Gelijk aan de lijst met vinkjes op de pagina van de bron; bestaat er nog geen bron voor het onderdeel, dan wordt hij aangemaakt.
+ */
+export async function saveModuleEvidence(moduleKey: string, formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("norms.edit");
+    if (!moduleKeys.has(moduleKey)) throw new UserError("Onbekend onderdeel.");
+    const { requirementIds } = parseForm(requirementIdsSchema, formData, ["requirementIds"]);
+    const ids = await existingRequirementIds(requirementIds);
+    const source = await prisma.evidenceSource.findFirst({
+      where: { moduleKey },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true, requirements: { select: { id: true } } },
+    });
+    if (!source) {
+      const name = defaultSourceName(moduleKey);
+      const created = await prisma.evidenceSource.create({
+        data: {
+          name,
+          moduleKey,
+          description: SUGGESTED_SOURCES.find((s) => s.moduleKey === moduleKey)?.description ?? null,
+          requirements: { connect: ids.map((id) => ({ id })) },
+        },
+      });
+      await logAudit({
+        user,
+        action: "CREATE",
+        entityType: "EvidenceSource",
+        entityId: created.id,
+        summary: `Bewijsbron "${name}" aangemaakt met ${ids.length} normeis(en)`,
+      });
+      refresh(created.id);
+      return;
+    }
+    const old = new Set(source.requirements.map((r) => r.id));
+    const added = ids.filter((r) => !old.has(r)).length;
+    const removed = [...old].filter((r) => !ids.includes(r)).length;
+    await prisma.evidenceSource.update({ where: { id: source.id }, data: { requirements: { set: ids.map((r) => ({ id: r })) } } });
+    if (added || removed)
+      await logAudit({
+        user,
+        action: "UPDATE",
+        entityType: "EvidenceSource",
+        entityId: source.id,
+        summary: `Bewijsbron "${source.name}": normeisen gewijzigd (${old.size} → ${ids.length}; +${added}, −${removed})`,
+      });
+    refresh(source.id);
   });
 }
 

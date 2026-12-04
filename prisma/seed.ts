@@ -378,15 +378,23 @@ async function seedSupplierCriteria() {
 }
 
 /**
- * Context en stakeholders als bewijs in Normenbeheer: één keer (marker) paragraaf 4.1 en 4.2 van alle actieve normen koppelen,
- * als er nog niets is gekoppeld. QHSE past het daarna aan op de contextpagina; een lege keuze wordt niet opnieuw gevuld.
+ * Context en stakeholders als bewijs in Normenbeheer: één keer (marker) een bewijsbron "Context- en stakeholderanalyse" met
+ * paragraaf 4.1 en 4.2 van alle actieve normen, als er nog geen bron voor dit onderdeel is. QHSE past het daarna aan op de
+ * contextpagina of onder Normenbeheer → Bewijsbronnen; een lege keuze wordt niet opnieuw gevuld.
  */
 async function seedContextNormLinks() {
   const key = "context.normlinks.seeded";
   if (await prisma.appSetting.findUnique({ where: { key } })) return;
-  if (!(await prisma.contextNormLink.count())) {
+  if (!(await prisma.evidenceSource.count({ where: { moduleKey: "context" } }))) {
     const reqs = await prisma.normRequirement.findMany({ where: { clause: { in: ["4.1", "4.2"] }, norm: { active: true } }, select: { id: true } });
-    if (reqs.length) await prisma.contextNormLink.createMany({ data: reqs.map((r) => ({ requirementId: r.id })), skipDuplicates: true });
+    await prisma.evidenceSource.create({
+      data: {
+        name: "Context- en stakeholderanalyse",
+        moduleKey: "context",
+        description: "De vastgestelde context- en stakeholderanalyse met contextfactoren, stakeholders en verplichtingen.",
+        requirements: { connect: reqs.map((r) => ({ id: r.id })) },
+      },
+    });
   }
   await prisma.appSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
 }

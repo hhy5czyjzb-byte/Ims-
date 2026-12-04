@@ -26,7 +26,6 @@ export type EvidenceCounts = {
   legalRequirements: number;
   environmentalAspects: number;
   objectives: number;
-  contextLinks: number;
   evidenceSources: number;
 };
 
@@ -38,8 +37,7 @@ export const EVIDENCE_LABELS: { key: keyof EvidenceCounts; short: string; label:
   { key: "legalRequirements", short: "Wet", label: "Wettelijke eisen" },
   { key: "environmentalAspects", short: "Aspect", label: "Milieuaspecten" },
   { key: "objectives", short: "Doel", label: "Doelstellingen" },
-  { key: "contextLinks", short: "Context", label: "Context en stakeholders" },
-  { key: "evidenceSources", short: "Bron", label: "Eigen bewijsbronnen" },
+  { key: "evidenceSources", short: "Bron", label: "Bewijsbronnen (o.a. context, leveranciers, audits)" },
 ];
 
 export type MatrixInput = {

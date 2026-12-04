@@ -61,6 +61,17 @@ export type SuggestedSource = { name: string; moduleKey: string; link?: string; 
  */
 export const SUGGESTED_SOURCES: SuggestedSource[] = [
   {
+    name: "Context- en stakeholderanalyse",
+    moduleKey: "context",
+    description: "De vastgestelde context- en stakeholderanalyse met contextfactoren, stakeholders en verplichtingen.",
+    clauses: [
+      { norm: "ISO 9001", clause: "4.1" },
+      { norm: "ISO 9001", clause: "4.2" },
+      { norm: "ISO 14001", clause: "4.1" },
+      { norm: "ISO 14001", clause: "4.2" },
+    ],
+  },
+  {
     name: "Leveranciersbeoordeling",
     moduleKey: "leveranciers",
     description: "Jaarlijkse beoordeling van kritische leveranciers en onderaannemers, met certificaten en verbeteracties.",
@@ -109,6 +120,11 @@ export const SUGGESTED_SOURCES: SuggestedSource[] = [
     clauses: [{ norm: "ISO 14001", clause: "9.1.2" }],
   },
 ];
+
+/** Naam voor een nieuwe bron van een onderdeel (bijv. vanaf de pagina van het onderdeel): uit het voorstel, anders het label. */
+export function defaultSourceName(moduleKey: string): string {
+  return SUGGESTED_SOURCES.find((s) => s.moduleKey === moduleKey)?.name ?? moduleLabel(moduleKey) ?? moduleKey;
+}
 
 /** Gekoppelde eisen netjes gesorteerd: per norm, dan paragraaf. */
 export function sortLinkedRequirements<T extends { clause: string; norm: { code: string } }>(reqs: T[]): T[] {

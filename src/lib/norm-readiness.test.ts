@@ -11,7 +11,6 @@ const none: EvidenceCounts = {
   legalRequirements: 0,
   environmentalAspects: 0,
   objectives: 0,
-  contextLinks: 0,
   evidenceSources: 0,
 };
 const audit = (id: string, status: ChecklistHit["audit"]["status"], date: string): ChecklistHit["audit"] => ({

@@ -580,22 +580,23 @@ In de lijst staat een document pas op **Verlopen** als de volgende revisie voorb
         title: "Normen en dekking",
         text: `Per norm staan de eisen in een boom (hoofdstuk → paragraaf → deel-eis). Bij elke eis zie je welk bewijs eraan hangt. De **dekking** is het deel van de eisen waar minstens één bewijsstuk aan gekoppeld is: groen vanaf 80%, oranje vanaf 50%.
 
-Bewijs is: een document, proces of processtap, risico of kans, wettelijke eis, milieuaspect, doelstelling, het onderdeel Context en stakeholders, of een **eigen bewijsbron** (zie hieronder).
+Bewijs is: een document, proces of processtap, risico of kans, wettelijke eis, milieuaspect, doelstelling, of een **bewijsbron** zoals de context- en stakeholderanalyse (zie hieronder).
 
 Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE die op **niet van toepassing**, met de reden. Die eis telt dan niet mee.`,
         links: [{ href: "/normen", label: "Normenbeheer" }],
       },
       {
         title: "Eigen bewijsbronnen",
-        text: `Sommige onderdelen van het IMS zijn zelf het bewijs voor een normeis, zonder dat er een document aan hangt: de leveranciersbeoordeling (ISO 9001 8.4), de interne audits (9.2), de directiebeoordeling (9.3), de meldingen met corrigerende maatregelen (10.2). Hetzelfde geldt voor registraties buiten het IMS, zoals een keuringsregister of de toolboxregistratie in Appy. Die leg je zelf vast als **bewijsbron**; daar hoeft niets voor geprogrammeerd te worden.
+        text: `Sommige onderdelen van het IMS zijn zelf het bewijs voor een normeis, zonder dat er een document aan hangt: de context- en stakeholderanalyse (4.1 en 4.2), de leveranciersbeoordeling (ISO 9001 8.4), de interne audits (9.2), de directiebeoordeling (9.3), de meldingen met corrigerende maatregelen (10.2). Hetzelfde geldt voor registraties buiten het IMS, zoals een keuringsregister of de toolboxregistratie in Appy. Die leg je zelf vast als **bewijsbron**; daar hoeft niets voor geprogrammeerd te worden.
 
 **Wat en wanneer**: QHSE, bij het inrichten en als er een onderdeel of registratie bijkomt. Bekijk het lijstje bij de jaarlijkse voorbereiding op de externe audit.
 
 **Zo doe je het**
 1. Ga naar **Normenbeheer** → **Bewijsbronnen**.
-2. De eerste keer: klik **Voorstel toevoegen**. Dan komen de leveranciersbeoordeling, audits, directiebeoordeling, meldingen en de compliance-audit per vestiging erin, gekoppeld aan de paragrafen die erbij horen. Pas ze daarna aan of verwijder wat je niet wilt.
+2. De eerste keer: klik **Voorstel toevoegen**. Dan komen (naast de context) de leveranciersbeoordeling, audits, directiebeoordeling, meldingen en de compliance-audit per vestiging erin, gekoppeld aan de paragrafen die erbij horen. Pas ze daarna aan of verwijder wat je niet wilt.
 3. Iets anders toevoegen: **Bewijsbron toevoegen**. Vul een naam in, kies het **onderdeel van het IMS** (of laat leeg als het bewijs erbuiten staat), eventueel een **link** (een pagina in het IMS, bijvoorbeeld /wetgeving/vestigingen, of een SharePoint-/Appy-adres) en een omschrijving: wat is het bewijs en waar vindt de auditor het. Vink de **normeisen** aan. Kies je een hoofdstuk, dan worden de paragrafen eronder meegekoppeld.
-4. Je kunt ook vanaf de pagina van een normeis een bron koppelen of loskoppelen (blok **Eigen bewijsbronnen**).
+4. Je kunt ook vanaf de pagina van een normeis een bron koppelen of loskoppelen (blok **Bewijsbronnen**).
+5. Bij **Context en stakeholders** staat onderaan het blok **Normeisen**: dat is dezelfde bewijsbron ("Context- en stakeholderanalyse"), dus wat je daar aanvinkt zie je ook onder Bewijsbronnen en omgekeerd. De context staat er vanaf het begin in (4.1 en 4.2); bij de andere onderdelen voeg je de bron zelf toe.
 
 Een bron die je op **niet actief** zet, blijft bewaard maar telt niet meer mee in de dekking.
 
