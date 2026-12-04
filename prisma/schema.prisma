@@ -212,6 +212,7 @@ model NormRequirement {
   reports              Report[]              @relation("ReportRequirements")
   objectives           Objective[]           @relation("ObjectiveRequirements")
   contextLinks         ContextNormLink[]
+  evidenceSources      EvidenceSource[]      @relation("EvidenceSourceRequirements")
   programItems         AuditProgramItem[]    @relation("AuditProgramRequirements")
   coveredByAudits      Audit[]               @relation("AuditCoveredRequirements")
 
@@ -1890,6 +1891,26 @@ model ChoiceOption {
 }
 
 /// Normeisen die het onderdeel "Context en stakeholders" afdekt (bijv. ISO 9001/14001 4.1 en 4.2). Hoort bij het onderdeel, niet bij één versie van de analyse.
+/// Eigen bewijsbron (Normenbeheer → Bewijsbronnen): een onderdeel van het IMS (bijv. Leveranciersbeoordeling, Meldingen)
+/// of iets daarbuiten (registratie in SharePoint/Appy, keuringsregister) dat normeisen afdekt. QHSE maakt ze zelf aan en
+/// koppelt ze aan eisen; een actieve bron telt als bewijs in de normdekking en de normmatrix.
+model EvidenceSource {
+  id           String            @id @default(cuid())
+  name         String
+  description  String?
+  /// Onderdeel van het IMS (sleutel uit MODULES in rbac-config.ts), optioneel
+  moduleKey    String?
+  /// Pad binnen het IMS ("/leveranciers") of een https-adres (SharePoint, Appy)
+  link         String?
+  active       Boolean           @default(true)
+  sortOrder    Int               @default(0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  requirements NormRequirement[] @relation("EvidenceSourceRequirements")
+
+  @@index([sortOrder])
+}
+
 model ContextNormLink {
   id            String          @id @default(cuid())
   requirementId String          @unique

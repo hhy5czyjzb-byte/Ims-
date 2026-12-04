@@ -3,7 +3,7 @@ import { notApplicableSet } from "@/lib/applicability";
 
 /**
  * Dekking per norm: een eis telt als 'afgedekt' wanneer er minstens één
- * bewijsstuk aan gekoppeld is (document, proces, processtap, risico, wettelijke eis, milieuaspect, doelstelling of het onderdeel Context en stakeholders).
+ * bewijsstuk aan gekoppeld is (document, proces, processtap, risico, wettelijke eis, milieuaspect, doelstelling, het onderdeel Context en stakeholders of een eigen bewijsbron uit Normenbeheer → Bewijsbronnen).
  * Zie ook de normmatrix en 'audit-ready'-score (norm-readiness.ts).
  */
 export function isCovered(c: {
@@ -15,6 +15,7 @@ export function isCovered(c: {
   environmentalAspects?: number;
   objectives?: number;
   contextLinks?: number;
+  evidenceSources?: number;
 }) {
   return (
     c.documents +
@@ -24,7 +25,8 @@ export function isCovered(c: {
       (c.legalRequirements ?? 0) +
       (c.environmentalAspects ?? 0) +
       (c.objectives ?? 0) +
-      (c.contextLinks ?? 0) >
+      (c.contextLinks ?? 0) +
+      (c.evidenceSources ?? 0) >
     0
   );
 }
@@ -48,6 +50,7 @@ export async function getNormCoverage() {
               environmentalAspects: true,
               objectives: true,
               contextLinks: true,
+              evidenceSources: { where: { active: true } },
               children: true,
             },
           },

@@ -279,6 +279,26 @@ const DEFS: Def[] = [
       })),
   },
   {
+    kind: "evidence",
+    label: "Bewijsbronnen",
+    path: "/normen",
+    run: async (where, terms, take) =>
+      (
+        await prisma.evidenceSource.findMany({
+          where: where(["name", "description", "link"]) as Prisma.EvidenceSourceWhereInput,
+          select: { id: true, name: true, description: true, active: true, _count: { select: { requirements: true } } },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          take,
+        })
+      ).map((s) => ({
+        id: s.id,
+        title: s.name,
+        meta: `${s._count.requirements} normeis(en)${s.active ? "" : " · niet actief"}`,
+        snippet: snippet(s.description, terms),
+        href: `/normen/bewijsbronnen/${s.id}`,
+      })),
+  },
+  {
     kind: "process",
     label: "Processen",
     path: "/processen",

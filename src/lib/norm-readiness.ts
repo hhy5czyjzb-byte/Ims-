@@ -27,6 +27,7 @@ export type EvidenceCounts = {
   environmentalAspects: number;
   objectives: number;
   contextLinks: number;
+  evidenceSources: number;
 };
 
 export const EVIDENCE_LABELS: { key: keyof EvidenceCounts; short: string; label: string }[] = [
@@ -38,6 +39,7 @@ export const EVIDENCE_LABELS: { key: keyof EvidenceCounts; short: string; label:
   { key: "environmentalAspects", short: "Aspect", label: "Milieuaspecten" },
   { key: "objectives", short: "Doel", label: "Doelstellingen" },
   { key: "contextLinks", short: "Context", label: "Context en stakeholders" },
+  { key: "evidenceSources", short: "Bron", label: "Eigen bewijsbronnen" },
 ];
 
 export type MatrixInput = {

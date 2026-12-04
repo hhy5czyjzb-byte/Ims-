@@ -26,6 +26,9 @@ import { deleteRequirement, updateRequirement } from "../../../actions";
 import { Form } from "@/components/form";
 import { RichTextarea } from "@/components/rich-textarea";
 import { RichText } from "@/components/rich-text";
+import { ActionButton } from "@/components/action-button";
+import { evidenceHref, isExternalHref, moduleLabel } from "@/lib/evidence-sources";
+import { linkEvidenceSource, unlinkEvidenceSource } from "../../../bewijsbronnen/actions";
 
 export default async function RequirementPage({ params }: { params: Promise<{ id: string; reqId: string }> }) {
   const { id, reqId } = await params;
@@ -46,6 +49,7 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
       checklistItems: { include: { audit: { select: { id: true, number: true, title: true, status: true, plannedDate: true, completedDate: true } } } },
       findings: { include: { audit: { select: { id: true, number: true } } }, orderBy: { createdAt: "desc" } },
       contextLinks: { select: { id: true } },
+      evidenceSources: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
     },
   });
   if (!req || req.normId !== id) notFound();
@@ -59,6 +63,11 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
         select: { id: true, title: true, approvedAt: true },
       })
     : null;
+  const linkedSourceIds = new Set(req.evidenceSources.map((s) => s.id));
+  const otherSources = canEdit
+    ? await prisma.evidenceSource.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } })
+    : [];
+  const linkableSources = otherSources.filter((s) => !linkedSourceIds.has(s.id));
   const parentOptions = flattenTree(req.norm.requirements)
     .filter((r) => r.id !== req.id)
     .map((r) => ({ value: r.id, label: `${"  ".repeat(r.depth)}${r.clause} ${r.title}` }));
@@ -87,6 +96,62 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
               Met contextfactoren, stakeholders en verplichtingen. Koppelen of loskoppelen doe je op de pagina Context en stakeholders.
             </li>
           </Section>
+        )}
+        {(req.evidenceSources.length > 0 || canEdit) && (
+          <div className="card">
+            <h2 className="mb-2">Eigen bewijsbronnen</h2>
+            {req.evidenceSources.length ? (
+              <ul className="space-y-1 text-sm">
+                {req.evidenceSources.map((s) => {
+                  const href = evidenceHref(s);
+                  return (
+                    <li key={s.id} className={`flex flex-wrap items-center gap-2 ${s.active ? "" : "opacity-50"}`}>
+                      <Link href={`/normen/bewijsbronnen/${s.id}`}>{s.name}</Link>
+                      {moduleLabel(s.moduleKey) && <span className="text-xs text-neutral-500">({moduleLabel(s.moduleKey)})</span>}
+                      {!s.active && <span className="text-xs text-neutral-500">niet actief</span>}
+                      {href &&
+                        (isExternalHref(href) ? (
+                          <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs">
+                            openen ↗
+                          </a>
+                        ) : (
+                          <Link href={href} className="text-xs">
+                            openen
+                          </Link>
+                        ))}
+                      {canEdit && (
+                        <span className="print:hidden">
+                          <ActionButton action={unlinkEvidenceSource.bind(null, s.id, req.id)} label="Loskoppelen" />
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="text-sm text-neutral-500">Geen eigen bewijsbronnen gekoppeld.</p>
+            )}
+            {canEdit && (
+              <div className="mt-3 print:hidden">
+                {linkableSources.length > 0 ? (
+                  <Form action={linkEvidenceSource.bind(null, req.id)} resetOnSuccess className="flex flex-wrap items-end gap-2">
+                    <Select
+                      name="sourceId"
+                      options={linkableSources.map((s) => ({ value: s.id, label: s.name }))}
+                      required
+                      placeholder="— Kies een bewijsbron —"
+                      className="max-w-xs"
+                    />
+                    <SubmitButton variant="secondary">Koppelen</SubmitButton>
+                  </Form>
+                ) : null}
+                <p className="mt-1 text-xs text-neutral-500">
+                  Bijv. de leveranciersbeoordeling, audits of een registratie in SharePoint/Appy.{" "}
+                  <Link href="/normen/bewijsbronnen">Bewijsbronnen beheren of toevoegen</Link>
+                </p>
+              </div>
+            )}
+          </div>
         )}
         <Section title="Documenten" empty="Nog geen documenten gekoppeld. Koppel vanuit Documentbeheer.">
           {req.documents.map((d) => (

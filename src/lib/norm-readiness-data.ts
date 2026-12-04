@@ -52,6 +52,7 @@ export async function loadNormMatrix(year: number, detailNormId?: string): Promi
                 environmentalAspects: true,
                 objectives: true,
                 contextLinks: true,
+                evidenceSources: { where: { active: true } },
               },
             },
             checklistItems: { select: { result: true, audit: { select: auditSelect } } },

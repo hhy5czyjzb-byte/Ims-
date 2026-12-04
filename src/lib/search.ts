@@ -5,7 +5,7 @@
  */
 
 export type SearchKind =
-  "action" | "risk" | "legal" | "report" | "audit" | "finding" | "aspect" | "objective" | "document" | "supplier" | "requirement" | "process";
+  "action" | "risk" | "legal" | "report" | "audit" | "finding" | "aspect" | "objective" | "document" | "supplier" | "requirement" | "evidence" | "process";
 
 export const MIN_QUERY = 2;
 export const MAX_PER_KIND = 25;

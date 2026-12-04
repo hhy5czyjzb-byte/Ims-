@@ -33,6 +33,7 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
               environmentalAspects: true,
               objectives: true,
               contextLinks: true,
+              evidenceSources: { where: { active: true } },
               actions: true,
               children: true,
             },
@@ -133,6 +134,9 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
                 <th className="text-center">Stappen</th>
                 <th className="text-center">Risico&apos;s</th>
                 <th className="text-center">Acties</th>
+                <th className="text-center" title="Wettelijke eisen, milieuaspecten, doelstellingen, context en eigen bewijsbronnen">
+                  Overig
+                </th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -155,6 +159,9 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
                     <Count n={r._count.processSteps} />
                     <Count n={r._count.risks} />
                     <Count n={r._count.actions} />
+                    <Count
+                      n={r._count.legalRequirements + r._count.environmentalAspects + r._count.objectives + r._count.contextLinks + r._count.evidenceSources}
+                    />
                     <td>
                       {isChapter ? (
                         <span className="text-xs text-neutral-400">Hoofdstuk</span>

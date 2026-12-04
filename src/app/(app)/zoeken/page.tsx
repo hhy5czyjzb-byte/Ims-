@@ -41,7 +41,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <PageHeader
         title="Zoeken"
         print={false}
-        description="Zoek in één keer door acties, risico's en kansen, wet- en regelgeving, meldingen, audits en bevindingen, milieuaspecten, doelstellingen, documenten, normeisen, processen en leveranciers."
+        description="Zoek in één keer door acties, risico's en kansen, wet- en regelgeving, meldingen, audits en bevindingen, milieuaspecten, doelstellingen, documenten, normeisen, bewijsbronnen, processen en leveranciers."
       />
       <form action="/zoeken" role="search" className="mb-4 flex flex-wrap items-center gap-2">
         <label htmlFor="zoekvraag" className="sr-only">
