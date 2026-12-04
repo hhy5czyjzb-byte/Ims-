@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { authMode, azureConfigured, passwordConfigured } from "@/lib/env";
 import { brand } from "@/theme/brand";
+import { AppVersion } from "@/components/app-version";
 import Link from "next/link";
 import { MicrosoftLoginButton, PasswordLoginForm, SignOutNow } from "./login-buttons";
 
@@ -74,7 +75,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               )}
             </div>
           </div>
-          <p className="mt-4 text-center text-xs text-neutral-500">© {brand.companyName}</p>
+          <p className="mt-4 text-center text-xs text-neutral-500">
+            © {brand.companyName} · <AppVersion />
+          </p>
         </div>
       </main>
       <div className="h-12 bg-brand-red-dark" />

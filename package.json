@@ -1,6 +1,7 @@
 {
   "name": "rouwmaat-ims",
   "version": "1.0.0",
+  "imsReleased": false,
   "private": true,
   "description": "Integraal Managementsysteem (IMS) Rouwmaat Groep",
   "engines": {

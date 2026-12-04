@@ -1,9 +1,19 @@
 import type { NextConfig } from "next";
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { APP_VERSION_FILE, displayVersion, type VersionFile } from "./src/lib/app-version";
 
-// Versie van de app (package.json) + welke update er draait (commit en tijdstip van de build), onderin het menu.
-const appVersion = (JSON.parse(readFileSync("./package.json", "utf8")) as { version: string }).version;
+// Versie van de app + welke update er draait (commit en tijdstip van de build), onderin het menu en op de loginpagina.
+// Het volgnummer (1.1, 1.2, …) schrijft scripts/app-version.ts tijdens de build; lokaal "1.0" uit package.json.
+const pkg = JSON.parse(readFileSync("./package.json", "utf8")) as { version: string; imsReleased?: boolean };
+const versionFile = (() => {
+  try {
+    return existsSync(APP_VERSION_FILE) ? (JSON.parse(readFileSync(APP_VERSION_FILE, "utf8")) as VersionFile) : null;
+  } catch {
+    return null;
+  }
+})();
+const appVersion = displayVersion(versionFile, pkg.version);
 const buildCommit = (() => {
   if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7);
   try {
@@ -27,7 +37,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  env: { NEXT_PUBLIC_APP_VERSION: appVersion, NEXT_PUBLIC_BUILD_COMMIT: buildCommit, NEXT_PUBLIC_BUILD_DATE: buildDate },
+  env: {
+    NEXT_PUBLIC_APP_VERSION: appVersion,
+    NEXT_PUBLIC_APP_RELEASED: pkg.imsReleased ? "true" : "false",
+    NEXT_PUBLIC_BUILD_COMMIT: buildCommit,
+    NEXT_PUBLIC_BUILD_DATE: buildDate,
+  },
   output: "standalone",
   // Import van registers (Excel → gekoppelde regels) kan groter zijn dan de standaard 1 MB. Op Vercel geldt
   // daarnaast max. 4,5 MB per verzoek; Word-documenten worden daarom in de browser omgezet en in delen verstuurd.

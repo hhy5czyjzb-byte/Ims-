@@ -7,6 +7,7 @@ import { signOut } from "next-auth/react";
 import { useEffect, useState, useTransition } from "react";
 import { setViewAs } from "@/app/(app)/view-as-actions";
 import { brand } from "@/theme/brand";
+import { AppVersion } from "./app-version";
 
 type NavItem = { href: string; label: string; soon?: boolean };
 
@@ -36,7 +37,13 @@ const NAV: { title?: string; items: NavItem[] }[] = [
       { href: "/directiebeoordeling", label: "Directiebeoordeling" },
     ],
   },
-  { title: "Instellingen", items: [{ href: "/beheer", label: "Stamgegevens" }] },
+  {
+    title: "Instellingen",
+    items: [
+      { href: "/beheer", label: "Stamgegevens" },
+      { href: "/handleiding", label: "Handleiding" },
+    ],
+  },
 ];
 
 type ViewAs = { currentId: string; users: { id: string; label: string; isSelf: boolean; realId: string }[] } | null;
@@ -152,12 +159,9 @@ export function Sidebar({ user, viewAs }: { user: { name: string; roleLabel: str
               Uitloggen
             </button>
           )}
-          <div
-            className="mt-2 text-[11px] leading-tight text-neutral-400"
-            title={process.env.NEXT_PUBLIC_BUILD_COMMIT ? `Build ${process.env.NEXT_PUBLIC_BUILD_COMMIT}` : undefined}
-          >
-            IMS versie {process.env.NEXT_PUBLIC_APP_VERSION} · update {process.env.NEXT_PUBLIC_BUILD_DATE}
-          </div>
+          <Link href="/handleiding#versies" className="mt-2 block text-[11px] leading-tight text-neutral-400 no-underline hover:text-neutral-600">
+            <AppVersion withUpdate />
+          </Link>
         </div>
       </aside>
     </>

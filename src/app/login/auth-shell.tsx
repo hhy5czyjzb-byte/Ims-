@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { brand } from "@/theme/brand";
+import { AppVersion } from "@/components/app-version";
 
 /** Opmaak van de pagina's zonder login (inloggen, wachtwoord instellen): rode balken, logo, kaart in het midden. */
 export function AuthShell({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
@@ -15,7 +16,9 @@ export function AuthShell({ title, intro, children }: { title: string; intro?: R
             {intro && <p className="mt-1 text-center text-sm text-neutral-600">{intro}</p>}
             <div className="mt-6">{children}</div>
           </div>
-          <p className="mt-4 text-center text-xs text-neutral-500">© {brand.companyName}</p>
+          <p className="mt-4 text-center text-xs text-neutral-500">
+            © {brand.companyName} · <AppVersion />
+          </p>
         </div>
       </main>
       <div className="h-12 bg-brand-red-dark" />

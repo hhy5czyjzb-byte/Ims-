@@ -5,6 +5,7 @@ build/
 coverage/
 *.tsbuildinfo
 next-env.d.ts
+.app-version.json
 .env
 .env.local
 .env.*.local

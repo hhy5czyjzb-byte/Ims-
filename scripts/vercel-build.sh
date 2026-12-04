@@ -33,5 +33,7 @@ echo "IMS: database bijwerken (migraties)…"
 DATABASE_URL="$DIRECT_URL" npx prisma migrate deploy || fout "De database kon niet worden bijgewerkt. Controleer of de Neon-database aan dit project is gekoppeld."
 echo "IMS: basisgegevens (normen, disciplines)…"
 DATABASE_URL="$DIRECT_URL" npx prisma db seed || fout "De basisgegevens konden niet worden geladen."
+echo "IMS: versienummer…"
+DATABASE_URL="$DIRECT_URL" npx tsx scripts/app-version.ts || echo "IMS: versienummer overgeslagen."
 echo "IMS: app bouwen…"
 npx next build
