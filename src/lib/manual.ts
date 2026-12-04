@@ -549,6 +549,23 @@ In de lijst staat een document pas op **Verlopen** als de volgende revisie voorb
           { href: "/documenten?filter=revisie", label: "Documenten aan de beurt" },
         ],
       },
+      {
+        title: "Documentenmatrix",
+        text: `**Waarom**: elke norm vraagt bepaalde gedocumenteerde informatie: documenten die je onderhoudt (beleid, procedures, plannen) en registraties die je bewaart als bewijs (verslagen, registers, keuringen). Sommige normen, zoals SVMS-007, eisen zelf een documentenmatrix. De documentenmatrix laat per norm zien wat er nodig is en waarmee het geregeld is.
+
+**Wat en wanneer**: QHSE stelt de matrix één keer samen en houdt hem bij als er een norm bijkomt of een norm wijzigt. Bekijk hem bij de jaarlijkse directiebeoordeling en vóór een externe audit.
+
+**Zo doe je het**:
+1. Ga naar **Documentbeheer → Documentenmatrix**. Begin met **Voorstel toevoegen**: de verplichte documenten uit ISO 9001, ISO 14001 en VCA** met de paragrafen.
+2. Klik op **+ Document of registratie** voor een eigen regel. Kies per norm **Verplicht** of **Aanbevolen** en vul de paragraaf in (bijv. 7.5.3). Leeg = die norm vraagt het niet.
+3. Geef aan **waarmee het geregeld is**: vink de documenten uit Documentbeheer aan, of kies het onderdeel van het IMS waar het staat (bijv. Directiebeoordeling of Audits). Laat het vinkje "ook als bewijs aan deze normeisen koppelen" aan; dan tellen de documenten mee in de normdekking.
+4. Bovenaan staat per norm hoeveel documenten verplicht zijn en hoeveel nog **ontbreken**. Bij "Nog niets vastgelegd voor" zie je welke normen je nog niet hebt bekeken. Klik op een norm om alleen die kolom en regels te zien.
+
+Een regel staat op **Geregeld** als er een document of IMS-onderdeel aan hangt, op **Revisie verlopen** als een gekoppeld document over zijn revisietermijn is, en anders op **Ontbreekt**.
+
+**Bewijs voor de auditor**: de documentenmatrix zelf (knop **Afdrukken / PDF** of **Excel**, eventueel gefilterd op één norm), met per document de paragraaf en de vindplaats.`,
+        links: [{ href: "/documenten/matrix", label: "Documentenmatrix" }],
+      },
     ],
   },
   {
@@ -689,6 +706,11 @@ Met **✎ Wijzigen** pas je de naam, omschrijving of 'alleen lezen' aan; met ▲
 2. Bekijk het voorbeeld en klik op Importeren.
 
 Bestaande regels worden bijgewerkt op nummer, lege cellen wissen niets en opnieuw inlezen maakt niets dubbel. Lees bij een eerste vulling eerst de vestigingen in, dan risico's en kansen, wet- en regelgeving, auditvragen en als laatste de milieuaspecten: ze verwijzen naar elkaar.`,
+      },
+      {
+        title: "Documentenmatrix uit Excel",
+        text: `Staat de documentenmatrix al in Excel? Kopieer hem inclusief de kopregel en plak hem bij **Documentenmatrix → Plakken uit Excel**. Kolommen: **Document** (of Naam), per norm een kolom met de normcode als kop (bijv. ISO 9001, VCA, SVMS-007) en eventueel Soort, Kopje, Eigenaar, Bewaartermijn, Toelichting en Vindplaats. In een normkolom betekent een paragraaf of "x" verplicht, "a" of tekst tussen haakjes aanbevolen, en leeg niet nodig. Een regel met alleen een naam wordt een kopje. Bestaande regels worden op naam bijgewerkt; in de normkolommen is de geplakte cel leidend.`,
+        links: [{ href: "/documenten/matrix", label: "Documentenmatrix" }],
       },
     ],
   },

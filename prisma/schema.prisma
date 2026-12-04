@@ -175,10 +175,11 @@ model Norm {
   updatedAt   DateTime     @updatedAt
 
   requirements       NormRequirement[]
-  audits             Audit[]             @relation("AuditNorms")
+  audits             Audit[]              @relation("AuditNorms")
   checklistTemplates ChecklistTemplate[]
-  legalRequirements  LegalRequirement[]  @relation("LegalNorms")
-  objectives         Objective[]         @relation("ObjectiveNorms")
+  legalRequirements  LegalRequirement[]   @relation("LegalNorms")
+  objectives         Objective[]          @relation("ObjectiveNorms")
+  matrixDocuments    MatrixDocumentNorm[]
 }
 
 /// Eis of hoofdstuk van een norm. Hiërarchisch via parentId.
@@ -373,6 +374,7 @@ model Document {
   processes         Process[]          @relation("ProcessDocuments")
   processSteps      ProcessStep[]      @relation("StepDocuments")
   legalRequirements LegalRequirement[] @relation("LegalDocuments")
+  matrixDocuments   MatrixDocument[]   @relation("MatrixDocuments")
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1972,4 +1974,64 @@ model AuditProgramMark {
   createdAt DateTime         @default(now())
 
   @@unique([itemId, year, quarter])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Documentenmatrix (Documentbeheer → Documentenmatrix)
+// ─────────────────────────────────────────────────────────────
+
+/// Soort verplichte gedocumenteerde informatie: een document dat je onderhoudt (beleid, procedure, plan) of een
+/// registratie die je bewaart als bewijs (verslag, register, keuring).
+enum MatrixDocumentKind {
+  DOCUMENT
+  RECORD
+}
+
+/// Wat een norm over een document zegt.
+enum MatrixNeed {
+  REQUIRED
+  RECOMMENDED
+}
+
+/// Regel in de documentenmatrix: een document of registratie die door een of meer normen wordt gevraagd. QHSE stelt de
+/// matrix zelf samen (of plakt hem uit Excel); per norm staat in `norms` of het verplicht of aanbevolen is en waar.
+model MatrixDocument {
+  id          String             @id @default(cuid())
+  name        String
+  description String?
+  kind        MatrixDocumentKind @default(DOCUMENT)
+  /// Kopje in de matrix (bijv. "Beleid", "Uitvoering"), vrije tekst
+  groupName   String?
+  /// Bewaartermijn (bij registraties), vrije tekst
+  retention   String?
+  /// Eigenaar als tekst (functie of naam)
+  ownerText   String?
+  /// Onderdeel van het IMS waar het geregeld is (sleutel uit MODULES), optioneel
+  moduleKey   String?
+  /// Toelichting op hoe het geregeld is (bijv. "in Appy", "map Keuringen")
+  note        String?
+  active      Boolean            @default(true)
+  sortOrder   Int                @default(0)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  norms     MatrixDocumentNorm[]
+  documents Document[]           @relation("MatrixDocuments")
+
+  @@index([sortOrder])
+}
+
+/// Cel van de documentenmatrix: deze norm vraagt dit document (verplicht of aanbevolen), met de paragraaf(en) als tekst.
+model MatrixDocumentNorm {
+  id               String         @id @default(cuid())
+  matrixDocumentId String
+  matrixDocument   MatrixDocument @relation(fields: [matrixDocumentId], references: [id], onDelete: Cascade)
+  normId           String
+  norm             Norm           @relation(fields: [normId], references: [id], onDelete: Cascade)
+  need             MatrixNeed     @default(REQUIRED)
+  /// Paragraaf of paragrafen, bijv. "7.1.5.1" of "9.2, 9.3"
+  clause           String?
+
+  @@unique([matrixDocumentId, normId])
+  @@index([normId])
 }

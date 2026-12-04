@@ -40,13 +40,18 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader
         title="Documentbeheer"
-        description="De documenten staan in de SharePoint-bibliotheek IMS-documenten; dat is de enige bron. Hier koppel je documenten aan normeisen, processen en processtappen."
+        description="De documenten staan in de SharePoint-bibliotheek IMS-documenten; dat is de enige bron. Hier koppel je documenten aan normeisen, processen en processtappen. In de documentenmatrix staat welke documenten de normen vragen."
         actions={
-          canEdit && sharePointConfigured ? (
-            <Form action={syncSharePoint}>
-              <SubmitButton variant="secondary">Synchroniseren met SharePoint</SubmitButton>
-            </Form>
-          ) : undefined
+          <div className="flex flex-wrap gap-2">
+            <Link href="/documenten/matrix" className="btn-secondary">
+              Documentenmatrix
+            </Link>
+            {canEdit && sharePointConfigured && (
+              <Form action={syncSharePoint}>
+                <SubmitButton variant="secondary">Synchroniseren met SharePoint</SubmitButton>
+              </Form>
+            )}
+          </div>
         }
       />
 
