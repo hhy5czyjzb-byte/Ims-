@@ -8,12 +8,19 @@ import { auditCode } from "./audit-plan";
 import { ownCode } from "./audit-program";
 import { richToPlain } from "./rich-text";
 import { ACTION_KIND_LABEL, ACTION_STATUS_LABEL, AUDIT_STATUS_LABEL, COMPLIANCE_STATUS_LABEL, OBJECTIVE_STATUS_LABEL, REPORT_TYPE_LABEL } from "./labels";
+import { hiddenModulesFor } from "./rbac";
+import { pathVisible } from "./rbac-config";
+import { applyRbacSettings } from "./rbac-data";
+import type { Role } from "@prisma/client";
 import { HORIZON_DAYS, namedIn, sortWork, startOfDay, type WorkItem } from "./my-work";
 
 const DAY = 86_400_000;
 
-/** Alles wat bij deze persoon ligt (zie `my-work.ts`). Alleen lezen; geen rechtencontrole (die doet de aanroeper). */
-export async function loadMyWork(person: { id: string; name: string | null }, today = new Date()): Promise<WorkItem[]> {
+/**
+ * Alles wat bij deze persoon ligt (zie `my-work.ts`). Alleen lezen; geen rechtencontrole (die doet de aanroeper).
+ * Met `role`: zonder de onderdelen die voor die rol uitstaan (Stamgegevens → Rollen en rechten).
+ */
+export async function loadMyWork(person: { id: string; name: string | null; role?: Role }, today = new Date()): Promise<WorkItem[]> {
   const horizon = new Date(startOfDay(today).getTime() + (HORIZON_DAYS + 1) * DAY);
   const id = person.id;
 
@@ -167,5 +174,10 @@ export async function loadMyWork(person: { id: string; name: string | null }, to
     });
   }
 
+  if (person.role) {
+    await applyRbacSettings();
+    const hidden = hiddenModulesFor(person.role);
+    if (hidden.length) return sortWork(items.filter((i) => pathVisible(hidden, i.href)));
+  }
   return sortWork(items);
 }

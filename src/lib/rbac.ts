@@ -18,6 +18,8 @@ export const PERMISSIONS = {
   "pagetexts.edit": ["QHSE"],
   "manual.edit": ["QHSE"],
   "legal.edit": ["QHSE"],
+  /** Wettelijke eisen toetsen waarvan je eigenaar bent. */
+  "legal.assessOwn": ["QHSE", "MIDDENKADER"],
   "aspects.edit": ["QHSE"],
   "co2.manage": ["QHSE"],
   "co2.enter": ["QHSE", "MIDDENKADER"],
@@ -37,6 +39,8 @@ export const PERMISSIONS = {
   "mywork.others": ["QHSE", "DIRECTIE"],
   /** Wekelijkse herinneringsmail aan/uit zetten (voor iedereen of per persoon) en versturen. */
   "reminders.manage": ["QHSE"],
+  /** Rollen en rechten instellen (Stamgegevens → Rollen en rechten). Vast: alleen QHSE. */
+  "rbac.manage": ["QHSE"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -44,9 +48,28 @@ export type Permission = keyof typeof PERMISSIONS;
 /** Auditor: mag alles bekijken (ook het logboek), niets wijzigen. De middleware weigert ook elke server-actie van een auditor. */
 export const isReadOnlyRole = (role: Role | undefined | null) => role === "AUDITOR";
 
+/**
+ * De rechten die nu gelden: de standaard (`PERMISSIONS`) met de aanpassingen uit Stamgegevens → Rollen en rechten.
+ * `requireUser` zet ze aan het begin van elk verzoek (`applyRbacSettings` in `rbac-data.ts`); zonder aanpassingen of
+ * in tests geldt de standaard.
+ */
+let effective: Record<Permission, readonly Role[]> = PERMISSIONS;
+let hiddenModules: Partial<Record<Role, readonly string[]>> = {};
+
+export function setEffectiveRbac(table: Record<Permission, readonly Role[]>, hidden: Partial<Record<Role, readonly string[]>>) {
+  effective = table;
+  hiddenModules = hidden;
+}
+
+/** Onderdelen (sleutels uit `MODULES`) die deze rol niet ziet. QHSE ziet altijd alles. */
+export function hiddenModulesFor(role: Role | undefined | null): readonly string[] {
+  if (!role || role === "QHSE") return [];
+  return hiddenModules[role] ?? [];
+}
+
 export function can(role: Role | undefined | null, permission: Permission): boolean {
   if (!role) return false;
-  return (PERMISSIONS[permission] as readonly Role[]).includes(role);
+  return (effective[permission] ?? PERMISSIONS[permission]).includes(role);
 }
 
 /** Mag deze gebruiker deze actie wijzigen? QHSE altijd; anderen alleen als eigenaar of aanmaker. */
@@ -64,11 +87,11 @@ export function canEditRisk(user: { id: string; role: Role }, risk: { ownerId: s
   return risk.ownerId === user.id || risk.createdById === user.id;
 }
 
-/** Mag deze gebruiker een toetsing vastleggen? QHSE altijd; anderen alleen als eigenaar van de eis (directie niet). */
+/** Mag deze gebruiker een toetsing vastleggen? Met `legal.edit` altijd; met `legal.assessOwn` als eigenaar van de eis. */
 export function canAssessLegal(user: { id: string; role: Role }, req: { ownerId: string | null }): boolean {
   if (isReadOnlyRole(user.role)) return false;
   if (can(user.role, "legal.edit")) return true;
-  return user.role === "MIDDENKADER" && req.ownerId === user.id;
+  return can(user.role, "legal.assessOwn") && req.ownerId === user.id;
 }
 
 /** Mag deze gebruiker de voortgang van een doelstelling beoordelen? QHSE altijd; anderen als eigenaar. */

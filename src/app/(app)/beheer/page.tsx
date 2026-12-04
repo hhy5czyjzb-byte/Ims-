@@ -43,6 +43,7 @@ export default async function MasterDataPage() {
     { href: "/beheer/bedrijfsonderdelen", title: "Bedrijfsonderdelen", value: String(disciplines), text: "BU's met manager en andere namen voor de import." },
     { href: "/beheer/functies", title: "Functies", value: String(functions), text: "Voor de RACI en als functie van gebruikers." },
     { href: "/beheer/gebruikers", title: "Gebruikers", value: String(users), text: "Personen toevoegen met rol, functie en inloggen." },
+    { href: "/beheer/rechten", title: "Rollen en rechten", value: "⚿", text: "Per rol instellen welke onderdelen iemand ziet en wat hij mag." },
     {
       href: "/beheer/keuzelijsten",
       title: "Keuzelijsten",

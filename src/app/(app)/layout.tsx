@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { LOCAL_USER, localMode } from "@/lib/env";
 import { ROLE_LABEL } from "@/lib/labels";
 import { PrintHeader } from "@/components/print-header";
+import { hiddenModulesFor } from "@/lib/rbac";
+import { MODULES } from "@/lib/rbac-config";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -25,16 +27,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         })),
       }
     : null;
+  const hidden = hiddenModulesFor(user.role);
+  const hiddenHrefs = MODULES.filter((m) => hidden.includes(m.key)).flatMap((m) => m.paths);
   return (
     <div className="min-h-screen lg:flex">
-      <Sidebar user={{ name: user.name, roleLabel: ROLE_LABEL[user.role] }} viewAs={viewAs} />
+      <Sidebar user={{ name: user.name, roleLabel: ROLE_LABEL[user.role] }} viewAs={viewAs} hiddenHrefs={hiddenHrefs} />
       <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6" data-user-name={user.name}>
         <div className="mx-auto max-w-7xl">
           {/* Alleen bij afdrukken / PDF: logo en kenmerk in de koptekst van elke pagina. */}
           <PrintHeader userName={user.name} />
           {user.role === "AUDITOR" && (
             <p className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 print:hidden">
-              Je bent ingelogd als <strong>auditor</strong>: je kunt alles bekijken, afdrukken en downloaden, maar niets wijzigen.
+              Je bent ingelogd als <strong>auditor</strong>: je kunt bekijken, afdrukken en downloaden, maar niets wijzigen.
             </p>
           )}
           {children}

@@ -1,3 +1,4 @@
+import type { Role } from "@prisma/client";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -80,11 +81,11 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
   const mayPick = can(user.role, "mywork.others");
 
   // QHSE en directie kunnen het werk van een ander bekijken (bijv. bij afwezigheid of in een overleg).
-  let person: { id: string; name: string } = { id: user.id, name: user.name ?? "" };
+  let person: { id: string; name: string; role: Role } = { id: user.id, name: user.name ?? "", role: user.role };
   if (mayPick && sp.persoon && sp.persoon !== user.id) {
-    const other = await prisma.user.findUnique({ where: { id: sp.persoon }, select: { id: true, name: true } });
+    const other = await prisma.user.findUnique({ where: { id: sp.persoon }, select: { id: true, name: true, role: true } });
     if (other) {
-      person = { id: other.id, name: other.name ?? "" };
+      person = { id: other.id, name: other.name ?? "", role: other.role };
       await logAudit({ user, action: "VIEW", entityType: "MyWork", entityId: other.id, summary: `Mijn werk bekeken van ${other.name ?? other.id}` });
     }
   }

@@ -1,7 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export function Field({ label, children, hint, className, group }: { label: string; children: ReactNode; hint?: string; className?: string; group?: boolean }) {
+export function Field({
+  label,
+  children,
+  hint,
+  className,
+  group,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: ReactNode;
+  className?: string;
+  group?: boolean;
+}) {
   // `group` voor samengestelde invoer (bijv. CheckboxPicker): geen <label>, want labels mogen niet genest worden.
   const Tag = group ? "div" : "label";
   return (

@@ -29,9 +29,9 @@ De normen vragen geen papieren systeem, maar dat we **aantoonbaar** werken volge
         text: `- **QHSE** beheert het systeem, bewaakt de termijnen en mag alles.
 - **Middenkader** toetst de eigen wettelijke eisen, voert acties uit, beoordeelt doelstellingen en leveranciers, en doet meldingen.
 - **Directie** leest mee en stelt vast: de contextanalyse, het CO2-jaarverslag en de directiebeoordeling.
-- **Auditor** (extern) mag alles bekijken, maar niets wijzigen.
+- **Auditor** (extern) mag bekijken, maar niets wijzigen.
 
-Overige medewerkers lezen de documenten via SharePoint/Appy, niet in deze app.`,
+Dit is de standaard; QHSE kan per rol instellen welke onderdelen iemand ziet en wat hij mag (Stamgegevens → Rollen en rechten). Overige medewerkers lezen de documenten via SharePoint/Appy, niet in deze app.`,
       },
       {
         title: "Hoe het samenhangt",
@@ -560,7 +560,7 @@ Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE di
   {
     id: "stamgegevens",
     title: "Stamgegevens en gebruikers (QHSE)",
-    summary: "Vestigingen, bedrijfsonderdelen, gebruikers, keuzelijsten en het logboek.",
+    summary: "Vestigingen, bedrijfsonderdelen, gebruikers, rollen en rechten, keuzelijsten en het logboek.",
     sections: [
       {
         title: "Basisgegevens",
@@ -577,6 +577,20 @@ Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE di
 - **Externe auditor**: rol Auditor (alleen lezen) en een vast wachtwoord; trek het wachtwoord na de audit in.
 - **Collega uit dienst**: zet de persoon op **niet actief** en geef zijn acties, eisen en risico's een nieuwe eigenaar.`,
         links: [{ href: "/beheer/gebruikers", label: "Gebruikers" }],
+      },
+      {
+        title: "Rollen en rechten",
+        text: `Iedere gebruiker heeft één **rol**: QHSE, Directie, Middenkader of Auditor. De rol bepaalt wat iemand in het IMS ziet en mag. Een **functie** (bijvoorbeeld uitvoerder) is iets anders: die staat in de RACI van de processen en geeft geen rechten. **Eigenaar** ben je van een actie, risico, wettelijke eis of doelstelling; rechten met 'eigen' gelden voor wat je eigenaar bent.
+
+Bij **Rollen en rechten** zet QHSE per rol en per onderdeel twee dingen aan of uit:
+- **Onderdeel tonen**: staat het uit, dan ziet die rol het onderdeel niet in het menu, op het dashboard en in Mijn werk, en geven de pagina's 'Geen toegang'. Zo kun je bijvoorbeeld de auditor alleen de onderdelen laten zien die bij zijn audit horen.
+- **Rechten**: bijvoorbeeld 'Melden', 'Eigen wettelijke eisen toetsen' of 'Alle acties wijzigen'.
+
+Vast: QHSE ziet en mag altijd alles, zodat niemand zichzelf kan buitensluiten. De auditor kan alleen kijken; je kunt onderdelen voor hem uitzetten en leesrechten (zoals het logboek) geven, maar nooit iets laten wijzigen. Gele vakjes wijken af van de standaard; met **Standaard terugzetten** ga je terug. Elke wijziging staat in het logboek.`,
+        links: [
+          { href: "/beheer/rechten", label: "Rollen en rechten" },
+          { href: "/beheer/gebruikers", label: "Gebruikers" },
+        ],
       },
       {
         title: "Logboek",

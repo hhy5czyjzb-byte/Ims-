@@ -1,3 +1,4 @@
+import type { Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -13,7 +14,7 @@ export const metadata = { title: "Voorbeeld herinneringsmail" };
 export default async function ReminderPreviewPage({ searchParams }: { searchParams: Promise<{ persoon?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  let person: { id: string; name: string; role: string; email: string } = { id: user.id, name: user.name, role: user.role, email: user.email };
+  let person: { id: string; name: string; role: Role; email: string } = { id: user.id, name: user.name, role: user.role, email: user.email };
   if (sp.persoon && sp.persoon !== user.id) {
     if (!can(user.role, "mywork.others")) redirect("/geen-toegang");
     const other = await prisma.user.findUnique({ where: { id: sp.persoon }, select: { id: true, name: true, role: true, email: true } });

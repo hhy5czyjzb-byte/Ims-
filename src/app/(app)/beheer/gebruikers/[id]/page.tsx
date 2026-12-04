@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -72,7 +73,12 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
               </Field>
               <Field
                 label="Rol"
-                hint={authMode === "entra" ? "Let op: met de Microsoft 365-login wordt de rol bij elke login overgenomen uit de Entra ID-groep." : undefined}
+                hint={
+                  <>
+                    Wat elke rol ziet en mag staat bij <Link href="/beheer/rechten">Rollen en rechten</Link>.
+                    {authMode === "entra" ? " Let op: met de Microsoft 365-login wordt de rol bij elke login overgenomen uit de Entra ID-groep." : ""}
+                  </>
+                }
               >
                 <select name="role" defaultValue={u.role} className="input" disabled={u.id === user.id}>
                   {(["MIDDENKADER", "DIRECTIE", "QHSE", "AUDITOR"] as const).map((r) => (

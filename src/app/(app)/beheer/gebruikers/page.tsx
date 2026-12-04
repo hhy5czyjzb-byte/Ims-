@@ -29,7 +29,7 @@ export default async function UsersPage() {
     <>
       <PageHeader
         title="Stamgegevens"
-        description="Personen in het IMS met hun rol (QHSE, directie, middenkader) en functie. Zij kunnen eigenaar zijn van acties, risico's, wettelijke eisen, processen en doelstellingen."
+        description="Personen in het IMS met hun rol (QHSE, directie, middenkader, auditor) en functie. De rol bepaalt wat iemand ziet en mag (zie Rollen en rechten); de functie is alleen informatief (RACI). Personen kunnen eigenaar zijn van acties, risico's, wettelijke eisen, processen en doelstellingen."
       />
       <BeheerNav active="/beheer/gebruikers" />
       {canEdit && (

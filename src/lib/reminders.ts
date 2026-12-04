@@ -1,3 +1,4 @@
+import type { Role } from "@prisma/client";
 import { prisma } from "./db";
 import { logAudit } from "./audit";
 import { mailConfigured, sendMail } from "./mail";
@@ -61,7 +62,7 @@ export function overviewRows(people: { id: string; name: string }[], work: Map<s
 }
 
 /** De mail van één persoon (voorbeeld, testmail). QHSE krijgt het overzicht per persoon als dat aanstaat. */
-export async function reminderFor(person: { id: string; name: string; role: string }, baseUrl: string, today = new Date()) {
+export async function reminderFor(person: { id: string; name: string; role: Role }, baseUrl: string, today = new Date()) {
   const settings = await getReminderSettings();
   const items = await loadMyWork(person, today);
   let overview: OverviewRow[] | undefined;

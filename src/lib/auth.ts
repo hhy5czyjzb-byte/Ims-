@@ -12,7 +12,9 @@ import { checkAdminCredentials, isLockedOut, LOCK_MINUTES } from "@/lib/password
 import { getLocalSessionUser } from "@/lib/local-user";
 import { checkMemberGroups } from "@/lib/graph";
 import { logAudit } from "@/lib/audit";
-import { can, roleFromGroups, type Permission } from "@/lib/rbac";
+import { can, hiddenModulesFor, roleFromGroups, type Permission } from "@/lib/rbac";
+import { moduleForPath, pathVisible } from "@/lib/rbac-config";
+import { applyRbacSettings } from "@/lib/rbac-data";
 import { UserError } from "@/lib/action-result";
 import { verifyPassword } from "@/lib/passwords";
 
@@ -213,8 +215,23 @@ export const authOptions: NextAuthOptions = {
 
 export type SessionUser = { id: string; name: string; email: string; role: Role };
 
-/** Huidige gebruiker in een servercomponent/-actie; stuurt door naar login als niet ingelogd. */
+/**
+ * Huidige gebruiker in een servercomponent/-actie; stuurt door naar login als niet ingelogd. Laat ook de rollen en
+ * rechten uit Stamgegevens gelden en stuurt naar "Geen toegang" als de rol dit onderdeel niet mag zien.
+ */
 export async function requireUser(): Promise<SessionUser> {
+  const user = await resolveUser();
+  await applyRbacSettings();
+  const hidden = hiddenModulesFor(user.role);
+  if (hidden.length) {
+    const { headers } = await import("next/headers");
+    const path = (await headers()).get("x-ims-path");
+    if (path && !pathVisible(hidden, path)) redirect(`/geen-toegang?onderdeel=${moduleForPath(path)?.key ?? ""}`);
+  }
+  return user;
+}
+
+async function resolveUser(): Promise<SessionUser> {
   // Lokale modus (fase 1): geen inlog; de middleware staat alleen verzoeken via localhost toe.
   if (localMode) return getLocalSessionUser();
   const session = await getServerSession(authOptions);
@@ -233,6 +250,7 @@ export async function requireUser(): Promise<SessionUser> {
 /** Rol van de huidige gebruiker zonder door te sturen (null als niet ingelogd), bijv. voor knoppen in de paginakop. */
 export async function currentRole(): Promise<Role | null> {
   try {
+    await applyRbacSettings();
     if (localMode) return (await getLocalSessionUser()).role;
     const session = await getServerSession(authOptions);
     if (!session?.user?.id || !session.user.role) return null;

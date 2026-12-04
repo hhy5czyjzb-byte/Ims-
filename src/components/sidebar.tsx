@@ -48,8 +48,10 @@ const NAV: { title?: string; items: NavItem[] }[] = [
 
 type ViewAs = { currentId: string; users: { id: string; label: string; isSelf: boolean; realId: string }[] } | null;
 
-export function Sidebar({ user, viewAs }: { user: { name: string; roleLabel: string }; viewAs: ViewAs }) {
+/** `hiddenHrefs`: onderdelen die voor deze rol uitstaan (Stamgegevens → Rollen en rechten). */
+export function Sidebar({ user, viewAs, hiddenHrefs = [] }: { user: { name: string; roleLabel: string }; viewAs: ViewAs; hiddenHrefs?: string[] }) {
   const pathname = usePathname();
+  const nav = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !hiddenHrefs.includes(i.href)) })).filter((g) => g.items.length);
   const [pending, startTransition] = useTransition();
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   // Telefoon/tablet: menu als lade achter de knop ☰; sluit bij het kiezen van een pagina.
@@ -65,7 +67,7 @@ export function Sidebar({ user, viewAs }: { user: { name: string; roleLabel: str
       document.body.style.overflow = "";
     };
   }, [open]);
-  const current = NAV.flatMap((g) => g.items).find((i) => isActive(i.href));
+  const current = nav.flatMap((g) => g.items).find((i) => isActive(i.href));
 
   return (
     <>
@@ -107,7 +109,7 @@ export function Sidebar({ user, viewAs }: { user: { name: string; roleLabel: str
           <div className="mt-2 text-xs font-medium tracking-wide text-neutral-500 uppercase">Integraal managementsysteem</div>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 py-4 text-sm">
-          {NAV.map((group, gi) => (
+          {nav.map((group, gi) => (
             <div key={gi} className="mb-4">
               {group.title && <div className="mb-1 px-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{group.title}</div>}
               <ul>
