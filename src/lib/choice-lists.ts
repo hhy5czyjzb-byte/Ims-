@@ -105,7 +105,7 @@ export const CHOICE_LISTS: readonly ChoiceListDef[] = [
     title: "Soort bestand",
     group: "Directiebeoordeling",
     usedIn: "Bestanden in SharePoint bij een directiebeoordeling (presentatie, notulen, …); de volgorde is ook de volgorde in de lijst",
-    mode: "suggest",
+    mode: "select",
     defaults: ["Presentatie", "Notulen", "Verslag", "Actielijst", "Bijlage", "Overig"],
   },
 ];

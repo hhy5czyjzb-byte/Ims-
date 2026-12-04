@@ -562,7 +562,7 @@ In de lijst staat een document pas op **Revisie** (het moet herzien worden) als 
       },
       {
         title: "Zo verloopt het",
-        text: `1. QHSE maakt een **Nieuwe directiebeoordeling** op basis van die van vorig jaar.
+        text: `1. QHSE maakt onder het tabblad **Nieuwe directiebeoordeling** een nieuwe aan op basis van die van vorig jaar.
 2. **Cijfers bijwerken uit IMS** vult kengetallen, tabellen en grafieken: acties, meldingen, audits, wetgeving, doelstellingen, leveranciers en CO2.
 3. QHSE schrijft per onderwerp de analyse; in de vergadering vult de directie het **oordeel** en de **besluiten** in.
 4. Besluiten worden **acties** (Actie aanmaken).
@@ -571,11 +571,12 @@ In de lijst staat een document pas op **Revisie** (het moet herzien worden) als 
       },
       {
         title: "Overzicht en bestanden in SharePoint",
-        text: `Op **Directiebeoordeling** staat het overzicht van alle beoordelingen per jaar: datum van de vergadering, status, de **bestanden in SharePoint**, of er dia's in het IMS zijn en hoeveel acties nog open staan.
+        text: `Op **Directiebeoordeling**, tabblad **Overzicht**, staat het overzicht van alle beoordelingen per jaar: datum van de vergadering, status, de **bestanden in SharePoint**, of er dia's in het IMS zijn en hoeveel acties nog open staan.
 
-- Bij elke beoordeling horen **meerdere bestanden**: presentatie, notulen, verslag, actielijst, bijlagen. Welke soorten er zijn (en in welke volgorde) stelt QHSE in onder [Stamgegevens → Keuzelijsten](/beheer/keuzelijsten) bij "Soort bestand"; hernoemen werkt door in de bestaande bestanden. Open de beoordeling en vul onder **Bestanden in SharePoint** de soort en de link in (in SharePoint: Delen → Link kopiëren) en klik op **Bestand toevoegen**. Zonder titel neemt het IMS de bestandsnaam. Soort, titel en link wijzig je direct in de lijst; ✕ haalt alleen de link weg, het bestand in SharePoint blijft.
+- Aanmaken gebeurt op een apart tabblad, **Nieuwe directiebeoordeling**, zodat het overzicht rustig blijft.
+- Bij elke beoordeling horen **meerdere bestanden**: presentatie, notulen, verslag, actielijst, bijlagen. Welke soorten er zijn (en in welke volgorde) stelt QHSE in onder [Stamgegevens → Keuzelijsten](/beheer/keuzelijsten) bij "Soort bestand"; hernoemen werkt door in de bestaande bestanden. Open de beoordeling, kies onder **Bestanden in SharePoint** de soort en vul de link in (in SharePoint: Delen → Link kopiëren) en klik op **Bestand toevoegen**. Zonder titel neemt het IMS de bestandsnaam. Soort, titel en link wijzig je direct in de lijst; ✕ haalt alleen de link weg, het bestand in SharePoint blijft.
 - Bestanden kun je ook na het vaststellen nog toevoegen, bijvoorbeeld de notulen.
-- Een beoordeling die alleen in SharePoint staat (bijvoorbeeld van eerdere jaren) leg je vast met **Directiebeoordeling vastleggen die in SharePoint staat**: titel, jaar, datum, vastgesteld en het eerste bestand. Daarna voeg je de overige bestanden toe.
+- Een beoordeling die alleen in SharePoint staat (bijvoorbeeld van eerdere jaren) leg je vast op het tabblad **Nieuwe directiebeoordeling** met **Directiebeoordeling vastleggen die in SharePoint staat**: titel, jaar, datum, vastgesteld en het eerste bestand. Daarna voeg je de overige bestanden toe.
 
 **Bewijs voor de auditor**: het overzicht toont per jaar dat de beoordeling is gehouden en vastgesteld, met de stukken in SharePoint en de acties die eruit voortkomen.`,
         links: [{ href: "/directiebeoordeling", label: "Directiebeoordeling" }],

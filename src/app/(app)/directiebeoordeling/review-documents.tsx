@@ -108,12 +108,16 @@ export function ReviewDocuments({
           className="grid gap-3 border-t border-neutral-200 pt-3 sm:grid-cols-6 print:hidden"
         >
           <Field label="Soort" className="sm:col-span-1">
-            <input name="kind" required list="review-document-kinds" className="input" placeholder="Bijv. Notulen" />
-            <datalist id="review-document-kinds">
+            <select name="kind" required className="input" defaultValue="">
+              <option value="" disabled>
+                — Kies —
+              </option>
               {kinds.map((k) => (
-                <option key={k} value={k} />
+                <option key={k} value={k}>
+                  {k}
+                </option>
               ))}
-            </datalist>
+            </select>
           </Field>
           <Field label="Link naar het bestand in SharePoint" className="sm:col-span-3">
             <input name="url" required type="url" className="input" placeholder="https://…sharepoint.com/…" />
