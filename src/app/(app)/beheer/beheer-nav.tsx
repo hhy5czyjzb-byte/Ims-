@@ -8,6 +8,7 @@ const TABS = [
   { href: "/beheer/gebruikers", label: "Gebruikers" },
   { href: "/beheer/rechten", label: "Rollen en rechten" },
   { href: "/beheer/keuzelijsten", label: "Keuzelijsten" },
+  { href: "/beheer/documenten", label: "Documenten" },
   { href: "/beheer/herinneringen", label: "Herinneringsmail" },
   { href: "/normen", label: "Normen" },
 ];

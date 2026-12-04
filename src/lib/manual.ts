@@ -57,7 +57,7 @@ Elk onderdeel kan als bewijs aan een **normeis** hangen. Zo zie je per norm welk
 - **Acties** uitvoeren vóór de deadline en op Gereed zetten; bij een corrigerende maatregel eerst de oorzaak invullen.
 - **Wettelijke eisen toetsen** zodra de volgende toetsing eraan komt (staat op Mijn werk vanaf 90 dagen vooraf).
 - **Nieuwe of gewijzigde wetgeving** toevoegen aan het register.
-- **Documenten**: na een revisie de versie en revisiedatum bijwerken.`,
+- **Documenten**: herzien als de volgende revisie eraan komt (revisiedatum + revisietermijn, standaard eens per jaar) en daarna de versie en revisiedatum bijwerken.`,
       },
       {
         title: "Elk kwartaal",
@@ -538,6 +538,16 @@ Veiligheidsvragen vervallen bij een geldig VCA-certificaat.`,
 
 Na een revisie van een document werk je in het IMS de **versie** en **revisiedatum** bij. Een nieuw document registreer je met **Registreren** en een link naar SharePoint.`,
         links: [{ href: "/documenten", label: "Documentbeheer" }],
+      },
+      {
+        title: "Revisietermijn",
+        text: `De **revisiedatum** is de datum waarop een document voor het laatst is herzien. De **volgende revisie** is die datum plus de **revisietermijn**: standaard 12 maanden (eens per jaar). QHSE stelt de termijn in bij **Stamgegevens → Documenten**.
+
+In de lijst staat een document pas op **Verlopen** als de volgende revisie voorbij is, en op **Binnenkort** als die binnen 30 dagen valt. Met het filter "Revisie binnen 30 dagen / verlopen" zie je wat aan de beurt is; het dashboard telt hetzelfde.`,
+        links: [
+          { href: "/beheer/documenten", label: "Revisietermijn instellen" },
+          { href: "/documenten?filter=revisie", label: "Documenten aan de beurt" },
+        ],
       },
     ],
   },

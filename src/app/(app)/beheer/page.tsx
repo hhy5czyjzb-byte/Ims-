@@ -13,6 +13,7 @@ import { localMode } from "@/lib/env";
 import { Form } from "@/components/form";
 
 import { getReminderSettings } from "@/lib/reminders";
+import { getDocumentSettings } from "@/lib/document-settings";
 
 export const metadata = { title: "Stamgegevens" };
 
@@ -31,7 +32,7 @@ export default async function MasterDataPage() {
     prisma.auditLog.count(),
     prisma.choiceOption.count({ where: { active: true } }),
   ]);
-  const reminders = await getReminderSettings();
+  const [reminders, docSettings] = await Promise.all([getReminderSettings(), getDocumentSettings()]);
   const tiles: { href: string; title: string; value: string; text: string; warn?: string; show?: boolean }[] = [
     {
       href: "/beheer/vestigingen",
@@ -49,6 +50,12 @@ export default async function MasterDataPage() {
       title: "Keuzelijsten",
       value: String(choiceCount || "—"),
       text: "Keuzes in formulieren: categorie ongeval, letsel, oorzaakcategorie, thema's, soort vestiging, …",
+    },
+    {
+      href: "/beheer/documenten",
+      title: "Documenten",
+      value: `${docSettings.reviewMonths} mnd`,
+      text: "Revisietermijn: hoe vaak een document herzien moet worden (standaard eens per jaar).",
     },
     {
       href: "/beheer/herinneringen",

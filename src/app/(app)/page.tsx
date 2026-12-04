@@ -35,6 +35,8 @@ import { FINAL_STATUSES, STATUS_COLOR, STATUS_ORDER } from "@/lib/objectives";
 import { OBJECTIVE_STATUS_LABEL } from "@/lib/labels";
 import { formatTonnes, formatPct } from "@/lib/co2";
 import { latestDataYear, loadFactors, loadFootprint, targetStatus } from "@/lib/co2-data";
+import { getDocumentSettings } from "@/lib/document-settings";
+import { revisionDueCutoff } from "@/lib/document-review";
 
 export const metadata = { title: "Dashboard" };
 
@@ -45,6 +47,7 @@ export default async function DashboardPage() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const in30 = new Date(Date.now() + 30 * 86_400_000);
+  const docSettings = await getDocumentSettings();
 
   const [
     openCount,
@@ -67,7 +70,7 @@ export default async function DashboardPage() {
     prisma.action.count({ where: OPEN }),
     prisma.action.count({ where: { ...OPEN, deadline: { lt: today } } }),
     prisma.action.count({ where: { ...OPEN, ownerId: user.id } }),
-    prisma.document.count({ where: { revisionDate: { lte: in30 }, removedInSource: false } }),
+    prisma.document.count({ where: { revisionDate: { lte: revisionDueCutoff(today, docSettings.reviewMonths) }, removedInSource: false } }),
     prisma.document.count({ where: { requirements: { none: {} }, processes: { none: {} }, processSteps: { none: {} } } }),
     prisma.document.count(),
     getNormCoverage(),
@@ -277,7 +280,7 @@ export default async function DashboardPage() {
         )}
         {see("/documenten") && (
           <StatCard
-            label="Revisie ≤ 30 dagen"
+            label="Documenten: revisie verlopen of ≤ 30 dagen"
             value={docsRevision}
             hint={`van ${docsTotal} documenten`}
             tone={docsRevision ? "alert" : "ok"}

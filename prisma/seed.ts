@@ -611,7 +611,8 @@ async function seedDemo() {
       status: "Vrijgegeven",
       version: "1.0",
       ownerName: "QHSE",
-      revisionDate: new Date(Date.now() + 20 * 86_400_000),
+      // Laatst herzien ruim 11 maanden geleden: met de standaardtermijn van 12 maanden is de revisie binnenkort.
+      revisionDate: new Date(Date.now() - 345 * 86_400_000),
       requirements: { connect: [{ id: await req("ISO 9001", "8.5") }] },
     },
   });

@@ -4,7 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { sharePointConfigured } from "@/lib/env";
-import { daysUntil, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { getDocumentSettings } from "@/lib/document-settings";
+import { nextRevision, revisionDueCutoff, revisionState, REVIEW_SOON_DAYS } from "@/lib/document-review";
 import { Badge, Disclosure, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
@@ -18,10 +20,11 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const { q, filter, sync } = await searchParams;
   const canEdit = can(user, "documents.edit");
 
-  const soon = new Date(Date.now() + 30 * 86_400_000);
+  const today = new Date();
+  const { reviewMonths } = await getDocumentSettings();
   const where: Prisma.DocumentWhereInput = {
     ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { documentNumber: { contains: q, mode: "insensitive" } }] } : {}),
-    ...(filter === "revisie" ? { revisionDate: { lte: soon } } : {}),
+    ...(filter === "revisie" ? { revisionDate: { lte: revisionDueCutoff(today, reviewMonths) } } : {}),
     ...(filter === "ongekoppeld" ? { requirements: { none: {} }, processes: { none: {} }, processSteps: { none: {} } } : {}),
   };
   const documents = await prisma.document.findMany({
@@ -76,7 +79,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               <Field label="Eigenaar">
                 <input name="ownerName" className="input" />
               </Field>
-              <Field label="Revisiedatum">
+              <Field label="Revisiedatum (laatst herzien)" hint={`Volgende revisie = deze datum + ${reviewMonths} maanden`}>
                 <input name="revisionDate" type="date" className="input" />
               </Field>
               <div className="md:col-span-4">
@@ -94,7 +97,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         <Field label="Filter">
           <select name="filter" defaultValue={filter ?? ""} className="input">
             <option value="">Alle documenten</option>
-            <option value="revisie">Revisie binnen 30 dagen / verlopen</option>
+            <option value="revisie">Revisie binnen {REVIEW_SOON_DAYS} dagen / verlopen</option>
             <option value="ongekoppeld">Nog nergens aan gekoppeld</option>
           </select>
         </Field>
@@ -113,14 +116,16 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                 <th>Status</th>
                 <th>Versie</th>
                 <th>Eigenaar</th>
-                <th>Revisiedatum</th>
+                <th>Laatst herzien</th>
+                <th>Volgende revisie</th>
                 <th className="text-center">Koppelingen</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {documents.map((d) => {
-                const days = d.revisionDate ? daysUntil(d.revisionDate) : null;
+                const next = nextRevision(d.revisionDate, reviewMonths);
+                const state = revisionState(next, today);
                 const links = d._count.requirements + d._count.processes + d._count.processSteps;
                 return (
                   <tr key={d.id} className={d.removedInSource ? "opacity-50" : ""}>
@@ -135,10 +140,11 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
                     <td>{d.status ?? "—"}</td>
                     <td>{d.version ?? "—"}</td>
                     <td>{d.ownerName ?? "—"}</td>
+                    <td className="whitespace-nowrap">{formatDate(d.revisionDate)}</td>
                     <td className="whitespace-nowrap">
-                      {formatDate(d.revisionDate)}
-                      {days !== null && days < 0 && <Badge className="ml-1 bg-red-100 text-brand-red-dark">Verlopen</Badge>}
-                      {days !== null && days >= 0 && days <= 30 && <Badge className="ml-1 bg-amber-100 text-amber-800">Binnenkort</Badge>}
+                      {formatDate(next)}
+                      {state === "overdue" && <Badge className="ml-1 bg-red-100 text-brand-red-dark">Verlopen</Badge>}
+                      {state === "soon" && <Badge className="ml-1 bg-amber-100 text-amber-800">Binnenkort</Badge>}
                     </td>
                     <td className={`text-center tabular-nums ${links === 0 ? "text-brand-red" : ""}`}>{links}</td>
                     <td>

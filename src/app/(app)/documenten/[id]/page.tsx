@@ -14,6 +14,8 @@ import { CheckboxPicker } from "@/components/checkbox-picker";
 import { LegalLinkItems, legalLinkSelect } from "@/components/legal-links";
 import { deleteDocument, setDocumentLinks, updateManualDocument } from "../actions";
 import { Form } from "@/components/form";
+import { getDocumentSettings } from "@/lib/document-settings";
+import { nextRevision, revisionState } from "@/lib/document-review";
 
 export default async function DocumentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -31,6 +33,9 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
   await logAudit({ user, action: "VIEW", entityType: "Document", entityId: id });
 
   const canEdit = can(user, "documents.edit");
+  const { reviewMonths } = await getDocumentSettings();
+  const nextRev = nextRevision(doc.revisionDate, reviewMonths);
+  const revState = revisionState(nextRev, new Date());
 
   // Voorbeeld via Graph (met de rechten van de gebruiker); stil overslaan als dat niet kan.
   let previewUrl: string | null = null;
@@ -69,8 +74,17 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
             <dd>{doc.version ?? "—"}</dd>
             <dt className="text-neutral-500">Eigenaar</dt>
             <dd>{doc.ownerName ?? "—"}</dd>
-            <dt className="text-neutral-500">Revisiedatum</dt>
+            <dt className="text-neutral-500">Laatst herzien</dt>
             <dd>{formatDate(doc.revisionDate)}</dd>
+            <dt className="text-neutral-500">Volgende revisie</dt>
+            <dd>
+              {formatDate(nextRev)}
+              {revState === "overdue" && <Badge className="ml-1 bg-red-100 text-brand-red-dark">Verlopen</Badge>}
+              {revState === "soon" && <Badge className="ml-1 bg-amber-100 text-amber-800">Binnenkort</Badge>}
+              <div className="text-xs text-neutral-500">
+                Termijn {reviewMonths} maanden (<Link href="/beheer/documenten">Stamgegevens → Documenten</Link>)
+              </div>
+            </dd>
             <dt className="text-neutral-500">Laatst gewijzigd</dt>
             <dd>{formatDateTime(doc.lastModifiedAt)}</dd>
             <dt className="text-neutral-500">Bron</dt>
@@ -203,7 +217,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
                 <Field label="Eigenaar">
                   <input name="ownerName" defaultValue={doc.ownerName ?? ""} className="input" />
                 </Field>
-                <Field label="Revisiedatum">
+                <Field label="Revisiedatum (laatst herzien)">
                   <input name="revisionDate" type="date" defaultValue={toDateInput(doc.revisionDate)} className="input" />
                 </Field>
                 <div className="sm:col-span-2">
