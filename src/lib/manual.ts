@@ -105,7 +105,7 @@ Veel onderdelen hebben tabbladen bovenaan. Op de telefoon kun je die opzij vegen
       },
       {
         title: "Filteren",
-        text: `Boven de meeste lijsten staan filters. Bij een keuzelijst met vinkjes kun je meerdere waarden kiezen: je ziet dan alles wat aan **een van die keuzes** voldoet. Verschillende filters samen werken als "en". Op de telefoon zitten de filters achter de knop "Filters".`,
+        text: `Boven de meeste lijsten staan filters. Bij een keuzelijst met vinkjes kun je meerdere waarden kiezen: je ziet dan alles wat aan **een van die keuzes** voldoet. Verschillende filters samen werken als "en". Bij het filter Bedrijfsonderdeel betekent **Bedrijfsbreed (geen onderdeel)** alles zonder bedrijfsonderdeel. Is er voor jou een eigen afdeling ingesteld, dan staat dat filter standaard op jouw afdeling (met **Alles tonen** zie je alles). Op de telefoon zitten de filters achter de knop "Filters".`,
       },
       {
         title: "Opslaan",
@@ -616,7 +616,8 @@ De **score** (0–100) telt die drie samen: 50% bewijs, 30% getoetst en 20% bevi
         text: `- **Nieuwe collega**: voeg de persoon toe met naam, e-mail, rol en functie, zodat hij eigenaar of beoordelaar kan zijn. Stuur een **uitnodiging** om een wachtwoord in te stellen.
 - **Wachtwoord vergeten**: stuur een nieuwe wachtwoordlink.
 - **Externe auditor**: rol Auditor (alleen lezen) en een vast wachtwoord; trek het wachtwoord na de audit in.
-- **Collega uit dienst**: zet de persoon op **niet actief** en geef zijn acties, eisen en risico's een nieuwe eigenaar.`,
+- **Collega uit dienst**: zet de persoon op **niet actief** en geef zijn acties, eisen en risico's een nieuwe eigenaar.
+- **Eigen afdeling**: vink bij de persoon een of meer **bedrijfsonderdelen** aan. De actielijst, risico's, wet- en regelgeving, doelstellingen en meldingen tonen hem dan standaard alleen die onderdelen plus wat bedrijfsbreed is (een blauwe melding boven de filters). Met **Alles tonen** ziet hij alles; het filter Bedrijfsonderdeel kan hij ook zelf aanpassen. Niets aangevinkt = altijd alles.`,
         links: [{ href: "/beheer/gebruikers", label: "Gebruikers" }],
       },
       {

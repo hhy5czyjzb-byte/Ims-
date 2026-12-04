@@ -1,4 +1,5 @@
 import type { ActionKind, ActionPriority, ActionSource, ActionStatus, Prisma } from "@prisma/client";
+import { disciplineIdWhere } from "./own-department";
 import { ACTION_KIND_LABEL, ACTION_PRIORITY_LABEL, ACTION_SOURCE_LABEL, ACTION_STATUS_LABEL } from "@/lib/labels";
 import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
@@ -66,8 +67,8 @@ export function actionWhere(sp: ActionSearch, userId: string, now = new Date()):
     owners.includes("geen") ? { ownerId: null, ownerText: null } : null,
   ]);
   if (owner) and.push(owner);
-  const disciplines = filterValues(sp.discipline);
-  if (disciplines.length) and.push({ disciplineId: { in: disciplines } });
+  const discipline = disciplineIdWhere(sp.discipline);
+  if (discipline) and.push(discipline as Prisma.ActionWhereInput);
   const locations = filterValues(sp.locatie);
   if (locations.length) and.push({ locationId: { in: locations } });
   if (sp.oorzaak === "geen") and.push({ OR: [{ rootCause: null }, { rootCause: "" }] });

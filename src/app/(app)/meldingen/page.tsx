@@ -24,6 +24,9 @@ import {
 } from "@/lib/labels";
 import { Badge, Disclosure, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { OwnDepartmentNotice } from "@/components/own-department-notice";
+import { applyOwnDepartment } from "@/lib/own-department-data";
+import { NO_DISCIPLINE_OPTION } from "@/lib/own-department";
 import { BarList, ChartCard, Columns, SegmentBar, lastMonths, monthKey } from "@/components/charts";
 import { ReportForm } from "@/components/report-form";
 import { createReport } from "./actions";
@@ -63,7 +66,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     (x) => ({ value: x.id, label: x.name }),
   );
   const reportChoices = await getChoiceMap(["accidentCategory", "injury", "rootCauseMethod", "causeCategory"] as const);
-  const raw = await searchParams;
+  const { sp: raw, own } = await applyOwnDepartment(user.id, await searchParams);
   const group = reportGroup(raw.groep);
   const sp: ReportSearch = { ...raw, groep: group.key };
   const canManage = can(user, "reports.manage");
@@ -393,6 +396,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <section className={`mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 ${group.key === "incidenten" ? "" : "lg:grid-cols-6"}`}>{tiles}</section>
       {charts}
 
+      <OwnDepartmentNotice own={own} path="/meldingen" />
       <Filters>
         <form className="mb-4 flex flex-wrap items-end gap-2" role="search">
           <input type="hidden" name="groep" value={group.key} />
@@ -444,7 +448,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <MultiSelect name="herkomst" options={options(REPORT_ORIGIN_LABEL)} defaultValue={sp.herkomst} placeholder="Alle" />
           </Field>
           <Field label="Bedrijfsonderdeel">
-            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={[...lookups.disciplines, NO_DISCIPLINE_OPTION]} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Vestiging">
             <MultiSelect name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />

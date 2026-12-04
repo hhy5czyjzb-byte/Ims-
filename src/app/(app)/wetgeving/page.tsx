@@ -21,6 +21,9 @@ import {
 } from "@/lib/labels";
 import { Badge, Disclosure, EmptyState, Field, ProgressBar, Select } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { OwnDepartmentNotice } from "@/components/own-department-notice";
+import { applyOwnDepartment } from "@/lib/own-department-data";
+import { NO_DISCIPLINE_OPTION } from "@/lib/own-department";
 import { LegalForm } from "@/components/legal-form";
 import { LegalNav } from "@/components/legal-nav";
 import { createLegal } from "./actions";
@@ -31,7 +34,7 @@ export const metadata = { title: "Wet- en regelgeving" };
 
 export default async function LegalRegisterPage({ searchParams }: { searchParams: Promise<LegalSearch> }) {
   const user = await requireUser();
-  const sp = await searchParams;
+  const { sp, own } = await applyOwnDepartment(user.id, await searchParams);
   const canEdit = can(user, "legal.edit");
 
   const [reqs, allActive, lookups, linkOptions, themes, normList] = await Promise.all([
@@ -112,6 +115,7 @@ export default async function LegalRegisterPage({ searchParams }: { searchParams
         </div>
       )}
 
+      <OwnDepartmentNotice own={own} path="/wetgeving" />
       <Filters>
         <form className="mb-4 flex flex-wrap items-end gap-2" role="search">
           <Field label="Zoeken">
@@ -156,7 +160,7 @@ export default async function LegalRegisterPage({ searchParams }: { searchParams
             <MultiSelect name="categorie" options={options(LEGAL_CATEGORY_LABEL)} defaultValue={sp.categorie} placeholder="Alle" />
           </Field>
           <Field label="Discipline">
-            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={[...lookups.disciplines, NO_DISCIPLINE_OPTION]} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Locatie">
             <MultiSelect name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />

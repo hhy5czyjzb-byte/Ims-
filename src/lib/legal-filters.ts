@@ -1,4 +1,5 @@
 import type { Applicability, ComplianceStatus, ImpactLevel, ImplementationStatus, LegalCategory, Prisma } from "@prisma/client";
+import { disciplineIdWhere } from "./own-department";
 import { APPLICABILITY_LABEL, COMPLIANCE_STATUS_LABEL, IMPACT_LEVEL_LABEL, IMPLEMENTATION_STATUS_LABEL, LEGAL_CATEGORY_LABEL } from "@/lib/labels";
 import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
@@ -59,8 +60,8 @@ export function legalWhere(sp: LegalSearch, userId: string, now = new Date()): P
   if (impacts.length) and.push({ impact: { in: impacts } });
   const implementation = enumValues<ImplementationStatus>(sp.uitvoering, IMPLEMENTATION_STATUS_LABEL);
   if (implementation.length) and.push({ implementationStatus: { in: implementation } });
-  const disciplines = filterValues(sp.discipline);
-  if (disciplines.length) and.push({ disciplineId: { in: disciplines } });
+  const discipline = disciplineIdWhere(sp.discipline);
+  if (discipline) and.push(discipline as Prisma.LegalRequirementWhereInput);
   const locations = filterValues(sp.locatie);
   if (locations.length) and.push({ locationId: { in: locations } });
   const owners = filterValues(sp.eigenaar).map((o) => (o === "mij" ? userId : o));

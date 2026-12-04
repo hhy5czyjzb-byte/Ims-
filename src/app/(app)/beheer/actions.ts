@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import type { ImportResult, ImportRow } from "@/lib/spreadsheet-import";
 import { z } from "zod";
+import { diffFields } from "@/lib/audit-diff";
 import { prisma } from "@/lib/db";
 import type { Role } from "@prisma/client";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -342,6 +343,7 @@ const userSchema = z.object({
   active: z.literal("on").optional(),
   role: z.string().trim().max(60).optional(),
   email: z.string().trim().toLowerCase().email("Ongeldig e-mailadres.").max(200).optional(),
+  disciplineIds: z.array(z.string().min(1)).max(100),
 });
 
 /**
@@ -351,14 +353,14 @@ const userSchema = z.object({
 export async function updateUserMasterData(id: string, formData: FormData): Promise<ActionResult> {
   return safeAction(async () => {
     const user = await requirePermission("masterdata.edit");
-    const { active, role: roleValue, email, ...data } = parseForm(userSchema, formData);
+    const { active, role: roleValue, email, disciplineIds, ...data } = parseForm(userSchema, formData, ["disciplineIds"]);
     if (id === user.id && active !== "on") throw new UserError("Je kunt jezelf niet op niet actief zetten.");
     if (id === user.id && roleValue && roleValue !== "QHSE")
       throw new UserError("Je kunt je eigen rol QHSE niet afnemen (anders kun je hier niets meer beheren).");
     const choice = roleValue ? await roleChoice(roleValue) : null;
     const current = await prisma.user.findUnique({
       where: { id },
-      select: { entraObjectId: true, email: true, role: true, customRole: { select: { name: true } } },
+      select: { entraObjectId: true, email: true, role: true, customRole: { select: { name: true } }, disciplines: { select: { id: true, name: true } } },
     });
     if (!current) throw new UserError("Gebruiker niet gevonden.");
     let newEmail: string | undefined;
@@ -368,22 +370,29 @@ export async function updateUserMasterData(id: string, formData: FormData): Prom
         throw new UserError("Er bestaat al een gebruiker met dit e-mailadres.");
       newEmail = email;
     }
-    await prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id },
       data: {
         ...data,
         active: active === "on",
         ...(choice ? { role: choice.role, customRoleId: choice.customRoleId } : {}),
         ...(newEmail ? { email: newEmail } : {}),
+        disciplines: { set: disciplineIds.map((d) => ({ id: d })) },
       },
+      select: { disciplines: { select: { name: true }, orderBy: { name: "asc" } } },
     });
     const before = current.customRole?.name ?? ROLE_LABEL[current.role];
+    const deptBefore = current.disciplines
+      .map((d) => d.name)
+      .sort()
+      .join(", ");
     await logAudit({
       user,
       action: "UPDATE",
       entityType: "User",
       entityId: id,
       summary: `Gebruiker "${data.name}" gewijzigd${choice && choice.label !== before ? ` (rol ${before} → ${choice.label})` : ""}`,
+      details: { changes: diffFields({ dept: deptBefore }, { dept: updated.disciplines.map((d) => d.name).join(", ") }, { dept: "Eigen afdeling" }) },
     });
     revalidateMasterData();
     redirect("/beheer/gebruikers");

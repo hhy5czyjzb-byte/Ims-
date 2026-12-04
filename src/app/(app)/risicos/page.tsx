@@ -10,6 +10,9 @@ import { RISK_CATEGORY_LABEL, RISK_STATUS_LABEL, TREATMENT_STATUS_CLASS, TREATME
 import { PRIORITY_LABEL, RISK_LEVEL_LABEL, residual, riskDisplayCode, riskLevel, riskPriority, type RiskLevel } from "@/lib/risk";
 import { Badge, Disclosure, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { OwnDepartmentNotice } from "@/components/own-department-notice";
+import { applyOwnDepartment } from "@/lib/own-department-data";
+import { NO_DISCIPLINE_OPTION } from "@/lib/own-department";
 import { RiskMatrix, ScoreBadge } from "@/components/risk-matrix";
 import { RiskForm } from "@/components/risk-form";
 import { riskWhere, type RiskSearch } from "@/lib/risk-filters";
@@ -26,7 +29,7 @@ const LEVELS = Object.keys(RISK_LEVEL_LABEL) as RiskLevel[];
 
 export default async function RisksPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
-  const sp = await searchParams;
+  const { sp, own } = await applyOwnDepartment(user.id, await searchParams);
   const basis = sp.basis === "bruto" ? "bruto" : "rest";
   const status = sp.status ?? "actief";
 
@@ -130,6 +133,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
+      <OwnDepartmentNotice own={own} path="/risicos" />
       <Filters>
         <form className="mb-4 flex flex-wrap items-end gap-2" role="search">
           <Field label="Zoeken">
@@ -169,7 +173,7 @@ export default async function RisksPage({ searchParams }: { searchParams: Promis
             <MultiSelect name="norm" options={norms.map((n) => ({ value: n.id, label: n.code }))} defaultValue={sp.norm} placeholder="Alle" />
           </Field>
           <Field label="Discipline">
-            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={[...lookups.disciplines, NO_DISCIPLINE_OPTION]} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Locatie">
             <MultiSelect name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />

@@ -16,7 +16,10 @@ test("riskWhere: standaard zonder afgesloten items, onbekende waarden genegeerd"
   assert.deepEqual(riskWhere({ status: "OPEN", soort: "RISK" }), { AND: [{ status: "OPEN" }], type: { in: ["RISK"] } });
   // Meerdere keuzes: een van de keuzes.
   assert.deepEqual(riskWhere({ status: "OPEN|CONTROLLED", discipline: "d1|d2" }), {
-    AND: [{ OR: [{ status: "OPEN" }, { status: "CONTROLLED" }] }],
-    disciplines: { some: { id: { in: ["d1", "d2"] } } },
+    AND: [{ OR: [{ status: "OPEN" }, { status: "CONTROLLED" }] }, { disciplines: { some: { id: { in: ["d1", "d2"] } } } }],
   });
+  // Eigen afdeling plus bedrijfsbreed (geen bedrijfsonderdeel), naast een zoekterm (eigen OR).
+  const w = riskWhere({ discipline: "d1|groep", q: "asbest" }) as { AND: unknown[]; OR: unknown[] };
+  assert.deepEqual(w.AND[1], { OR: [{ disciplines: { some: { id: { in: ["d1"] } } } }, { disciplines: { none: {} } }] });
+  assert.ok(Array.isArray(w.OR));
 });

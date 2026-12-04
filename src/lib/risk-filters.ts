@@ -1,4 +1,5 @@
 import type { Prisma, RiskCategory, RiskStatus, RiskType, TreatmentStatus } from "@prisma/client";
+import { disciplinesRelationWhere } from "./own-department";
 import { RISK_CATEGORY_LABEL, RISK_STATUS_LABEL, TREATMENT_STATUS_LABEL } from "@/lib/labels";
 import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
@@ -37,6 +38,8 @@ export function riskWhere(sp: RiskSearch): Prisma.RiskWhereInput {
   const strategic = prios.length && !(prios.includes("1") && prios.some((p) => p !== "1")) ? { strategic: prios.includes("1") } : {};
   const and: Prisma.RiskWhereInput[] = [];
   if (status) and.push(status);
+  const discipline = disciplinesRelationWhere(sp.discipline);
+  if (discipline) and.push(discipline as Prisma.RiskWhereInput);
   return {
     ...(and.length ? { AND: and } : {}),
     ...(sp.q
@@ -52,7 +55,6 @@ export function riskWhere(sp: RiskSearch): Prisma.RiskWhereInput {
       : {}),
     ...(types.length ? { type: { in: types } } : {}),
     ...(categories.length ? { category: { in: categories } } : {}),
-    ...(ids(sp.discipline).length ? { disciplines: { some: { id: { in: ids(sp.discipline) } } } } : {}),
     ...(treatment.length ? { treatmentStatus: { in: treatment } } : {}),
     ...(ids(sp.herkomst).length ? { origin: { in: ids(sp.herkomst) } } : {}),
     ...(ids(sp.context).length ? { contextFactor: { in: ids(sp.context) } } : {}),

@@ -10,6 +10,9 @@ import { actionOriginInclude, actionWhere, type ActionSearch } from "@/lib/actio
 import { ACTION_KIND_LABEL, ACTION_PRIORITY_LABEL, ACTION_SOURCE_LABEL, ACTION_STATUS_CLASS, ACTION_STATUS_LABEL, options } from "@/lib/labels";
 import { Badge, Disclosure, EmptyState, Field } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { OwnDepartmentNotice } from "@/components/own-department-notice";
+import { applyOwnDepartment } from "@/lib/own-department-data";
+import { NO_DISCIPLINE_OPTION } from "@/lib/own-department";
 import { FindingOverview } from "@/components/finding-overview";
 import { BarList, ChartCard, Columns, lastMonths, monthKey, SegmentBar } from "@/components/charts";
 import { ActionForm } from "@/components/action-form";
@@ -24,7 +27,7 @@ export const metadata = { title: "Acties" };
 
 export default async function ActionsPage({ searchParams }: { searchParams: Promise<ActionSearch> }) {
   const user = await requireUser();
-  const sp = await searchParams;
+  const { sp, own } = await applyOwnDepartment(user.id, await searchParams);
   const tab = (sp as { tab?: string }).tab === "audit" ? "audit" : "acties";
   const openFindings = await prisma.auditFinding.count({ where: { status: "OPEN" } });
   const tabs = (
@@ -167,6 +170,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
+      <OwnDepartmentNotice own={own} path="/acties" />
       <Filters>
         <form className="mb-4 flex flex-wrap items-end gap-2" role="search">
           <Field label="Zoeken">
@@ -202,7 +206,7 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
             />
           </Field>
           <Field label="Bedrijfsonderdeel">
-            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={[...lookups.disciplines, NO_DISCIPLINE_OPTION]} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Vestiging">
             <MultiSelect name="locatie" options={lookups.locations} defaultValue={sp.locatie} placeholder="Alle" />

@@ -11,6 +11,9 @@ import { objectiveWhere, type ObjectiveSearch } from "@/lib/objective-filters";
 import { getObjectiveLookups } from "@/lib/objective-data";
 import { Badge, Disclosure, EmptyState, Field, ProgressBar } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { OwnDepartmentNotice } from "@/components/own-department-notice";
+import { applyOwnDepartment } from "@/lib/own-department-data";
+import { NO_DISCIPLINE_OPTION } from "@/lib/own-department";
 import { ChartCard, SegmentBar } from "@/components/charts";
 import { ObjectiveForm } from "@/components/objective-form";
 import { SmartBadge } from "@/components/smart-badge";
@@ -82,7 +85,7 @@ function CategoryStatusChart({ rows }: { rows: { category: ObjectiveCategory; st
 
 export default async function ObjectivesPage({ searchParams }: { searchParams: Promise<ObjectiveSearch> }) {
   const user = await requireUser();
-  const sp = await searchParams;
+  const { sp, own } = await applyOwnDepartment(user.id, await searchParams);
   const canEdit = can(user, "objectives.edit");
   const now = new Date();
   const [list, all, lookups] = await Promise.all([
@@ -159,6 +162,7 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
         </ChartCard>
       </div>
 
+      <OwnDepartmentNotice own={own} path="/doelstellingen" />
       <Filters>
         <form className="mb-4 flex flex-wrap items-end gap-2" role="search">
           <Field label="Zoeken">
@@ -188,7 +192,7 @@ export default async function ObjectivesPage({ searchParams }: { searchParams: P
             />
           </Field>
           <Field label="Bedrijfsonderdeel">
-            <MultiSelect name="discipline" options={lookups.disciplines} defaultValue={sp.discipline} placeholder="Alle" />
+            <MultiSelect name="discipline" options={[...lookups.disciplines, NO_DISCIPLINE_OPTION]} defaultValue={sp.discipline} placeholder="Alle" />
           </Field>
           <Field label="Norm">
             <MultiSelect name="norm" options={lookups.norms} defaultValue={sp.norm} placeholder="Alle" />

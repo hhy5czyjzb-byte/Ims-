@@ -25,17 +25,19 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const user = await requireUser();
   const canEdit = can(user, "masterdata.edit");
-  const [u, functions, customRoles] = await Promise.all([
+  const [u, functions, customRoles, disciplines] = await Promise.all([
     prisma.user.findUnique({
       where: { id },
       include: {
         customRole: { select: { name: true } },
         jobFunction: true,
+        disciplines: { select: { id: true, name: true } },
         _count: { select: { ownedActions: true, ownedRisks: true, ownedProcesses: true, ownedLegalRequirements: true } },
       },
     }),
     prisma.jobFunction.findMany({ orderBy: { name: "asc" } }),
     loadCustomRoles(),
+    prisma.discipline.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
   ]);
   if (!u) notFound();
   const links = canEdit && u.id !== user.id ? await userLinks(u.id) : [];
@@ -90,13 +92,31 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                 <RoleSelect defaultValue={roleValue(u)} customRoles={customRoles} disabled={u.id === user.id} />
               </Field>
               {u.id === user.id && <p className="text-xs text-neutral-500">Je eigen rol kun je niet wijzigen.</p>}
+              <fieldset>
+                <legend className="mb-1 text-sm font-medium">Eigen afdeling (bedrijfsonderdelen)</legend>
+                <p className="mb-2 text-xs text-neutral-500">
+                  Lijsten met een filter op bedrijfsonderdeel (acties, risico&apos;s, wet- en regelgeving, doelstellingen, meldingen) tonen deze persoon
+                  standaard alleen deze onderdelen plus wat bedrijfsbreed is. Met &lsquo;Alles tonen&rsquo; ziet hij alles. Leeg = altijd alles.
+                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {[...disciplines, ...u.disciplines.filter((d) => !disciplines.some((x) => x.id === d.id))].map((d) => (
+                    <label key={d.id} className="flex items-center gap-1.5 text-sm">
+                      <input type="checkbox" name="disciplineIds" value={d.id} defaultChecked={u.disciplines.some((x) => x.id === d.id)} /> {d.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="active" defaultChecked={u.active} /> Actief (niet actief = verdwijnt uit keuzelijsten voor eigenaar)
               </label>
               <SubmitButton>Opslaan</SubmitButton>
             </Form>
           ) : (
-            <p className="text-sm">Functie: {u.jobFunction?.name ?? "—"}</p>
+            <p className="text-sm">
+              Functie: {u.jobFunction?.name ?? "—"}
+              <br />
+              Eigen afdeling: {u.disciplines.map((d) => d.name).join(", ") || "—"}
+            </p>
           )}
         </section>
         {canEdit && !u.entraObjectId && (

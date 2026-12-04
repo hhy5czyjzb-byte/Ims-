@@ -1,4 +1,5 @@
 import type { ObjectiveCategory, ObjectiveStatus, Prisma } from "@prisma/client";
+import { disciplineIdWhere } from "./own-department";
 import { OBJECTIVE_CATEGORY_LABEL, OBJECTIVE_STATUS_LABEL } from "@/lib/labels";
 import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
 
@@ -38,8 +39,8 @@ export function objectiveWhere(sp: ObjectiveSearch, userId?: string, now = new D
     .map((o) => (o === "mij" ? userId : o))
     .filter((o): o is string => !!o);
   if (owners.length) and.push({ ownerId: { in: owners } });
-  const disciplines = filterValues(sp.discipline);
-  if (disciplines.length) and.push({ disciplineId: { in: disciplines } });
+  const discipline = disciplineIdWhere(sp.discipline);
+  if (discipline) and.push(discipline as Prisma.ObjectiveWhereInput);
   const norms = filterValues(sp.norm);
   if (norms.length) and.push({ norms: { some: { id: { in: norms } } } });
   const years = anyOf<Prisma.ObjectiveWhereInput>(

@@ -35,6 +35,8 @@ model User {
   /// (MIDDENKADER, of AUDITOR bij een rol die alleen mag lezen).
   customRoleId  String?
   customRole    CustomRole?  @relation(fields: [customRoleId], references: [id], onDelete: Restrict)
+  /// Eigen afdeling(en): lijsten met een filter op bedrijfsonderdeel tonen standaard alleen deze (plus bedrijfsbreed)
+  disciplines   Discipline[] @relation("UserDisciplines")
   jobFunctionId String?
   jobFunction   JobFunction? @relation(fields: [jobFunctionId], references: [id], onDelete: SetNull)
   active        Boolean      @default(true)
@@ -122,6 +124,8 @@ model Discipline {
   processes            Process[]
   actions              Action[]
   risks                Risk[]                @relation("RiskDisciplines")
+  /// Personen voor wie dit hun eigen afdeling is (lijsten standaard gefilterd)
+  users                User[]                @relation("UserDisciplines")
   legalRequirements    LegalRequirement[]
   environmentalAspects EnvironmentalAspect[]
   equipment            Equipment[]

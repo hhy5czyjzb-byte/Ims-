@@ -1,4 +1,5 @@
 import type { Prisma, ReportOrigin, ReportStatus, ReportType } from "@prisma/client";
+import { disciplineIdWhere } from "./own-department";
 import { REPORT_ORIGIN_LABEL, REPORT_STATUS_LABEL, REPORT_TYPE_LABEL } from "@/lib/labels";
 import { REPORT_GROUPS } from "@/lib/reports";
 import { anyOf, enumValues, filterValues } from "@/lib/filter-values";
@@ -50,8 +51,8 @@ export function reportWhere(sp: ReportSearch): Prisma.ReportWhereInput {
   if (categories.length) and.push({ accidentCategory: { in: categories } });
   const origins = enumValues<ReportOrigin>(sp.herkomst, REPORT_ORIGIN_LABEL);
   if (origins.length) and.push({ origin: { in: origins } });
-  const disciplines = filterValues(sp.discipline);
-  if (disciplines.length) and.push({ disciplineId: { in: disciplines } });
+  const discipline = disciplineIdWhere(sp.discipline);
+  if (discipline) and.push(discipline as Prisma.ReportWhereInput);
   const locations = filterValues(sp.locatie);
   if (locations.length) and.push({ locationId: { in: locations } });
   const years = anyOf<Prisma.ReportWhereInput>(
