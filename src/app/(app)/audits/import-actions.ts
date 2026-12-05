@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { auditCode } from "@/lib/audit-plan";
+import { co2TredeReason } from "@/lib/co2-trede";
 
 const text = (max: number) => z.string().max(max);
 const importSchema = z.object({
@@ -72,8 +73,18 @@ export async function importAuditWorkbook(input: unknown): Promise<{ error?: str
     for (const r of d.requirements) {
       if (reqIds.has(r.clause)) continue;
       const parentId = r.parentClause ? (reqIds.get(r.parentClause) ?? null) : null;
+      // Een eis van een hogere trede dan waarop gecertificeerd wordt, komt erbij als n.v.t. (telt nergens mee).
+      const tredeReason = co2TredeReason(r.clause);
       const q = await prisma.normRequirement.create({
-        data: { normId: norm.id, clause: r.clause, title: r.title, description: r.description, parentId, sortOrder: r.sortOrder },
+        data: {
+          normId: norm.id,
+          clause: r.clause,
+          title: r.title,
+          description: r.description,
+          parentId,
+          sortOrder: r.sortOrder,
+          ...(tredeReason ? { notApplicable: true, notApplicableReason: tredeReason } : {}),
+        },
       });
       reqIds.set(r.clause, q.id);
       created++;

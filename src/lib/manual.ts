@@ -501,7 +501,9 @@ Het oordeel per vestiging verandert de status van de wettelijke eis niet vanzelf
     sections: [
       {
         title: "Waarom",
-        text: `De CO2-prestatieladder vraagt dat we weten hoeveel CO2 we uitstoten (de **footprint**, scope 1, 2 en zakelijk reizen), dat we **reductiedoelstellingen** en een **plan van aanpak** hebben, dat we de voortgang volgen en er intern en extern over communiceren (het **jaarverslag**).`,
+        text: `De CO2-prestatieladder vraagt dat we weten hoeveel CO2 we uitstoten (de **footprint**, scope 1, 2 en zakelijk reizen), dat we **reductiedoelstellingen** en een **plan van aanpak** hebben, dat we de voortgang volgen en er intern en extern over communiceren (het **jaarverslag**).
+
+De eisen in [Normenbeheer](/normen) volgen handboek 4.0: **deel 1** (het energie- en CO2-managementsysteem, paragraaf 4 t/m 10) geldt voor elke trede, **deel 2** heeft per trede eigen eisen per invalshoek A t/m D (nummer 1.A.1 = trede 1, invalshoek A, eis 1). Rouwmaat certificeert op **trede 1**; eisen van een hogere trede (2.A.1 enz.) staan op n.v.t. en tellen niet mee. De eisen over CO2-Prestatieladderprojecten (projecten met gunningvoordeel) gelden alleen als we zo'n project hebben.`,
       },
       {
         title: "Wat en wanneer",

@@ -313,6 +313,7 @@ async function main() {
   await seedSupplierCriteria();
   await seedContextNormLinks();
   await seedNotApplicable();
+  await seedCo2Trede();
   await seedDeviationProcess();
   if (await migrateReportPhotos()) console.log("Seed: foto's van het CO2-jaarverslag naar de teksten verplaatst.");
   console.log("Seed klaar.");
@@ -413,6 +414,25 @@ async function seedNotApplicable() {
       notApplicableReason: "Geen ontwerp en ontwikkeling: uitgesloten in het toepassingsgebied (management statement).",
     },
   });
+  await prisma.appSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
+}
+
+/**
+ * CO2-Prestatieladder: Rouwmaat certificeert op trede 1. Eisen van trede 2 of hoger (deel 2, nummer 2.A.1 enz.) die al in de
+ * app staan, worden één keer n.v.t. (marker); daarna beheert QHSE dit in de app. Deel 1 geldt voor elke trede en blijft.
+ */
+async function seedCo2Trede() {
+  const key = "norms.co2trede.seeded";
+  if (await prisma.appSetting.findUnique({ where: { key } })) return;
+  const { co2TredeReason } = await import("../src/lib/co2-trede");
+  const reqs = await prisma.normRequirement.findMany({
+    where: { norm: { code: "CO2-prestatieladder" }, notApplicable: false },
+    select: { id: true, clause: true },
+  });
+  for (const r of reqs) {
+    const reason = co2TredeReason(r.clause);
+    if (reason) await prisma.normRequirement.update({ where: { id: r.id }, data: { notApplicable: true, notApplicableReason: reason } });
+  }
   await prisma.appSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
 }
 
