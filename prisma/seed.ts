@@ -1283,6 +1283,14 @@ async function seedDemoAspects() {
  * niet de officiële actuele lijst. Vervang ze door de waarden van CO2emissiefactoren.nl.
  */
 async function seedDemoCo2() {
+  // Omrekening naar GJ voor de energiebalans (ook VOORBEELDWAARDEN); alleen waar nog niets is ingevuld.
+  const demoGj: [string, number][] = [
+    ["Diesel (B7)", 0.0359],
+    ["Elektriciteit (grijs)", 0.0036],
+    ["Aardgas", 0.0317],
+    ["Zakelijke km privéauto", 0.0023],
+  ];
+  for (const [name, energyPerUnit] of demoGj) await prisma.energyCarrier.updateMany({ where: { name, energyPerUnit: null }, data: { energyPerUnit } });
   if (await prisma.energyConsumption.findFirst({ where: { description: { endsWith: "(voorbeeld)" } } })) return;
   const qhse = await prisma.user.findFirst({ where: { role: "QHSE" } });
   const mk = await prisma.user.findFirst({ where: { role: "MIDDENKADER" } });

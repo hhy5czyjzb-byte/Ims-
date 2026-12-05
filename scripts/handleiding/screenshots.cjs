@@ -101,7 +101,7 @@ const SHOTS = [
     ],
   },
   { name: "milieuaspecten", url: "/milieuaspecten", maxHeight: 820 },
-  { name: "co2", url: "/co2", maxHeight: 900 },
+  { name: "co2", url: "/co2", maxHeight: 1080 },
   { name: "meldingen", url: "/meldingen", maxHeight: 820 },
   {
     name: "melding-nieuw",
