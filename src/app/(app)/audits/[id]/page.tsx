@@ -22,6 +22,7 @@ import {
   options,
 } from "@/lib/labels";
 import { Badge, Disclosure, EmptyState, Field, ProgressBar, Select } from "@/components/ui";
+import { ToggleDetails } from "@/components/toggle-details";
 import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { Filters } from "@/components/mobile-filters";
@@ -121,6 +122,10 @@ export default async function AuditDetailPage({
       items: audit.checklist.filter((c) => c.requirement.normId === n.id).sort((a, b) => compareRequirementFlat(a.requirement, b.requirement)),
     }))
     .filter((g) => g.items.length);
+  // Ingeklapt per norm als er ook een vragenlijst is of de checklist lang is (anders wordt de pagina enorm lang); de
+  // norm van de eis waarvan de tekst gewijzigd wordt, staat open. Vaste voorwaarden, zodat opslaan het niet dichtklapt.
+  const collapseChecklist = audit.questions.length > 0 || audit.checklist.length > 25;
+  const openGroup = (normId: string) => !collapseChecklist || textItem?.requirement.normId === normId;
   // Formulieren opnieuw opbouwen zodra de gegevens elders zijn gewijzigd (anders tonen ze verouderde waarden).
   const assessed = audit.checklist.filter((c) => c.result !== "NOT_ASSESSED").length;
   const shownFindings = filterFindings(audit.findings, fsp);
@@ -495,10 +500,12 @@ export default async function AuditDetailPage({
       <section id="checklist" className="card mt-4 scroll-mt-4">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2>Checklist per norm</h2>
-          <span className="text-xs text-neutral-500">
-            Toets per eis: conform, bevinding of niet van toepassing, met een korte toelichting of verwijzing naar bewijs.
-          </span>
+          {groups.length > 0 && <ToggleDetails targetId="checklist" />}
         </div>
+        <p className="mb-3 text-xs text-neutral-500">
+          Toets per eis: conform, bevinding of niet van toepassing, met een korte toelichting of verwijzing naar bewijs.
+          {collapseChecklist && groups.length > 0 && " Klik op een norm om de eisen te tonen."}
+        </p>
         {groups.length === 0 ? (
           <EmptyState>
             Nog geen eisen op de checklist.
@@ -535,11 +542,19 @@ export default async function AuditDetailPage({
                 </Form>
               </div>
             )}
-            <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} editable canEditText={canEditText} />
+            <ChecklistTable
+              groups={groups}
+              findingsByReq={findingsByReq}
+              auditId={id}
+              auditNumber={audit.number}
+              editable
+              canEditText={canEditText}
+              openGroup={openGroup}
+            />
             <p className="mt-2 text-xs text-neutral-500">Resultaat en toelichting worden direct opgeslagen.</p>
           </>
         ) : (
-          <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} />
+          <ChecklistTable groups={groups} findingsByReq={findingsByReq} auditId={id} auditNumber={audit.number} openGroup={openGroup} />
         )}
 
         {canEdit && (
@@ -652,6 +667,7 @@ function ChecklistTable({
   auditNumber,
   editable,
   canEditText,
+  openGroup,
 }: {
   groups: ChecklistGroup[];
   findingsByReq: Map<string, { id: string; number: number; classification: keyof typeof FINDING_CLASS_SHORT }[]>;
@@ -659,92 +675,114 @@ function ChecklistTable({
   auditNumber: number;
   editable?: boolean;
   canEditText?: boolean;
+  openGroup: (normId: string) => boolean;
 }) {
   return (
-    <div className="space-y-5">
-      {groups.map((g) => (
-        <div key={g.norm.id}>
-          <h3 className="mb-1 text-sm font-semibold">
-            {g.norm.code}{" "}
-            <span className="font-normal text-neutral-500">
-              ({g.items.filter((i) => i.result !== "NOT_ASSESSED").length}/{g.items.length} getoetst)
-            </span>
-          </h3>
-          <div className="overflow-x-auto">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th className="w-20">Par.</th>
-                  <th className="w-[34%]">Eis</th>
-                  <th className="w-40">Resultaat</th>
-                  <th>Toelichting / bewijs</th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.items.map((item) => {
-                  const fs = findingsByReq.get(item.requirementId) ?? [];
-                  return (
-                    <tr key={item.id} className="align-top">
-                      <td className="tabular-nums">{item.requirement.clause}</td>
-                      <td>
-                        <Link href={`/normen/${item.requirement.normId}/eisen/${item.requirementId}`} className="text-neutral-900">
-                          {item.requirement.title}
-                        </Link>
-                        {item.requirement.description && item.requirement.description !== item.requirement.title && (
-                          <details className="mt-0.5 text-xs text-neutral-600">
-                            <summary className="cursor-pointer text-neutral-500 select-none">Omschrijving / auditvraag</summary>
-                            <RichText as="p" className="mt-1" text={item.requirement.description} />
-                          </details>
-                        )}
-                        {canEditText && (
-                          <Link href={`/audits/${auditId}?eistekst=${item.requirementId}#checklist`} className="mt-0.5 block text-xs print:hidden">
-                            Tekst wijzigen
+    <div className="space-y-3">
+      {groups.map((g) => {
+        const done = g.items.filter((i) => i.result !== "NOT_ASSESSED").length;
+        const count = (r: string) => g.items.filter((i) => i.result === r).length;
+        const findings = g.items.reduce((n, i) => n + (findingsByReq.get(i.requirementId)?.length ?? 0), 0);
+        return (
+          <details key={g.norm.id} data-toggle-group open={openGroup(g.norm.id)} className="print-keep group rounded-lg border border-neutral-200">
+            <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm select-none">
+              <span className="font-semibold">
+                <span className="mr-1 inline-block text-neutral-400 transition-transform group-open:rotate-90 print:hidden">▸</span>
+                {g.norm.code}
+              </span>
+              <span className="text-neutral-600">
+                {done} van {g.items.length} eisen getoetst
+              </span>
+              <span className="w-28 print:hidden">
+                <ProgressBar value={(done / g.items.length) * 100} />
+              </span>
+              <span className="text-xs text-neutral-500">
+                {[
+                  count("CONFORM") && `${count("CONFORM")} conform`,
+                  count("FINDING") && `${count("FINDING")} met bevinding`,
+                  count("NOT_APPLICABLE") && `${count("NOT_APPLICABLE")} n.v.t.`,
+                  findings && `${findings} ${findings === 1 ? "bevinding" : "bevindingen"}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </summary>
+            <div className="overflow-x-auto border-t border-neutral-200">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="w-20">Par.</th>
+                    <th className="w-[34%]">Eis</th>
+                    <th className="w-40">Resultaat</th>
+                    <th>Toelichting / bewijs</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.items.map((item) => {
+                    const fs = findingsByReq.get(item.requirementId) ?? [];
+                    return (
+                      <tr key={item.id} className="align-top">
+                        <td className="tabular-nums">{item.requirement.clause}</td>
+                        <td>
+                          <Link href={`/normen/${item.requirement.normId}/eisen/${item.requirementId}`} className="text-neutral-900">
+                            {item.requirement.title}
                           </Link>
-                        )}
-                        {fs.map((f) => (
-                          <Link key={f.id} href={`/audits/${auditId}/bevindingen/${f.id}`} className="ml-1.5 no-underline">
-                            <Badge className={FINDING_CLASS_CLASS[f.classification]}>
-                              {findingCode(auditNumber, f.number)} {FINDING_CLASS_SHORT[f.classification]}
-                            </Badge>
-                          </Link>
-                        ))}
-                      </td>
-                      <td>
-                        {editable ? (
-                          <AutoField
-                            kind="select"
-                            defaultValue={item.result}
-                            options={options(CHECKLIST_RESULT_LABEL)}
-                            save={saveChecklistItemField.bind(null, auditId, item.id, "result")}
-                            className="w-full py-1.5"
-                            ariaLabel={`Resultaat ${item.requirement.clause}`}
-                          />
-                        ) : (
-                          <Badge className={CHECKLIST_RESULT_CLASS[item.result]}>{CHECKLIST_RESULT_LABEL[item.result]}</Badge>
-                        )}
-                      </td>
-                      <td>
-                        {editable ? (
-                          <AutoField
-                            kind="textarea"
-                            defaultValue={item.notes ?? ""}
-                            maxLength={5000}
-                            save={saveChecklistItemField.bind(null, auditId, item.id, "notes")}
-                            className="min-w-[18rem] py-1.5 text-sm"
-                            ariaLabel={`Toelichting ${item.requirement.clause}`}
-                          />
-                        ) : (
-                          <RichText as="span" text={item.notes} empty="—" />
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ))}
+                          {item.requirement.description && item.requirement.description !== item.requirement.title && (
+                            <details className="mt-0.5 text-xs text-neutral-600">
+                              <summary className="cursor-pointer text-neutral-500 select-none">Omschrijving / auditvraag</summary>
+                              <RichText as="p" className="mt-1" text={item.requirement.description} />
+                            </details>
+                          )}
+                          {canEditText && (
+                            <Link href={`/audits/${auditId}?eistekst=${item.requirementId}#checklist`} className="mt-0.5 block text-xs print:hidden">
+                              Tekst wijzigen
+                            </Link>
+                          )}
+                          {fs.map((f) => (
+                            <Link key={f.id} href={`/audits/${auditId}/bevindingen/${f.id}`} className="ml-1.5 no-underline">
+                              <Badge className={FINDING_CLASS_CLASS[f.classification]}>
+                                {findingCode(auditNumber, f.number)} {FINDING_CLASS_SHORT[f.classification]}
+                              </Badge>
+                            </Link>
+                          ))}
+                        </td>
+                        <td>
+                          {editable ? (
+                            <AutoField
+                              kind="select"
+                              defaultValue={item.result}
+                              options={options(CHECKLIST_RESULT_LABEL)}
+                              save={saveChecklistItemField.bind(null, auditId, item.id, "result")}
+                              className="w-full py-1.5"
+                              ariaLabel={`Resultaat ${item.requirement.clause}`}
+                            />
+                          ) : (
+                            <Badge className={CHECKLIST_RESULT_CLASS[item.result]}>{CHECKLIST_RESULT_LABEL[item.result]}</Badge>
+                          )}
+                        </td>
+                        <td>
+                          {editable ? (
+                            <AutoField
+                              kind="textarea"
+                              defaultValue={item.notes ?? ""}
+                              maxLength={5000}
+                              save={saveChecklistItemField.bind(null, auditId, item.id, "notes")}
+                              className="min-w-[18rem] py-1.5 text-sm"
+                              ariaLabel={`Toelichting ${item.requirement.clause}`}
+                            />
+                          ) : (
+                            <RichText as="span" text={item.notes} empty="—" />
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        );
+      })}
     </div>
   );
 }

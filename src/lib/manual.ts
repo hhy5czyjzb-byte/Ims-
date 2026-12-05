@@ -397,6 +397,7 @@ Een fout gemaakt? Klik bij **Beoordelingen (historie)** achter de beoordeling op
         text: `1. **Voorbereiden**: open de audit. Vul de auditor, auditee en scope in. Kies een checklist (vragenlijst) of vul de checklist per normeis. "Checklist vullen met de gaten" voegt de eisen toe die in de cyclus nog niet getoetst zijn.
 2. Klik **Audit starten**.
 3. **Uitvoeren**: vul per vraag de conclusie in (voldoet, deels, niet, n.v.t.) en het **auditbewijs**: wat je hebt gezien, gehoord en gelezen. Dat slaat direct op.
+   De **checklist per norm** staat onder de vragenlijst, per norm ingeklapt als de audit ook een vragenlijst heeft of veel eisen telt: in de kop zie je hoeveel eisen al getoetst zijn. Klik op de norm (of **Alles uitklappen**) om per eis conform, bevinding of n.v.t. in te vullen.
 4. Bij **deels** of **niet**: klik **Bevinding vastleggen**. Kies de classificatie: major, minor, observatie of verbeterpunt.
 5. **Afronden**: schrijf de conclusie van de audit en klik **Afronden**.`,
         links: [{ href: "/audits", label: "Audits" }],
