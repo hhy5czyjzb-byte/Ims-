@@ -16,8 +16,9 @@ import {
 } from "@/lib/labels";
 import { FINAL_STATUSES, STATUS_COLOR, objectiveDisplayCode, objectiveProgress, suggestStatus } from "@/lib/objectives";
 import { getObjectiveLookups } from "@/lib/objective-data";
-import { Badge, Disclosure, Field, ProgressBar } from "@/components/ui";
+import { Badge, Field, ProgressBar } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { EditButton, EditSection } from "@/components/edit-section";
 import { ChartCard } from "@/components/charts";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
@@ -37,9 +38,16 @@ const fmt = (v: number | null, unit?: string | null) =>
 
 const REVIEW_STATUSES: ObjectiveStatus[] = ["ON_TRACK", "AT_RISK", "OFF_TRACK", "ACHIEVED", "PARTIAL", "NOT_ACHIEVED", "CANCELLED"];
 
-export default async function ObjectivePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ beoordeling?: string }> }) {
+export default async function ObjectivePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ beoordeling?: string; wijzig?: string }>;
+}) {
   const { id } = await params;
-  const { beoordeling: editReviewId } = await searchParams;
+  const { beoordeling: editReviewId, wijzig } = await searchParams;
+  const editing = wijzig === "1";
   const user = await requireUser();
   const o = await prisma.objective.findUnique({
     where: { id },
@@ -91,8 +99,20 @@ export default async function ObjectivePage({ params, searchParams }: { params: 
             {late && <span className="text-xs font-semibold text-brand-red">beoordeling verlopen sinds {formatDate(o.nextReviewDate)}</span>}
           </span>
         }
+        actions={canEdit && lookups && !editing ? <EditButton href={`/doelstellingen/${o.id}?wijzig=1#wijzigen`} /> : null}
         breadcrumb={[{ href: "/doelstellingen", label: "Doelstellingen" }]}
       />
+
+      {editing && canEdit && lookups && (
+        <EditSection title="Doelstelling wijzigen" closeHref={`/doelstellingen/${o.id}`}>
+          <ObjectiveForm key={o.updatedAt.toISOString()} objective={o} formAction={updateObjective.bind(null, o.id)} lookups={lookups} submitLabel="Opslaan" />
+          <Form action={deleteObjective.bind(null, o.id)} className="mt-4 border-t border-neutral-200 pt-3">
+            <SubmitButton variant="link" confirm={`Doelstelling "${o.title}" verwijderen?`}>
+              Verwijderen
+            </SubmitButton>
+          </Form>
+        </EditSection>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -373,27 +393,6 @@ export default async function ObjectivePage({ params, searchParams }: { params: 
           </Form>
         )}
       </section>
-
-      {canEdit && lookups && (
-        <section className="mt-6 print:hidden">
-          <Disclosure compact summary="Doelstelling wijzigen">
-            <div className="mt-3">
-              <ObjectiveForm
-                key={o.updatedAt.toISOString()}
-                objective={o}
-                formAction={updateObjective.bind(null, o.id)}
-                lookups={lookups}
-                submitLabel="Opslaan"
-              />
-            </div>
-            <Form action={deleteObjective.bind(null, o.id)} className="mt-3">
-              <SubmitButton variant="link" confirm={`Doelstelling "${o.title}" verwijderen?`}>
-                Verwijderen
-              </SubmitButton>
-            </Form>
-          </Disclosure>
-        </section>
-      )}
     </>
   );
 }

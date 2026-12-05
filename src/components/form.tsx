@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useContext, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
+import { useEditClose } from "@/components/edit-section";
 
 const PendingContext = createContext(false);
 
@@ -36,6 +38,8 @@ export function Form({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
+  const closeHref = useEditClose();
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -58,6 +62,8 @@ export function Form({
         setError(null);
         if (resetOnSuccess) form.reset();
         onSuccess?.();
+        // In een wijzigvak bovenaan de pagina: na opslaan sluiten.
+        if (closeHref) router.replace(closeHref, { scroll: false });
       }
     });
   }

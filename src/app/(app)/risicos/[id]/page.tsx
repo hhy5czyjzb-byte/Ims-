@@ -19,8 +19,9 @@ import {
   options,
 } from "@/lib/labels";
 import { IMPACT_LABEL, LIKELIHOOD_LABEL, PRIORITY_LABEL, RISK_LEVEL_APPROACH, RISK_LEVEL_LABEL, riskDisplayCode, riskLevel, riskPriority } from "@/lib/risk";
-import { Badge, Disclosure, Field, Select } from "@/components/ui";
+import { Badge, Field, Select } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { EditButton, EditSection } from "@/components/edit-section";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { RiskMatrix, ScoreBadge } from "@/components/risk-matrix";
@@ -30,8 +31,9 @@ import { AspectLinkItems, aspectLinkSelect } from "@/components/aspect-links";
 import { createRiskAction, deleteRisk, updateRisk } from "../actions";
 import { RichText } from "@/components/rich-text";
 
-export default async function RiskDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function RiskDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ wijzig?: string }> }) {
   const { id } = await params;
+  const editing = (await searchParams).wijzig === "1";
   const user = await requireUser();
   const risk = await prisma.risk.findUnique({
     where: { id },
@@ -75,6 +77,7 @@ export default async function RiskDetailPage({ params }: { params: Promise<{ id:
   return (
     <>
       <PageHeader
+        actions={editable && !editing ? <EditButton href={`/risicos/${id}?wijzig=1#wijzigen`} label="Wijzigen of herbeoordelen" /> : null}
         breadcrumb={[{ href: "/risicos", label: "Risico's en kansen" }]}
         title={`${code} ${risk.title}`}
         description={
@@ -89,6 +92,30 @@ export default async function RiskDetailPage({ params }: { params: Promise<{ id:
           </span>
         }
       />
+
+      {editing && editable && (
+        <EditSection title="Risico wijzigen of herbeoordelen" closeHref={`/risicos/${id}`}>
+          <RiskForm
+            key={risk.updatedAt.toISOString()}
+            risk={risk}
+            formAction={updateRisk.bind(null, id)}
+            lookups={lookups}
+            processOptions={processes.map((p) => ({ value: p.id, label: p.name }))}
+            requirementGroups={requirementGroups}
+            submitLabel="Opslaan"
+          />
+          {can(user, "risks.editAny") && (
+            <Form action={deleteRisk.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
+              <SubmitButton
+                variant="link"
+                confirm={`${code} definitief verwijderen? Overweeg liever de status 'Afgesloten'. Gekoppelde acties blijven bestaan.`}
+              >
+                Verwijderen
+              </SubmitButton>
+            </Form>
+          )}
+        </EditSection>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
@@ -262,32 +289,6 @@ export default async function RiskDetailPage({ params }: { params: Promise<{ id:
           </Form>
         )}
       </section>
-
-      {editable && (
-        <div className="mt-6">
-          <Disclosure summary="Risico wijzigen of herbeoordelen">
-            <RiskForm
-              key={risk.updatedAt.toISOString()}
-              risk={risk}
-              formAction={updateRisk.bind(null, id)}
-              lookups={lookups}
-              processOptions={processes.map((p) => ({ value: p.id, label: p.name }))}
-              requirementGroups={requirementGroups}
-              submitLabel="Opslaan"
-            />
-            {can(user, "risks.editAny") && (
-              <Form action={deleteRisk.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
-                <SubmitButton
-                  variant="link"
-                  confirm={`${code} definitief verwijderen? Overweeg liever de status 'Afgesloten'. Gekoppelde acties blijven bestaan.`}
-                >
-                  Verwijderen
-                </SubmitButton>
-              </Form>
-            )}
-          </Disclosure>
-        </div>
-      )}
 
       <section className="card mt-6">
         <h2 className="mb-2">Historie</h2>

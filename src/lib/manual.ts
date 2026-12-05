@@ -7,9 +7,10 @@
  */
 
 import { z } from "zod";
+import { MANUAL_IMAGES, type ManualImage } from "@/lib/manual-images";
 
 export type ManualLink = { href: string; label: string };
-export type ManualSection = { title: string; text: string; links?: ManualLink[] };
+export type ManualSection = { title: string; text: string; links?: ManualLink[]; images?: ManualImage[] };
 export type ManualChapter = { id: string; title: string; summary: string; sections: ManualSection[] };
 
 export const MANUAL: ManualChapter[] = [
@@ -110,6 +111,7 @@ Veel onderdelen hebben tabbladen bovenaan. Op de telefoon kun je die opzij vegen
       {
         title: "Opslaan",
         text: `- **Formulieren** hebben een knop Opslaan. Gaat er iets mis, dan staat de melding boven het formulier en blijft je invoer staan.
+- **Wijzigen**: op de pagina van een actie, risico, doelstelling, wettelijke eis, milieuaspect of melding staat rechtsboven de knop **✎ Wijzigen**. Het formulier opent dan boven aan de pagina; na Opslaan (of **✕ Sluiten**) gaat het weer dicht.
 - In checklists, auditvragen en het auditprogramma slaat elk veld **zichzelf op** zodra je stopt met typen of een keuze maakt ("✓ Opgeslagen").
 
 Alles wat je wijzigt komt in het **logboek**: wie, wat en wanneer.`,
@@ -315,7 +317,7 @@ In de lijst staat een document pas op **Revisie** (het moet herzien worden) als 
         title: "Zo beoordeel je een risico opnieuw",
         text: `1. Open het risico via Mijn werk of het register.
 2. Kijk naar de acties eronder: zijn de maatregelen uitgevoerd en werken ze?
-3. Open **Risico wijzigen of herbeoordelen** onderaan.
+3. Klik bovenaan op **✎ Wijzigen of herbeoordelen**: het formulier opent boven aan de pagina.
 4. Pas aan waar nodig: kans en effect **vóór maatregelen**, en **na maatregelen** (het restrisico), de aanpakstatus en monitoring/KPI.
 5. Zet **Laatst beoordeeld** op vandaag en **Volgende beoordeling** op over een jaar.
 6. Opslaan. Is er nog iets nodig? Voeg onder **Acties** een nieuwe maatregel toe.`,
@@ -483,7 +485,7 @@ Het oordeel per vestiging verandert de status van de wettelijke eis niet vanzelf
         title: "Zo houd je een aspect bij",
         text: `1. Open het aspect.
 2. Controleer of de beoordeling (effect, voorkomen, waarschijnlijkheid) nog klopt en of de voorzieningen/beheersmaatregelen actueel zijn.
-3. Pas zo nodig de prioriteit aan en klik **Opslaan en opnieuw bepalen**.
+3. Klik bovenaan op **✎ Wijzigen of beoordelen**, pas zo nodig de prioriteit aan en klik **Opslaan en opnieuw bepalen**.
 4. Is er iets nodig? Voeg een actie toe.`,
         links: [
           { href: "/milieuaspecten", label: "Milieuaspecten" },
@@ -821,7 +823,16 @@ export function buildManual(edits: ManualEdits, opts: { includeHidden?: boolean 
         sections: c.sections.map((s) => {
           const key = defaultSectionKey(c.id, s.title);
           const e = edits.sections[key];
-          return { ...s, title: e?.title || s.title, text: e ? e.text : s.text, key, custom: false, edited: !!e, hidden: hidden.has(key) };
+          return {
+            ...s,
+            title: e?.title || s.title,
+            text: e ? e.text : s.text,
+            images: s.images ?? MANUAL_IMAGES[key],
+            key,
+            custom: false,
+            edited: !!e,
+            hidden: hidden.has(key),
+          };
         }),
       };
     }),

@@ -25,6 +25,7 @@ import {
 } from "@/lib/labels";
 import { Badge, Disclosure, Field, Select } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { EditButton, EditSection } from "@/components/edit-section";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { LegalForm } from "@/components/legal-form";
@@ -34,8 +35,9 @@ import { createLegalAction, deleteLegal, recordAssessment, updateLegal } from ".
 import { RichText } from "@/components/rich-text";
 import { richToPlain } from "@/lib/rich-text";
 
-export default async function LegalDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function LegalDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ wijzig?: string }> }) {
   const { id } = await params;
+  const editing = (await searchParams).wijzig === "1";
   const user = await requireUser();
   const req = await prisma.legalRequirement.findUnique({
     where: { id },
@@ -111,13 +113,37 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
           </span>
         }
         actions={
-          req.sourceUrl && (
-            <a href={req.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-              Wettekst ↗
-            </a>
-          )
+          <>
+            {req.sourceUrl && (
+              <a href={req.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+                Wettekst ↗
+              </a>
+            )}
+            {canEdit && linkOptions && !editing && <EditButton href={`/wetgeving/${id}?wijzig=1#wijzigen`} label="Wijzigen of koppelen" />}
+          </>
         }
       />
+
+      {editing && canEdit && linkOptions && (
+        <EditSection title="Eis wijzigen of koppelen" closeHref={`/wetgeving/${id}`}>
+          <LegalForm
+            key={req.updatedAt.toISOString()}
+            req={req}
+            formAction={updateLegal.bind(null, id)}
+            lookups={lookups}
+            linkOptions={linkOptions}
+            submitLabel="Opslaan"
+          />
+          <Form action={deleteLegal.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
+            <SubmitButton
+              variant="link"
+              confirm={`${code} definitief verwijderen, inclusief alle toetsingen? Overweeg liever 'Actief' uit te vinken (dan blijft de historie bewaard).`}
+            >
+              Verwijderen
+            </SubmitButton>
+          </Form>
+        </EditSection>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
@@ -395,29 +421,6 @@ export default async function LegalDetailPage({ params }: { params: Promise<{ id
         </div>
         <p className="mt-3 text-xs text-neutral-400">Koppeling aan vergunningen volgt met het certificaten- en vergunningenarchief.</p>
       </section>
-
-      {canEdit && linkOptions && (
-        <div className="mt-6">
-          <Disclosure summary="Eis wijzigen of koppelen">
-            <LegalForm
-              key={req.updatedAt.toISOString()}
-              req={req}
-              formAction={updateLegal.bind(null, id)}
-              lookups={lookups}
-              linkOptions={linkOptions}
-              submitLabel="Opslaan"
-            />
-            <Form action={deleteLegal.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
-              <SubmitButton
-                variant="link"
-                confirm={`${code} definitief verwijderen, inclusief alle toetsingen? Overweeg liever 'Actief' uit te vinken (dan blijft de historie bewaard).`}
-              >
-                Verwijderen
-              </SubmitButton>
-            </Form>
-          </Disclosure>
-        </div>
-      )}
 
       <section className="card mt-6">
         <h2 className="mb-2">Historie</h2>

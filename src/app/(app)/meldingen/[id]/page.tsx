@@ -26,6 +26,7 @@ import {
 } from "@/lib/labels";
 import { Badge, Disclosure, Field, Select } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { EditButton, EditSection } from "@/components/edit-section";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ReportForm } from "@/components/report-form";
@@ -34,8 +35,9 @@ import { deviationProcessHref } from "@/lib/deviation-process-link";
 import { RichTextarea } from "@/components/rich-textarea";
 import { RichText } from "@/components/rich-text";
 
-export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ReportPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ wijzig?: string }> }) {
   const { id } = await params;
+  const editing = (await searchParams).wijzig === "1";
   const user = await requireUser();
   const reportSuppliers = (await prisma.supplier.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })).map(
     (x) => ({ value: x.id, label: x.name }),
@@ -103,24 +105,52 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           </span>
         }
         actions={
-          manage && (
-            <>
-              {r.status === "NEW" && (
-                <Form action={setReportStatus.bind(null, id)}>
-                  <input type="hidden" name="status" value="IN_PROGRESS" />
-                  <SubmitButton variant="secondary">In behandeling nemen</SubmitButton>
-                </Form>
-              )}
-              {(r.status === "CLOSED" || r.status === "REJECTED") && (
-                <Form action={setReportStatus.bind(null, id)}>
-                  <input type="hidden" name="status" value="IN_PROGRESS" />
-                  <SubmitButton variant="secondary">Heropenen</SubmitButton>
-                </Form>
-              )}
-            </>
-          )
+          <>
+            {editable && lookups && !editing && <EditButton href={`/meldingen/${id}?wijzig=1#wijzigen`} label="Behandelen / wijzigen" />}
+            {manage && (
+              <>
+                {r.status === "NEW" && (
+                  <Form action={setReportStatus.bind(null, id)}>
+                    <input type="hidden" name="status" value="IN_PROGRESS" />
+                    <SubmitButton variant="secondary">In behandeling nemen</SubmitButton>
+                  </Form>
+                )}
+                {(r.status === "CLOSED" || r.status === "REJECTED") && (
+                  <Form action={setReportStatus.bind(null, id)}>
+                    <input type="hidden" name="status" value="IN_PROGRESS" />
+                    <SubmitButton variant="secondary">Heropenen</SubmitButton>
+                  </Form>
+                )}
+              </>
+            )}
+          </>
         }
       />
+
+      {editing && editable && lookups && (
+        <EditSection title="Melding behandelen / wijzigen" closeHref={`/meldingen/${id}`}>
+          <ReportForm
+            choices={reportChoices}
+            suppliers={reportSuppliers}
+            key={r.updatedAt.toISOString()}
+            report={r}
+            formAction={updateReport.bind(null, id)}
+            lookups={lookups}
+            processes={processes.map((p) => ({ value: p.id, label: p.name }))}
+            requirementGroups={requirementGroups}
+            full
+            canManage={manage}
+            submitLabel="Opslaan"
+          />
+          {manage && (
+            <Form action={deleteReport.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
+              <SubmitButton variant="link" confirm={`${code} verwijderen? Gekoppelde acties blijven bestaan. Overweeg liever 'Afwijzen'.`}>
+                Verwijderen
+              </SubmitButton>
+            </Form>
+          )}
+        </EditSection>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card text-sm lg:col-span-2">
@@ -320,33 +350,6 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
           </Disclosure>
         )}
       </section>
-
-      {editable && lookups && (
-        <div className="mt-6">
-          <Disclosure summary="Melding behandelen / wijzigen">
-            <ReportForm
-              choices={reportChoices}
-              suppliers={reportSuppliers}
-              key={r.updatedAt.toISOString()}
-              report={r}
-              formAction={updateReport.bind(null, id)}
-              lookups={lookups}
-              processes={processes.map((p) => ({ value: p.id, label: p.name }))}
-              requirementGroups={requirementGroups}
-              full
-              canManage={manage}
-              submitLabel="Opslaan"
-            />
-            {manage && (
-              <Form action={deleteReport.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
-                <SubmitButton variant="link" confirm={`${code} verwijderen? Gekoppelde acties blijven bestaan. Overweeg liever 'Afwijzen'.`}>
-                  Verwijderen
-                </SubmitButton>
-              </Form>
-            )}
-          </Disclosure>
-        </div>
-      )}
 
       <section className="card mt-6">
         <h2 className="mb-2">Historie</h2>

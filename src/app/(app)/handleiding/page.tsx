@@ -215,6 +215,15 @@ export default async function ManualPage({ searchParams }: { searchParams: Promi
                       {canEdit && s.custom && <Badge className="ml-2 align-middle bg-blue-50 text-blue-800">toegevoegd</Badge>}
                     </h3>
                     <RichText text={s.text} className="text-sm leading-relaxed" />
+                    {s.images?.map((im) => (
+                      <figure key={im.src} className="mt-3 max-w-3xl break-inside-avoid">
+                        <a href={im.src} target="_blank" rel="noopener noreferrer" title="Afbeelding groot openen">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- vaste screenshots uit public/handleiding */}
+                          <img src={im.src} alt={im.alt} loading="lazy" className="w-full rounded-md border border-neutral-200 shadow-sm" />
+                        </a>
+                        <figcaption className="mt-1 text-xs text-neutral-600">{im.caption}</figcaption>
+                      </figure>
+                    ))}
                     {s.links && s.links.length > 0 && (
                       <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm print:hidden">
                         {s.links.map((l) => (

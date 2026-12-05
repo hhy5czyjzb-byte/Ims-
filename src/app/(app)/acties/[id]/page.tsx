@@ -15,8 +15,9 @@ import { formatKg } from "@/lib/co2";
 import { findingCode } from "@/lib/audit-plan";
 import { ACTION_KIND_LABEL, ACTION_PRIORITY_LABEL, ACTION_SOURCE_LABEL, ACTION_STATUS_CLASS, ACTION_STATUS_LABEL, REPORT_TYPE_LABEL } from "@/lib/labels";
 import { reportDisplayCode } from "@/lib/reports";
-import { Badge, Disclosure } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { EditButton, EditSection } from "@/components/edit-section";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionForm } from "@/components/action-form";
 import { deleteAction, setActionRootCause, setActionStatus, updateAction } from "../actions";
@@ -34,8 +35,9 @@ const NEXT_STATUS: Partial<Record<ActionStatus, { status: ActionStatus; label: s
   CANCELLED: [{ status: "OPEN", label: "Heropenen" }],
 };
 
-export default async function ActionDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ActionDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ wijzig?: string }> }) {
   const { id } = await params;
+  const editing = (await searchParams).wijzig === "1";
   const user = await requireUser();
   const action = await prisma.action.findUnique({
     where: { id },
@@ -86,14 +88,37 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
           </span>
         }
         actions={
-          editable &&
-          NEXT_STATUS[action.status]?.map((n) => (
-            <Form key={n.status} action={setActionStatus.bind(null, id, n.status)}>
-              <SubmitButton variant={n.status === "DONE" ? "primary" : "secondary"}>{n.label}</SubmitButton>
-            </Form>
-          ))
+          <>
+            {editable &&
+              NEXT_STATUS[action.status]?.map((n) => (
+                <Form key={n.status} action={setActionStatus.bind(null, id, n.status)}>
+                  <SubmitButton variant={n.status === "DONE" ? "primary" : "secondary"}>{n.label}</SubmitButton>
+                </Form>
+              ))}
+            {editable && lookups && !editing && <EditButton href={`/acties/${id}?wijzig=1#wijzigen`} />}
+          </>
         }
       />
+
+      {editing && editable && lookups && (
+        <EditSection title="Actie wijzigen" closeHref={`/acties/${id}`}>
+          <ActionForm
+            key={action.updatedAt.toISOString()}
+            action={action}
+            formAction={updateAction.bind(null, id)}
+            lookups={lookups}
+            requirementGroups={requirementGroups}
+            submitLabel="Opslaan"
+          />
+          {can(user, "actions.editAny") && (
+            <Form action={deleteAction.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
+              <SubmitButton variant="link" confirm="Actie definitief verwijderen? Overweeg liever de status 'Vervallen'.">
+                Actie verwijderen
+              </SubmitButton>
+            </Form>
+          )}
+        </EditSection>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card text-sm lg:col-span-2">
@@ -254,28 +279,6 @@ export default async function ActionDetailPage({ params }: { params: Promise<{ i
           </dl>
         </div>
       </div>
-
-      {editable && lookups && (
-        <div className="mt-6">
-          <Disclosure summary="Actie wijzigen">
-            <ActionForm
-              key={action.updatedAt.toISOString()}
-              action={action}
-              formAction={updateAction.bind(null, id)}
-              lookups={lookups}
-              requirementGroups={requirementGroups}
-              submitLabel="Opslaan"
-            />
-            {can(user, "actions.editAny") && (
-              <Form action={deleteAction.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
-                <SubmitButton variant="link" confirm="Actie definitief verwijderen? Overweeg liever de status 'Vervallen'.">
-                  Actie verwijderen
-                </SubmitButton>
-              </Form>
-            )}
-          </Disclosure>
-        </div>
-      )}
 
       <div className="card mt-6">
         <h2 className="mb-2">Historie</h2>

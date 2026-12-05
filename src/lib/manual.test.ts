@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { NAV } from "./menu";
 import { addedSectionKey, buildManual, defaultSection, defaultSectionKey, MANUAL, parseManualEdits, searchManual } from "./manual";
+import { MANUAL_IMAGES } from "./manual-images";
 
 test("handleiding: elke link gaat naar een bestaande pagina, ids en sleutels zijn uniek", () => {
   const ids = MANUAL.map((c) => c.id);
@@ -99,4 +100,17 @@ test("buildManual: aanpassingen, verbergen, toevoegen", () => {
   assert.equal(defaultSection(key)?.title, "Wat is het IMS?");
   assert.equal(defaultSection("x:a1"), undefined);
   assert.deepEqual(parseManualEdits("kapot").added, []);
+});
+
+test("handleiding: elke screenshot bestaat en hoort bij een onderdeel, met bijschrift en alt-tekst", () => {
+  const keys = new Set(MANUAL.flatMap((c) => c.sections.map((s) => defaultSectionKey(c.id, s.title))));
+  for (const [key, images] of Object.entries(MANUAL_IMAGES)) {
+    assert.ok(keys.has(key), `${key} hoort bij geen onderdeel (titel gewijzigd?)`);
+    for (const im of images) {
+      assert.ok(existsSync(join("public", im.src)), `${im.src} ontbreekt`);
+      assert.ok(im.alt && im.caption, `${im.src}: alt-tekst en bijschrift`);
+    }
+  }
+  const shown = buildManual(parseManualEdits(null)).flatMap((c) => c.sections);
+  assert.ok(shown.filter((s) => s.images?.length).length >= 20, "de meeste onderdelen hebben een afbeelding");
 });

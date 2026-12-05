@@ -34,8 +34,9 @@ import {
   SITUATION_LABEL,
   options,
 } from "@/lib/labels";
-import { Badge, Disclosure, Field, Select } from "@/components/ui";
+import { Badge, Field, Select } from "@/components/ui";
 import { PageHeader } from "@/components/page-header";
+import { EditButton, EditSection } from "@/components/edit-section";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { AspectForm } from "@/components/aspect-form";
@@ -48,8 +49,9 @@ import { richToPlain } from "@/lib/rich-text";
 const fmt = (n: number | null) => (n === null ? "—" : n.toLocaleString("nl-NL", { maximumFractionDigits: 2 }));
 const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(String(v)));
 
-export default async function AspectDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AspectDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ wijzig?: string }> }) {
   const { id } = await params;
+  const editing = (await searchParams).wijzig === "1";
   const user = await requireUser();
   const a = await prisma.environmentalAspect.findUnique({
     where: { id },
@@ -94,6 +96,11 @@ export default async function AspectDetailPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader
+        actions={
+          canEdit && linkOptions && suggestions && !editing ? (
+            <EditButton href={`/milieuaspecten/${id}?wijzig=1#wijzigen`} label="Wijzigen of beoordelen" />
+          ) : null
+        }
         breadcrumb={[{ href: "/milieuaspecten", label: "Milieuaspecten" }]}
         title={`${code} ${a.aspect}`}
         description={
@@ -117,6 +124,26 @@ export default async function AspectDetailPage({ params }: { params: Promise<{ i
           </span>
         }
       />
+
+      {editing && canEdit && linkOptions && suggestions && (
+        <EditSection title="Aspect wijzigen, beoordelen of koppelen" closeHref={`/milieuaspecten/${id}`}>
+          <AspectForm
+            key={a.updatedAt.toISOString()}
+            aspect={a}
+            formAction={updateAspect.bind(null, id)}
+            lookups={lookups}
+            linkOptions={linkOptions}
+            suggestions={suggestions!}
+            rule={rule}
+            submitLabel="Opslaan"
+          />
+          <Form action={deleteAspect.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
+            <SubmitButton variant="link" confirm={`${code} definitief verwijderen? Overweeg liever 'Actief' uit te vinken.`}>
+              Verwijderen
+            </SubmitButton>
+          </Form>
+        </EditSection>
+      )}
       <AspectNav />
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -321,28 +348,6 @@ export default async function AspectDetailPage({ params }: { params: Promise<{ i
           </p>
         )}
       </section>
-
-      {canEdit && linkOptions && suggestions && (
-        <div className="mt-6">
-          <Disclosure summary="Aspect wijzigen, beoordelen of koppelen">
-            <AspectForm
-              key={a.updatedAt.toISOString()}
-              aspect={a}
-              formAction={updateAspect.bind(null, id)}
-              lookups={lookups}
-              linkOptions={linkOptions}
-              suggestions={suggestions!}
-              rule={rule}
-              submitLabel="Opslaan"
-            />
-            <Form action={deleteAspect.bind(null, id)} className="mt-4 border-t border-neutral-200 pt-3">
-              <SubmitButton variant="link" confirm={`${code} definitief verwijderen? Overweeg liever 'Actief' uit te vinken.`}>
-                Verwijderen
-              </SubmitButton>
-            </Form>
-          </Disclosure>
-        </div>
-      )}
 
       <section className="card mt-6">
         <h2 className="mb-2">Historie</h2>
