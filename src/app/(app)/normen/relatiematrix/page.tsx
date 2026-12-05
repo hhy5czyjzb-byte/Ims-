@@ -23,6 +23,7 @@ type SP = {
   ingelezen?: string;
   leeg?: string;
   compact?: string;
+  eisen?: string;
   bewerken?: string;
   kolom?: string;
   hoofdstuk?: string;
@@ -96,11 +97,16 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
   const covered = leaves.filter((r) => docsPerReq(r.id) > 0).length;
   const pct = leaves.length ? Math.round((covered / leaves.length) * 100) : 0;
   const onlyEmpty = sp.leeg === "ja";
-  const shown = onlyEmpty ? rows.filter((r) => r._count.children === 0 && !naSet.has(r.id) && docsPerReq(r.id) === 0) : rows;
+  const onlyCounting = sp.eisen === "tellen";
+  const shown = onlyEmpty
+    ? rows.filter((r) => r._count.children === 0 && !naSet.has(r.id) && docsPerReq(r.id) === 0)
+    : onlyCounting
+      ? rows.filter((r) => r._count.children === 0 && !naSet.has(r.id))
+      : rows;
   const imported = sp.ingelezen?.split("-").map(Number);
   const href = (extra: Partial<SP>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ norm: norm?.id, leeg: sp.leeg, compact: sp.compact, bewerken: editing ? "1" : undefined, ...extra }))
+    for (const [k, v] of Object.entries({ norm: norm?.id, leeg: sp.leeg, compact: sp.compact, eisen: sp.eisen, bewerken: editing ? "1" : undefined, ...extra }))
       if (v) p.set(k, v);
     return `/normen/relatiematrix?${p.toString()}`;
   };
@@ -267,6 +273,11 @@ export default async function RelationMatrixPage({ searchParams }: { searchParam
             {leaves.length - covered > 0 && (
               <Link href={href({ leeg: onlyEmpty ? undefined : "ja" })} className="text-brand-red-dark">
                 {onlyEmpty ? "Alle normeisen tonen" : `${leaves.length - covered} normeisen zonder document`}
+              </Link>
+            )}
+            {leaves.length < rows.length && !onlyEmpty && (
+              <Link href={href({ eisen: onlyCounting ? undefined : "tellen" })}>
+                {onlyCounting ? "Alle regels (met kopregels en n.v.t.)" : `Alleen de ${leaves.length} eisen die meetellen`}
               </Link>
             )}
             <Link href={href({ compact: compact ? undefined : "1" })}>

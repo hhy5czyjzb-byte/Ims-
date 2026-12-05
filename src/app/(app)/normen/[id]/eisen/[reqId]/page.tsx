@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { loadEquivalents } from "@/lib/norm-equivalence-data";
 import { logAudit } from "@/lib/audit";
 import { can } from "@/lib/rbac";
 import { flattenTree } from "@/lib/tree";
@@ -55,6 +56,10 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
   await logAudit({ user, action: "VIEW", entityType: "NormRequirement", entityId: reqId });
 
   const canEdit = can(user, "norms.edit");
+  const equivalents = (await loadEquivalents(req.norm.code, [req])).get(req.id) ?? [];
+  const equivalentNorms = equivalents.length
+    ? await prisma.normRequirement.findMany({ where: { id: { in: equivalents.map((e) => e.id) } }, select: { id: true, normId: true, title: true } })
+    : [];
   // De bron van Context en stakeholders toont welke versie van de analyse geldt.
   const context = req.evidenceSources.some((s) => s.moduleKey === "context")
     ? await prisma.contextAnalysis.findFirst({
@@ -82,6 +87,37 @@ export default async function RequirementPage({ params }: { params: Promise<{ id
         title={`${req.clause} ${req.title}`}
         description={req.description ? <RichText text={req.description} /> : undefined}
       />
+
+      {equivalents.length > 0 && (
+        <div className="card mb-4 border-l-4 border-l-blue-500">
+          <h2 className="mb-1">Gelijke paragraaf</h2>
+          <p className="mb-2 text-sm text-neutral-600">
+            Deze eis vraagt hetzelfde als de paragraaf hieronder. Bewijs dat daar gekoppeld is, telt ook hier mee in de dekking; je hoeft het niet nog eens te
+            koppelen.
+          </p>
+          <ul className="space-y-1 text-sm">
+            {equivalents.map((e) => {
+              const target = equivalentNorms.find((x) => x.id === e.id);
+              return (
+                <li key={e.id} className="flex flex-wrap items-center gap-2">
+                  {target ? (
+                    <Link href={`/normen/${target.normId}/eisen/${e.id}`}>
+                      {e.norm} {e.clause} {target.title}
+                    </Link>
+                  ) : (
+                    `${e.norm} ${e.clause}`
+                  )}
+                  {e.covered ? (
+                    <Badge className="bg-green-100 text-green-800">Bewijs aanwezig</Badge>
+                  ) : (
+                    <Badge className="bg-red-100 text-brand-red-dark">Nog geen bewijs</Badge>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {(req.evidenceSources.length > 0 || canEdit) && (

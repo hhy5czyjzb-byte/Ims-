@@ -4,6 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { isCovered } from "@/lib/coverage";
+import { notApplicableSet } from "@/lib/applicability";
+import { coveredEquivalents } from "@/lib/norm-equivalence";
+import { loadEquivalents } from "@/lib/norm-equivalence-data";
 import { can } from "@/lib/rbac";
 import { flattenTree } from "@/lib/tree";
 import { NORM_CATEGORY_LABEL, options } from "@/lib/labels";
@@ -15,8 +18,9 @@ import { Form } from "@/components/form";
 import { RichTextarea } from "@/components/rich-textarea";
 import { RichText } from "@/components/rich-text";
 
-export default async function NormDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function NormDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ weergave?: string }> }) {
   const { id } = await params;
+  const showAll = (await searchParams).weergave === "alles";
   const user = await requireUser();
   const norm = await prisma.norm.findUnique({
     where: { id },
@@ -45,8 +49,18 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
   await logAudit({ user, action: "VIEW", entityType: "Norm", entityId: id });
 
   const canEdit = can(user, "norms.edit");
-  const rows = flattenTree(norm.requirements);
-  const parentOptions = rows.map((r) => ({ value: r.id, label: `${"  ".repeat(r.depth)}${r.clause} ${r.title}` }));
+  const allRows = flattenTree(norm.requirements);
+  const na = notApplicableSet(norm.requirements);
+  const equivalents = await loadEquivalents(norm.code, norm.requirements);
+  // Standaard alleen de eisen die meetellen in de dekking: geen hoofdstukken/kopjes en geen eisen die niet van toepassing zijn.
+  const counting = allRows.filter((r) => r._count.children === 0 && !na.has(r.id));
+  const rows = showAll ? allRows : counting;
+  const byId = new Map(norm.requirements.map((r) => [r.id, r]));
+  const parentTitle = (r: (typeof allRows)[number]) => {
+    const p = r.parentId ? byId.get(r.parentId) : undefined;
+    return p ? (p.title.startsWith(p.clause) ? p.title : `${p.clause} ${p.title}`) : null;
+  };
+  const parentOptions = allRows.map((r) => ({ value: r.id, label: `${"  ".repeat(r.depth)}${r.clause} ${r.title}` }));
 
   return (
     <>
@@ -63,7 +77,7 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
 
       {canEdit && (
         <div className="mb-6 grid gap-4 lg:grid-cols-2">
-          <Disclosure summary="Eis of hoofdstuk toevoegen" open={rows.length === 0}>
+          <Disclosure summary="Eis of hoofdstuk toevoegen" open={allRows.length === 0}>
             <Form resetOnSuccess action={createRequirement.bind(null, norm.id)} className="grid gap-3 sm:grid-cols-4">
               <Field label="Paragraaf">
                 <input name="clause" required maxLength={30} className="input" placeholder="7.5.3" />
@@ -119,7 +133,20 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
         </div>
       )}
 
-      {rows.length === 0 ? (
+      {allRows.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm print:hidden">
+          <span className="text-neutral-600">
+            {showAll
+              ? `Alle ${allRows.length} regels, met hoofdstukken, kopjes en eisen die niet van toepassing zijn.`
+              : `${counting.length} eisen die meetellen in de dekking${allRows.length > counting.length ? ` (${allRows.length - counting.length} hoofdstukken, kopjes en n.v.t. verborgen)` : ""}.`}
+          </span>
+          {allRows.length > counting.length && (
+            <Link href={showAll ? `/normen/${norm.id}` : `/normen/${norm.id}?weergave=alles`}>{showAll ? "Alleen eisen die meetellen" : "Alles tonen"}</Link>
+          )}
+        </div>
+      )}
+
+      {allRows.length === 0 ? (
         <EmptyState>Deze norm heeft nog geen eisen.</EmptyState>
       ) : (
         <div className="card overflow-x-auto p-0">
@@ -142,16 +169,31 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
             <tbody>
               {rows.map((r) => {
                 const isChapter = r._count.children > 0;
-                const covered = isCovered(r._count);
+                const refs = equivalents.get(r.id) ?? [];
+                const ownEvidence = isCovered(r._count);
+                const covered = isCovered({ ...r._count, equivalents: coveredEquivalents(refs) });
+                const parent = showAll ? null : parentTitle(r);
                 return (
                   <tr key={r.id} className={isChapter ? "bg-neutral-50" : ""}>
-                    <td className="tabular-nums" style={{ paddingLeft: `${0.75 + r.depth * 1}rem` }}>
+                    <td className="tabular-nums" style={{ paddingLeft: `${0.75 + (showAll ? r.depth : 0) * 1}rem` }}>
                       {r.clause}
                     </td>
                     <td>
                       <Link href={`/normen/${norm.id}/eisen/${r.id}`} className={isChapter ? "font-semibold" : ""}>
                         {r.title}
                       </Link>
+                      {parent && <div className="text-xs text-neutral-500">{parent}</div>}
+                      {refs.length > 0 && (
+                        <div className="text-xs text-neutral-500">
+                          Gelijk aan{" "}
+                          {refs.map((x, i) => (
+                            <span key={x.id}>
+                              {i > 0 && ", "}
+                              {x.norm} {x.clause}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     <Count n={r._count.documents} />
                     <Count n={r._count.processes} />
@@ -162,6 +204,14 @@ export default async function NormDetailPage({ params }: { params: Promise<{ id:
                     <td>
                       {isChapter ? (
                         <span className="text-xs text-neutral-400">Hoofdstuk</span>
+                      ) : na.has(r.id) ? (
+                        <span className="text-xs text-neutral-500" title={r.notApplicableReason ?? undefined}>
+                          Niet van toepassing
+                        </span>
+                      ) : covered && !ownEvidence ? (
+                        <Badge className="bg-green-100 text-green-800">
+                          Bewijs via {refs.find((x) => x.covered)?.norm} {refs.find((x) => x.covered)?.clause}
+                        </Badge>
                       ) : covered ? (
                         <Badge className="bg-green-100 text-green-800">Bewijs aanwezig</Badge>
                       ) : (

@@ -27,6 +27,8 @@ export type EvidenceCounts = {
   environmentalAspects: number;
   objectives: number;
   evidenceSources: number;
+  /** Gelijke paragrafen in een andere norm met bewijs (deel 1 CO2 ↔ ISO 14001). */
+  equivalents?: number;
 };
 
 export const EVIDENCE_LABELS: { key: keyof EvidenceCounts; short: string; label: string }[] = [
@@ -38,6 +40,7 @@ export const EVIDENCE_LABELS: { key: keyof EvidenceCounts; short: string; label:
   { key: "environmentalAspects", short: "Aspect", label: "Milieuaspecten" },
   { key: "objectives", short: "Doel", label: "Doelstellingen" },
   { key: "evidenceSources", short: "Bron", label: "Bewijsbronnen (o.a. context, leveranciers, audits)" },
+  { key: "equivalents", short: "Gelijk", label: "Gelijke paragraaf in een andere norm (bijv. ISO 14001)" },
 ];
 
 export type MatrixInput = {
@@ -68,7 +71,7 @@ export function cycleYears(year: number): number[] {
 }
 
 export function matrixRow(input: MatrixInput, year: number): MatrixRow {
-  const evidenceTotal = Object.values(input.evidence).reduce((s, n) => s + n, 0);
+  const evidenceTotal = Object.values(input.evidence).reduce((s: number, n) => s + (n ?? 0), 0);
   const cells = cycleYears(year).map((y) => cycleCell(input.hits, y));
   const assessedAudits = cells.filter((c) => c.state === "assessed").flatMap((c) => c.audits);
   const plannedAudits = cells.filter((c) => c.state === "planned").flatMap((c) => c.audits);

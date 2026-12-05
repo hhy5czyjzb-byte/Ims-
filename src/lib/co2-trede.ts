@@ -16,3 +16,16 @@ export function co2TredeReason(clause: string, certified = CERTIFIED_CO2_TREDE):
   const t = co2Trede(clause);
   return t !== null && t > certified ? `Eis van trede ${t}: Rouwmaat certificeert op trede ${certified}.` : null;
 }
+
+export const CO2_NORM_CODE = "CO2-prestatieladder";
+
+/**
+ * Eisen over CO2-Prestatieladderprojecten (projecten met gunningvoordeel): de deel-eisen "Project" (nummer eindigt op -P)
+ * en de eisen waarvan de titel over zulke projecten gaat (deel 1 4.3 en 7.3c, 1.C.2-1b, 1.D.1-1b). Zolang er geen
+ * projecten zijn, staan ze op n.v.t. met deze reden; QHSE zet ze terug op CO2 → Instellingen.
+ */
+export const CO2_PROJECT_REASON = "Geen CO2-Prestatieladderprojecten (projecten met gunningvoordeel).";
+
+export function isCo2ProjectRequirement(r: { clause: string; title: string }): boolean {
+  return /-P$/i.test(r.clause.trim()) || /prestatieladderproject|project(en)? met gunningvoordeel/i.test(r.title);
+}

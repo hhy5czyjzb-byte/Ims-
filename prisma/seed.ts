@@ -181,6 +181,9 @@ const ISO_14001: Req[] = [
   ],
 ];
 
+const CO2_NORM_DESCRIPTION =
+  "Handboek 4.0, trede 1. Deel 1 (energie- en CO2-managementsysteem) geldt voor elke trede, deel 2 bevat de eisen van trede 1 per invalshoek A–D. De eisen komen uit het inlezen van de interne audit.";
+
 const NORMS: { code: string; name: string; version?: string; category: NormCategory; description?: string; requirements?: Req[] }[] = [
   { code: "ISO 9001", name: "Kwaliteitsmanagementsystemen — Eisen", version: "2015", category: "QUALITY", requirements: ISO_9001 },
   {
@@ -194,7 +197,7 @@ const NORMS: { code: string; name: string; version?: string; category: NormCateg
     code: "CO2-prestatieladder",
     name: "CO2-Prestatieladder (SKAO)",
     category: "CO2",
-    description: "Eisen per niveau en invalshoek nog in te voeren door QHSE.",
+    description: CO2_NORM_DESCRIPTION,
   },
   { code: "SCL", name: "Safety Culture Ladder", category: "SAFETY", description: "Eisen nog in te voeren door QHSE." },
   {
@@ -314,6 +317,7 @@ async function main() {
   await seedContextNormLinks();
   await seedNotApplicable();
   await seedCo2Trede();
+  await seedCo2Projects();
   await seedDeviationProcess();
   if (await migrateReportPhotos()) console.log("Seed: foto's van het CO2-jaarverslag naar de teksten verplaatst.");
   console.log("Seed klaar.");
@@ -434,6 +438,21 @@ async function seedCo2Trede() {
     if (reason) await prisma.normRequirement.update({ where: { id: r.id }, data: { notApplicable: true, notApplicableReason: reason } });
   }
   await prisma.appSetting.upsert({ where: { key }, create: { key, value: "1" }, update: { value: "1" } });
+}
+
+/**
+ * CO2-Prestatieladderprojecten: zolang er geen instelling is, één keer "geen projecten" zetten, zodat de projecteisen
+ * (deel-eisen "Project", 4.3, 7.3c, 1.C.2-1b, 1.D.1-1b) n.v.t. worden. Daarna beheert QHSE dit op CO2 → Instellingen.
+ */
+async function seedCo2Projects() {
+  // De oude standaardomschrijving van de norm bijwerken (alleen als die nog ongewijzigd is).
+  await prisma.norm.updateMany({
+    where: { code: "CO2-prestatieladder", description: "Eisen per niveau en invalshoek nog in te voeren door QHSE." },
+    data: { description: CO2_NORM_DESCRIPTION },
+  });
+  const { CO2_PROJECTS_KEY, applyCo2Projects } = await import("../src/lib/co2-projects");
+  if (await prisma.appSetting.findUnique({ where: { key: CO2_PROJECTS_KEY } })) return;
+  await applyCo2Projects(prisma, false);
 }
 
 /**

@@ -6,7 +6,9 @@ import { PageHeader } from "@/components/page-header";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { Co2Nav } from "@/components/co2-nav";
-import { createOrganisation, deleteKpi, saveCo2Settings, saveKpi, updateOrganisation } from "./actions";
+import { createOrganisation, deleteKpi, saveCo2Projects, saveCo2Settings, saveKpi, updateOrganisation } from "./actions";
+import { getCo2Projects } from "@/lib/co2-projects";
+import { CO2_NORM_CODE } from "@/lib/co2-trede";
 
 export const metadata = { title: "CO2-instellingen" };
 
@@ -14,11 +16,13 @@ const KPI_LABEL: Record<string, string> = { FTE: "Aantal FTE", REVENUE: "Omzet (
 
 export default async function Co2SettingsPage() {
   await requirePagePermission("co2.manage");
-  const [settings, carriers, orgs, kpis] = await Promise.all([
+  const [settings, carriers, orgs, kpis, projects, co2Norm] = await Promise.all([
     getCo2Settings(),
     prisma.energyCarrier.findMany({ where: { defaultScope: 2 }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.co2Organisation.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { consumptions: true } } } }),
     prisma.co2Kpi.findMany({ orderBy: [{ year: "desc" }, { kind: "asc" }], include: { organisation: { select: { name: true } } } }),
+    getCo2Projects(prisma),
+    prisma.norm.findUnique({ where: { code: CO2_NORM_CODE }, select: { id: true } }),
   ]);
   return (
     <>
@@ -89,6 +93,26 @@ export default async function Co2SettingsPage() {
           </Form>
         </section>
       </div>
+
+      <section className="card mt-6">
+        <h2 className="mb-1">CO2-Prestatieladderprojecten</h2>
+        <p className="mb-3 text-sm text-neutral-600">
+          Projecten waarop Rouwmaat gunningvoordeel heeft gekregen met het CO2-certificaat. Zolang die er niet zijn, staan de eisen over zulke projecten (de
+          deel-eisen &quot;Project&quot;, en 4.3, 7.3c, 1.C.2-1b en 1.D.1-1b) op niet van toepassing en tellen ze niet mee in de normdekking.{" "}
+          {co2Norm && <a href={`/normen/${co2Norm.id}`}>Normeisen bekijken</a>}
+        </p>
+        <Form key={String(projects.hasProjects)} action={saveCo2Projects} className="flex flex-wrap items-end gap-4">
+          <fieldset className="flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="radio" name="hasProjects" value="nee" defaultChecked={!projects.hasProjects} /> Geen projecten met gunningvoordeel
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="hasProjects" value="ja" defaultChecked={projects.hasProjects} /> Wel projecten: projecteisen gelden
+            </label>
+          </fieldset>
+          <SubmitButton variant="secondary">Opslaan</SubmitButton>
+        </Form>
+      </section>
 
       <section className="card mt-6">
         <h2 className="mb-3">Kengetallen per jaar</h2>

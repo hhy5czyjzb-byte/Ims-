@@ -7,7 +7,8 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { auditCode } from "@/lib/audit-plan";
-import { co2TredeReason } from "@/lib/co2-trede";
+import { CO2_PROJECT_REASON, co2TredeReason, isCo2ProjectRequirement } from "@/lib/co2-trede";
+import { getCo2Projects } from "@/lib/co2-projects";
 
 const text = (max: number) => z.string().max(max);
 const importSchema = z.object({
@@ -70,11 +71,13 @@ export async function importAuditWorkbook(input: unknown): Promise<{ error?: str
     const reqIds = new Map<string, string>();
     for (const r of await prisma.normRequirement.findMany({ where: { normId: norm.id }, select: { id: true, clause: true } })) reqIds.set(r.clause, r.id);
     let created = 0;
+    const { hasProjects } = await getCo2Projects(prisma);
     for (const r of d.requirements) {
       if (reqIds.has(r.clause)) continue;
       const parentId = r.parentClause ? (reqIds.get(r.parentClause) ?? null) : null;
       // Een eis van een hogere trede dan waarop gecertificeerd wordt, komt erbij als n.v.t. (telt nergens mee).
-      const tredeReason = co2TredeReason(r.clause);
+      // Zo ook een projecteis zolang er geen CO2-Prestatieladderprojecten zijn (CO2 → Instellingen).
+      const tredeReason = co2TredeReason(r.clause) ?? (!hasProjects && isCo2ProjectRequirement(r) ? CO2_PROJECT_REASON : null);
       const q = await prisma.normRequirement.create({
         data: {
           normId: norm.id,

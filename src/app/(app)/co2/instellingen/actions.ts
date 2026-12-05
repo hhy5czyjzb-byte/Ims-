@@ -10,6 +10,7 @@ import { optionalId, optionalText, parseForm, requiredText } from "@/lib/forms";
 import { CO2_SETTINGS_KEY, getCo2Settings } from "@/lib/co2-settings";
 import { diffFields } from "@/lib/audit-diff";
 import { parseDecimal } from "@/lib/co2";
+import { applyCo2Projects, CO2_PROJECTS_KEY, getCo2Projects } from "@/lib/co2-projects";
 
 const decimal = z
   .string()
@@ -56,6 +57,28 @@ export async function saveCo2Settings(formData: FormData): Promise<ActionResult>
       details: { changes },
     });
     revalidate();
+  });
+}
+
+/** Heeft Rouwmaat CO2-Prestatieladderprojecten? Zo niet, dan tellen de projecteisen van de norm niet mee (n.v.t.). */
+export async function saveCo2Projects(formData: FormData): Promise<ActionResult> {
+  return safeAction(async () => {
+    const user = await requirePermission("co2.manage");
+    const hasProjects = formData.get("hasProjects") === "ja";
+    const before = await getCo2Projects(prisma);
+    const changed = await applyCo2Projects(prisma, hasProjects);
+    await logAudit({
+      user,
+      action: "UPDATE",
+      entityType: "AppSetting",
+      entityId: CO2_PROJECTS_KEY,
+      summary: hasProjects
+        ? `CO2-Prestatieladderprojecten: ja — projecteisen weer van toepassing (${changed.join(", ") || "geen wijziging"})`
+        : `CO2-Prestatieladderprojecten: nee — projecteisen niet van toepassing (${changed.join(", ") || "geen wijziging"})`,
+      details: { changes: [{ field: "Projecten met gunningvoordeel", old: before.hasProjects ? "ja" : "nee", new: hasProjects ? "ja" : "nee" }] },
+    });
+    revalidate();
+    revalidatePath("/normen", "layout");
   });
 }
 

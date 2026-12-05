@@ -1,6 +1,8 @@
 import type { FindingClass } from "@prisma/client";
 import { prisma } from "./db";
 import { notApplicableSet } from "./applicability";
+import { isCovered } from "./coverage";
+import { coveredEquivalents, equivalentRefs } from "./norm-equivalence";
 import { coveredHits, type ChecklistHit } from "./audit-plan";
 import { compareRequirementFlat } from "./lookups";
 import { matrixRow, normReadiness, type EvidenceCounts, type MatrixRow, type NormReadiness } from "./norm-readiness";
@@ -73,8 +75,15 @@ export async function loadNormMatrix(year: number, detailNormId?: string): Promi
     }),
   ]);
 
+  const nas = new Map(norms.map((n) => [n.id, notApplicableSet(n.requirements)]));
+  const equivalents = equivalentRefs(
+    norms.map((n) => ({
+      code: n.code,
+      requirements: n.requirements.map((r) => ({ id: r.id, clause: r.clause, covered: isCovered(r._count), notApplicable: nas.get(n.id)!.has(r.id) })),
+    })),
+  );
   return norms.map((n) => {
-    const na = notApplicableSet(n.requirements);
+    const na = nas.get(n.id)!;
     const leaves = n.requirements.filter((r) => r._count.children === 0 && !na.has(r.id));
     const leafIds = new Set(leaves.map((r) => r.id));
     const byReq = new Map<string, { classification: FindingClass }[]>();
@@ -85,7 +94,7 @@ export async function loadNormMatrix(year: number, detailNormId?: string): Promi
         extraFindings.push({ id: f.id, auditId: f.auditId, classification: f.classification });
     }
     const rows: MatrixRequirement[] = leaves.map((r) => {
-      const evidence: EvidenceCounts = { ...r._count };
+      const evidence: EvidenceCounts = { ...r._count, equivalents: coveredEquivalents(equivalents.get(r.id)) };
       delete (evidence as Partial<typeof r._count>).children;
       const row = matrixRow(
         {

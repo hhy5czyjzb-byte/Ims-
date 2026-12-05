@@ -162,7 +162,9 @@ Bovenaan staat **Eerst doen**: wat te laat is of deze week aan de beurt is. Klik
 
 Bewijs is: een document, proces of processtap, risico of kans, wettelijke eis, milieuaspect, doelstelling, of een **bewijsbron** zoals de context- en stakeholderanalyse (zie hieronder).
 
-Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE die op **niet van toepassing**, met de reden. Die eis telt dan niet mee.`,
+Geldt een eis niet voor ons (bijvoorbeeld ISO 9001 8.3 ontwerp), dan zet QHSE die op **niet van toepassing**, met de reden. Die eis telt dan niet mee.
+
+Op de pagina van een norm zie je standaard alleen de **eisen die meetellen**, met het hoofdstuk erboven in kleine letters. **Alles tonen** laat ook de hoofdstukken, kopjes en eisen die niet van toepassing zijn zien. Vraagt een eis hetzelfde als een paragraaf van een andere norm (deel 1 van de CO2-prestatieladder en ISO 14001), dan staat er "Gelijk aan …" bij en telt het bewijs van die paragraaf mee ("Bewijs via ISO 14001 …").`,
         links: [{ href: "/normen", label: "Normenbeheer" }],
       },
       {
@@ -503,7 +505,9 @@ Het oordeel per vestiging verandert de status van de wettelijke eis niet vanzelf
         title: "Waarom",
         text: `De CO2-prestatieladder vraagt dat we weten hoeveel CO2 we uitstoten (de **footprint**, scope 1, 2 en zakelijk reizen), dat we **reductiedoelstellingen** en een **plan van aanpak** hebben, dat we de voortgang volgen en er intern en extern over communiceren (het **jaarverslag**).
 
-De eisen in [Normenbeheer](/normen) volgen handboek 4.0: **deel 1** (het energie- en CO2-managementsysteem, paragraaf 4 t/m 10) geldt voor elke trede, **deel 2** heeft per trede eigen eisen per invalshoek A t/m D (nummer 1.A.1 = trede 1, invalshoek A, eis 1). Rouwmaat certificeert op **trede 1**; eisen van een hogere trede (2.A.1 enz.) staan op n.v.t. en tellen niet mee. De eisen over CO2-Prestatieladderprojecten (projecten met gunningvoordeel) gelden alleen als we zo'n project hebben.`,
+De eisen in [Normenbeheer](/normen) volgen handboek 4.0: **deel 1** (het energie- en CO2-managementsysteem, paragraaf 4 t/m 10) geldt voor elke trede, **deel 2** heeft per trede eigen eisen per invalshoek A t/m D (nummer 1.A.1 = trede 1, invalshoek A, eis 1). Rouwmaat certificeert op **trede 1**; eisen van een hogere trede (2.A.1 enz.) staan op n.v.t. en tellen niet mee. De eisen over CO2-Prestatieladderprojecten (projecten met gunningvoordeel) gelden alleen als we zo'n project hebben: zolang dat niet zo is, staan ze op n.v.t. Krijgen we zo'n project, zet dan op [CO2 → Instellingen](/co2/instellingen) "Wel projecten" aan; de projecteisen gelden dan weer.
+
+Deel 1 vraagt grotendeels hetzelfde als ISO 14001 (leiderschap, beleid, risico's en kansen, middelen, interne audit, directiebeoordeling, afwijkingen). Daarom telt **bewijs bij de gelijke ISO 14001-paragraaf ook voor de CO2-eis**: je hoeft het niet twee keer te koppelen. Bij zo'n eis staat "Gelijk aan ISO 14001 …". CO2-eigen eisen (omvang, SKAO-pagina, datakwaliteitsmanagementplan, emissiefactoren, basisjaar, sleutelpersonen) koppel je zelf.`,
       },
       {
         title: "Wat en wanneer",
