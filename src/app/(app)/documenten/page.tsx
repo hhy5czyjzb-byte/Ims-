@@ -64,7 +64,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
 
       {canEdit && (
         <div className="mb-6">
-          <Disclosure summary={sharePointConfigured ? "Document handmatig registreren" : "Document registreren (SharePoint-koppeling nog niet actief)"}>
+          <Disclosure summary="Document toevoegen (link naar SharePoint)">
             <p className="mb-3 text-sm text-neutral-600">Plak de link naar het document in SharePoint. Er wordt geen kopie opgeslagen.</p>
             <Form action={createManualDocument} className="grid gap-3 md:grid-cols-4">
               <Field label="Documentnummer">

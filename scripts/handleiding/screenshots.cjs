@@ -19,7 +19,7 @@ const ONLY = process.argv[3]; // optioneel: één screenshot opnieuw maken
 
 /**
  * name: bestandsnaam; url: pad (of functie die het pad zoekt); region: "main" (standaard), "page" (met menu) of een selector;
- * maxHeight: afkappen; marks: [nummer, selector of {text, role}] voor de kaders.
+ * width: breedte van het venster (standaard 1280); maxHeight: afkappen; marks: [nummer, selector of {text, role}] voor de kaders.
  */
 const SHOTS = [
   {
@@ -77,7 +77,13 @@ const SHOTS = [
       [5, { role: "link", name: /^✎ Wijzigen$/ }],
     ],
   },
-  { name: "smart-overzicht", url: "/doelstellingen?weergave=smart", maxHeight: 640 },
+  {
+    name: "smart-overzicht",
+    url: "/doelstellingen?weergave=smart",
+    region: "div.card:has(table[data-export-name='SMART-overzicht'])",
+    width: 1700,
+    maxHeight: 640,
+  },
   { name: "audits", url: "/audits", maxHeight: 760 },
   { name: "auditprogramma", url: "/audits/cyclus", maxHeight: 1100, marks: [[1, { role: "link", name: "Planning voorstellen" }]] },
   { name: "auditprogramma-tijdlijn", url: "/audits/cyclus", region: "section.card:has(a:has-text('Per onderdeel / locatie'))", maxHeight: 700 },
@@ -147,6 +153,8 @@ function locate(page, target) {
   for (const shot of SHOTS) {
     if (ONLY && shot.name !== ONLY) continue;
     const url = typeof shot.url === "function" ? await shot.url(page) : shot.url;
+    const vw = shot.width ?? 1280; // breder venster voor brede tabellen
+    await page.setViewportSize({ width: vw, height: 860 });
     await page.goto(BASE + url, { waitUntil: "networkidle" });
     await page.addStyleTag({ content: "nextjs-portal{display:none!important} *{transition:none!important;animation:none!important}" });
     // Meldingen die niets met de uitleg te maken hebben (bijv. back-up) weglaten.
@@ -170,7 +178,7 @@ function locate(page, target) {
       }, n);
     }
     let clip;
-    if (shot.region === "page") clip = { x: 0, y: 0, width: 1280, height: shot.maxHeight ?? 860 };
+    if (shot.region === "page") clip = { x: 0, y: 0, width: vw, height: shot.maxHeight ?? 860 };
     else {
       const el = page.locator(shot.region ?? "main").first();
       const b = await el.boundingBox();
@@ -178,7 +186,7 @@ function locate(page, target) {
       clip = {
         x: Math.max(0, b.x - 12),
         y: Math.max(0, b.y + sy - 12),
-        width: Math.min(b.width + 24, 1280 - Math.max(0, b.x - 12)),
+        width: Math.min(b.width + 24, vw - Math.max(0, b.x - 12)),
         height: Math.min(b.height + 24, shot.maxHeight ?? 900),
       };
     }

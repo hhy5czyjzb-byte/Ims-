@@ -283,7 +283,7 @@ De **score** (0–100) telt die drie samen: 50% bewijs, 30% getoetst en 20% bevi
         title: "Waarom en hoe",
         text: `ISO 9001 en ISO 14001 (7.5) vragen dat documenten actueel, goedgekeurd en vindbaar zijn. De documenten zelf staan in **SharePoint**. Het IMS bewaart een verwijzing met nummer, versie, eigenaar en revisiedatum, en koppelt het document aan normeisen en processen.
 
-Na een revisie van een document werk je in het IMS de **versie** en **revisiedatum** bij. Een nieuw document registreer je met **Registreren** en een link naar SharePoint.`,
+Na een revisie van een document werk je in het IMS de **versie** en **revisiedatum** bij. Een nieuw document voeg je toe met **Document toevoegen (link naar SharePoint)**: plak de link naar het document in SharePoint.`,
         links: [{ href: "/documenten", label: "Documentbeheer" }],
       },
       {
