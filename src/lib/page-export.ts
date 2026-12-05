@@ -8,7 +8,7 @@ import { isTotalRow, toXCell } from "@/lib/xlsx-writer";
 export type ExportBlock =
   | { kind: "heading"; level: 1 | 2 | 3; text: string }
   | { kind: "text"; text: string }
-  | { kind: "table"; title?: string; rows: string[][]; headerRows: number; caption?: string };
+  | { kind: "table"; title?: string; rows: string[][]; headerRows: number; caption?: string; merged?: boolean };
 
 const SKIP_TAGS = new Set([
   "SCRIPT",
@@ -65,6 +65,26 @@ function skipped(el: Element): boolean {
   return cs.display === "none" || cs.visibility === "hidden";
 }
 
+const VALUE_INPUTS = new Set(["text", "number", "date", "email", "url", "tel", "search", "month"]);
+
+/** Waarde van een zichtbaar invulveld (keuzelijst, tekstvak, invoervak); null = geen invulveld of verborgen. */
+function fieldValue(el: Element): string | null {
+  const tag = el.tagName.toUpperCase();
+  if (tag !== "SELECT" && tag !== "TEXTAREA" && tag !== "INPUT") return null;
+  if (tag === "INPUT" && !VALUE_INPUTS.has((el as HTMLInputElement).type)) return null;
+  // Zelfde controle als skipped(), maar zonder de tag-lijst (die slaat invulvelden altijd over).
+  if (el.getAttribute("aria-hidden") === "true" || el.getAttribute("data-export") === "skip") return null;
+  const cls = typeof el.className === "string" ? el.className : "";
+  if (/(^|\s)(print:hidden|sr-only)(\s|$)/.test(cls)) return null;
+  const cs = getComputedStyle(el);
+  if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") return null;
+  if (tag === "SELECT") {
+    const opt = (el as HTMLSelectElement).selectedOptions[0];
+    return opt && opt.value !== "" ? clean(opt.textContent ?? "") : "";
+  }
+  return clean((el as HTMLInputElement | HTMLTextAreaElement).value);
+}
+
 /** Celtekst: zichtbare tekst zonder verborgen hulptekst (tooltips, schermlezerlabels). */
 function cellText(td: Element): string {
   const parts: string[] = [];
@@ -72,6 +92,12 @@ function cellText(td: Element): string {
     if (n.nodeType === Node.TEXT_NODE) parts.push(n.textContent ?? "");
     else if (n.nodeType === Node.ELEMENT_NODE) {
       const el = n as Element;
+      // Invulvelden in een tabel (bijv. de conclusie van een auditvraag die direct opslaat): de ingevulde waarde telt.
+      const value = fieldValue(el);
+      if (value !== null) {
+        if (value) parts.push(value);
+        return;
+      }
       if (skipped(el) && el.tagName !== "IMG") return;
       if (BLOCK_TAGS.has(el.tagName) && parts.length) parts.push("\n");
       // Kenmerken naast elkaar (bijv. normen "ISO 14001" "VCA**") gescheiden houden.
@@ -213,9 +239,33 @@ export async function loadLogo(src: string): Promise<{ png: Uint8Array; width: n
   }
 }
 
+type TableBlock = Extract<ExportBlock, { kind: "table" }>;
+
+/**
+ * Opeenvolgende tabellen met dezelfde eigen naam en dezelfde kopregel worden één tabel (bijv. de vragenlijst van een
+ * audit, die op de pagina per kopje is ingeklapt): de kop van elk deel (`caption`) wordt een tussenregel.
+ */
+export function mergeSplitTables(tables: TableBlock[]): TableBlock[] {
+  const out: TableBlock[] = [];
+  const head = (t: TableBlock) => JSON.stringify(t.rows.slice(0, t.headerRows));
+  const withCaption = (t: TableBlock) => (t.caption ? [[t.caption], ...t.rows.slice(t.headerRows)] : t.rows.slice(t.headerRows));
+  for (const t of tables) {
+    const prev = out[out.length - 1];
+    if (prev && t.title && prev.title === t.title && prev.headerRows === t.headerRows && head(prev) === head(t)) {
+      if (!prev.merged) {
+        const first = { ...prev, rows: [...prev.rows.slice(0, prev.headerRows), ...withCaption(prev)], merged: true };
+        out[out.length - 1] = first;
+      }
+      out[out.length - 1].rows.push(...withCaption(t));
+    } else out.push({ ...t });
+  }
+  for (const t of out) delete t.merged;
+  return out;
+}
+
 /** Tabbladen voor Excel: één per tabel (naam = kop erboven); zonder tabellen één blad met de tekst. */
 export function blocksToSheets(title: string, subtitle: string, blocks: ExportBlock[]) {
-  const tables = blocks.filter((b): b is Extract<ExportBlock, { kind: "table" }> => b.kind === "table");
+  const tables = mergeSplitTables(blocks.filter((b): b is TableBlock => b.kind === "table"));
   const texts = blocks.filter((b) => b.kind === "text").map((b) => (b as { text: string }).text);
   if (!tables.length) return [{ name: title, title, subtitle, tables: [], notes: texts }];
   // Tabellen zonder eigen kop: één → naam van de pagina (laatste deel, bijv. "Register"), meer → "Tabel n".

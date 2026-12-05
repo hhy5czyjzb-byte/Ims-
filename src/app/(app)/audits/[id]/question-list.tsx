@@ -3,7 +3,8 @@ import type { AuditQuestion, FindingClass } from "@prisma/client";
 import { groupBySection, questionStats } from "@/lib/checklists";
 import { findingCode } from "@/lib/audit-plan";
 import { FINDING_CLASS_CLASS, FINDING_CLASS_SHORT, QUESTION_ANSWER_CLASS, QUESTION_ANSWER_LABEL, options } from "@/lib/labels";
-import { Badge, Disclosure, Field } from "@/components/ui";
+import { Badge, Disclosure, Field, ProgressBar } from "@/components/ui";
+import { ToggleDetails } from "@/components/toggle-details";
 import { Form } from "@/components/form";
 import { SubmitButton } from "@/components/submit-button";
 import { ActionButton } from "@/components/action-button";
@@ -48,11 +49,16 @@ export function QuestionList({
   const sections = [...new Set(questions.map((q) => q.section).filter((s): s is string => !!s))];
   const groups = groupBySection(questions);
   const answerOptions = options(QUESTION_ANSWER_LABEL);
+  const hasSections = groups.some((g) => g.section);
+  // Per kopje inklapbaar; bij een lange lijst standaard ingeklapt. Vaste voorwaarde, zodat direct opslaan niets dichtklapt.
+  const collapse = groups.length > 1 && questions.length > 15;
+  const rowProps: RowProps = { auditId, auditNumber, canEdit, sections, answerOptions };
 
   return (
     <section id="vragenlijst" className="card mt-4 scroll-mt-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2>Vragenlijst</h2>
+        {hasSections && <ToggleDetails targetId="vragenlijst" />}
         {questions.length > 0 && (
           <span className="text-xs text-neutral-500">
             {stats.assessed} van {stats.total} beoordeeld · {stats.yes} voldoet · {stats.partly} deels · {stats.no} niet · {stats.na} n.v.t.
@@ -63,122 +69,66 @@ export function QuestionList({
 
       {questions.length === 0 ? (
         <p className="mb-3 text-sm text-neutral-600">Nog geen vragen. Kies hieronder een checklist, of voeg zelf vragen toe.</p>
-      ) : (
+      ) : !hasSections ? (
         <div className="overflow-x-auto">
           <table className="table" data-export-name="Vragenlijst">
-            <thead>
-              <tr>
-                <th className="w-16">Nr.</th>
-                <th className="w-[32%]">Vraag en bewijslast</th>
-                <th className="w-48 min-w-48">Conclusie</th>
-                <th>Auditbewijs / bevinding</th>
-                <th className="w-[20%]">Advies / maatregel</th>
-              </tr>
-            </thead>
+            <QuestionHead />
             <tbody>
-              {groups.map((g, gi) => (
-                <GroupRows
-                  key={gi}
-                  section={g.section}
-                  editor={
-                    canEdit && g.section ? (
-                      <SectionEditor
-                        action={renameAuditSection.bind(
-                          null,
-                          auditId,
-                          g.items.map((q) => q.id),
-                        )}
-                        section={g.section}
-                      />
-                    ) : null
-                  }
-                >
-                  {g.items.map((q) => (
-                    <tr key={q.id} id={`vraag-${q.id}`} className="scroll-mt-4 align-top">
-                      <td className="font-medium tabular-nums">{q.clause ?? ""}</td>
-                      <td>
-                        <RichText text={q.question} />
-                        {q.guidance && (
-                          <div className="mt-1.5 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-950">
-                            <span className="font-semibold">Bewijslast:</span> <RichText as="span" text={q.guidance} />
-                          </div>
-                        )}
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          {q.findings.map((f) => (
-                            <Link key={f.id} href={`/audits/${auditId}/bevindingen/${f.id}`} className="no-underline">
-                              <Badge className={FINDING_CLASS_CLASS[f.classification]}>
-                                {findingCode(auditNumber, f.number)} {FINDING_CLASS_SHORT[f.classification]}
-                              </Badge>
-                            </Link>
-                          ))}
-                          {canEdit && (q.answer === "PARTLY" || q.answer === "NO") && q.findings.length === 0 && (
-                            <Link href={`/audits/${auditId}?bevinding=${q.id}#bevindingen`} className="text-xs font-medium print:hidden">
-                              Bevinding vastleggen →
-                            </Link>
-                          )}
-                        </div>
-                        {canEdit && (
-                          <div className="mt-1.5 flex flex-wrap items-start gap-1.5 print:hidden">
-                            <QuestionEditor
-                              action={updateAuditQuestion.bind(null, auditId, q.id)}
-                              sections={sections}
-                              q={{ section: q.section, clause: q.clause, question: q.question, guidance: q.guidance, updatedAt: q.updatedAt.toISOString() }}
-                            />
-                            <ActionButton
-                              action={deleteAuditQuestion.bind(null, auditId, q.id)}
-                              label="✕"
-                              title="Vraag verwijderen uit deze audit"
-                              confirm="Deze vraag uit de audit verwijderen?"
-                            />
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        {canEdit ? (
-                          <AutoField
-                            kind="select"
-                            defaultValue={q.answer}
-                            options={answerOptions}
-                            save={saveAuditQuestionField.bind(null, auditId, q.id, "answer")}
-                            className="w-full min-w-44 py-1.5"
-                            ariaLabel={`Conclusie ${q.clause ?? ""}`}
-                          />
-                        ) : (
-                          <Badge className={QUESTION_ANSWER_CLASS[q.answer]}>{QUESTION_ANSWER_LABEL[q.answer]}</Badge>
-                        )}
-                      </td>
-                      <td>
-                        {canEdit ? (
-                          <AutoField
-                            kind="textarea"
-                            defaultValue={q.notes ?? ""}
-                            save={saveAuditQuestionField.bind(null, auditId, q.id, "notes")}
-                            className="min-w-[16rem] py-1.5 text-sm"
-                            ariaLabel={`Auditbewijs / bevinding ${q.clause ?? ""}`}
-                          />
-                        ) : (
-                          <RichText as="span" className="text-sm" text={q.notes} empty="—" />
-                        )}
-                      </td>
-                      <td>
-                        {canEdit ? (
-                          <AutoField
-                            kind="textarea"
-                            defaultValue={q.advice ?? ""}
-                            save={saveAuditQuestionField.bind(null, auditId, q.id, "advice")}
-                            className="min-w-[12rem] py-1.5 text-sm"
-                            ariaLabel={`Advies / maatregel ${q.clause ?? ""}`}
-                          />
-                        ) : (
-                          <RichText as="span" className="text-sm" text={q.advice} />
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </GroupRows>
+              {questions.map((q) => (
+                <QuestionRow key={q.id} q={q} {...rowProps} />
               ))}
             </tbody>
           </table>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {groups.map((g, gi) => {
+            const st = questionStats(g.items.map((q) => q.answer));
+            return (
+              <details key={gi} data-toggle-group open={!collapse} className="print-keep group rounded-lg border border-neutral-200">
+                <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm select-none">
+                  <span className="font-semibold">
+                    <span className="mr-1 inline-block text-neutral-400 transition-transform group-open:rotate-90 print:hidden">▸</span>
+                    {g.section ?? "Zonder kopje"}
+                  </span>
+                  <span className="text-neutral-600">
+                    {st.assessed} van {st.total} beoordeeld
+                  </span>
+                  <span className="w-28 print:hidden">
+                    <ProgressBar value={(st.assessed / st.total) * 100} />
+                  </span>
+                  <span className="text-xs text-neutral-500">
+                    {[st.yes && `${st.yes} voldoet`, st.partly && `${st.partly} deels`, st.no && `${st.no} niet`, st.na && `${st.na} n.v.t.`]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </summary>
+                {canEdit && g.section && (
+                  <div className="border-t border-neutral-200 px-3 py-1.5 text-xs print:hidden">
+                    <SectionEditor
+                      action={renameAuditSection.bind(
+                        null,
+                        auditId,
+                        g.items.map((q) => q.id),
+                      )}
+                      section={g.section}
+                      label="✎ Kopje wijzigen"
+                    />
+                  </div>
+                )}
+                <div className="overflow-x-auto border-t border-neutral-200">
+                  <table className="table" data-export-name="Vragenlijst" data-export-caption={g.section ?? "Zonder kopje"}>
+                    <QuestionHead />
+                    <tbody>
+                      {g.items.map((q) => (
+                        <QuestionRow key={q.id} q={q} {...rowProps} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            );
+          })}
         </div>
       )}
 
@@ -248,19 +198,109 @@ export function QuestionList({
   );
 }
 
-/** Kopje boven een groep vragen; zonder kopje geen regel. */
-function GroupRows({ section, editor, children }: { section: string | null; editor: React.ReactNode; children: React.ReactNode }) {
+function QuestionHead() {
   return (
-    <>
-      {section && (
-        <tr>
-          <td colSpan={5} className="bg-brand-grey-light/60 pt-3 text-sm font-semibold">
-            {section}
-            {editor}
-          </td>
-        </tr>
-      )}
-      {children}
-    </>
+    <thead>
+      <tr>
+        <th className="w-16">Nr.</th>
+        <th className="w-[32%]">Vraag en bewijslast</th>
+        <th className="w-48 min-w-48">Conclusie</th>
+        <th>Auditbewijs / bevinding</th>
+        <th className="w-[20%]">Advies / maatregel</th>
+      </tr>
+    </thead>
+  );
+}
+
+type RowProps = {
+  auditId: string;
+  auditNumber: number;
+  canEdit: boolean;
+  sections: string[];
+  answerOptions: { value: string; label: string }[];
+};
+
+function QuestionRow({ q, auditId, auditNumber, canEdit, sections, answerOptions }: RowProps & { q: Q }) {
+  return (
+    <tr id={`vraag-${q.id}`} className="scroll-mt-4 align-top">
+      <td className="font-medium tabular-nums">{q.clause ?? ""}</td>
+      <td>
+        <RichText text={q.question} />
+        {q.guidance && (
+          <div className="mt-1.5 rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-950">
+            <span className="font-semibold">Bewijslast:</span> <RichText as="span" text={q.guidance} />
+          </div>
+        )}
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {q.findings.map((f) => (
+            <Link key={f.id} href={`/audits/${auditId}/bevindingen/${f.id}`} className="no-underline">
+              <Badge className={FINDING_CLASS_CLASS[f.classification]}>
+                {findingCode(auditNumber, f.number)} {FINDING_CLASS_SHORT[f.classification]}
+              </Badge>
+            </Link>
+          ))}
+          {canEdit && (q.answer === "PARTLY" || q.answer === "NO") && q.findings.length === 0 && (
+            <Link href={`/audits/${auditId}?bevinding=${q.id}#bevindingen`} className="text-xs font-medium print:hidden">
+              Bevinding vastleggen →
+            </Link>
+          )}
+        </div>
+        {canEdit && (
+          <div className="mt-1.5 flex flex-wrap items-start gap-1.5 print:hidden">
+            <QuestionEditor
+              action={updateAuditQuestion.bind(null, auditId, q.id)}
+              sections={sections}
+              q={{ section: q.section, clause: q.clause, question: q.question, guidance: q.guidance, updatedAt: q.updatedAt.toISOString() }}
+            />
+            <ActionButton
+              action={deleteAuditQuestion.bind(null, auditId, q.id)}
+              label="✕"
+              title="Vraag verwijderen uit deze audit"
+              confirm="Deze vraag uit de audit verwijderen?"
+            />
+          </div>
+        )}
+      </td>
+      <td>
+        {canEdit ? (
+          <AutoField
+            kind="select"
+            defaultValue={q.answer}
+            options={answerOptions}
+            save={saveAuditQuestionField.bind(null, auditId, q.id, "answer")}
+            className="w-full min-w-44 py-1.5"
+            ariaLabel={`Conclusie ${q.clause ?? ""}`}
+          />
+        ) : (
+          <Badge className={QUESTION_ANSWER_CLASS[q.answer]}>{QUESTION_ANSWER_LABEL[q.answer]}</Badge>
+        )}
+      </td>
+      <td>
+        {canEdit ? (
+          <AutoField
+            kind="textarea"
+            defaultValue={q.notes ?? ""}
+            save={saveAuditQuestionField.bind(null, auditId, q.id, "notes")}
+            className="min-w-[16rem] py-1.5 text-sm"
+            ariaLabel={`Auditbewijs / bevinding ${q.clause ?? ""}`}
+          />
+        ) : (
+          <RichText as="span" className="text-sm" text={q.notes} empty="—" />
+        )}
+      </td>
+      <td>
+        {canEdit ? (
+          <AutoField
+            kind="textarea"
+            defaultValue={q.advice ?? ""}
+            save={saveAuditQuestionField.bind(null, auditId, q.id, "advice")}
+            className="min-w-[12rem] py-1.5 text-sm"
+            ariaLabel={`Advies / maatregel ${q.clause ?? ""}`}
+          />
+        ) : (
+          <RichText as="span" className="text-sm" text={q.advice} />
+        )}
+      </td>
+    </tr>
   );
 }
