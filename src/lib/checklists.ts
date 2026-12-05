@@ -93,6 +93,20 @@ export function groupBySection<T extends { section: string | null }>(list: T[]):
   return groups;
 }
 
+/**
+ * Groepen voor het inklappen per kopje: een vraag zonder kopje hoort bij het kopje erboven (zo stond hij er ook
+ * altijd onder); alleen vragen zonder kopje vóór het eerste kopje vormen een eigen groep (zonder kopje).
+ */
+export function collapsibleSections<T extends { section: string | null }>(list: T[]): { section: string | null; items: T[] }[] {
+  const groups: { section: string | null; items: T[] }[] = [];
+  for (const g of groupBySection(list)) {
+    const last = groups[groups.length - 1];
+    if (!g.section && last) last.items.push(...g.items);
+    else groups.push({ section: g.section, items: [...g.items] });
+  }
+  return groups;
+}
+
 /** Antwoord herkennen uit tekst ("Voldoet", "Voldoet deels", "Voldoet niet", "N.v.t.", "Goed", "Ja", "Nee", …). */
 export function parseAnswer(text: string | null | undefined): QuestionAnswer {
   const t = (text ?? "").toLowerCase().replace(/\s+/g, " ").trim();

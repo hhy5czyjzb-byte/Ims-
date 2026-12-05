@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findingClassFor, groupBySection, parseAnswer, parsePastedQuestions, questionOptionGroups, questionStats } from "@/lib/checklists";
+import { findingClassFor, collapsibleSections, groupBySection, parseAnswer, parsePastedQuestions, questionOptionGroups, questionStats } from "@/lib/checklists";
 import { parseAuditDocument, parseDocDate, parseRefs, type DocBlock } from "@/lib/checklist-doc-import";
 
 test("vragen plakken: regels, kopjes, nummers en kolommen uit Excel", () => {
@@ -171,4 +171,18 @@ test("keuzelijst van vragen per kopje", () => {
     { label: "H2", options: [{ value: "1", label: "2.1 Vraag A?" }] },
     { label: "Vragen", options: [{ value: "2", label: "Vraag B?" }] },
   ]);
+});
+
+test("collapsibleSections: vraag zonder kopje hoort bij het kopje erboven", () => {
+  const q = (id: string, section: string | null) => ({ id, section });
+  const groups = collapsibleSections([q("a", null), q("b", "2.5 Meting"), q("c", "2.5 Meting"), q("d", null), q("e", "2.6 VGM"), q("f", null)]);
+  assert.deepEqual(
+    groups.map((g) => [g.section, g.items.map((i) => i.id).join("")]),
+    [
+      [null, "a"],
+      ["2.5 Meting", "bcd"],
+      ["2.6 VGM", "ef"],
+    ],
+  );
+  assert.deepEqual(collapsibleSections([]), []);
 });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { AuditQuestion, FindingClass } from "@prisma/client";
-import { groupBySection, questionStats } from "@/lib/checklists";
+import { collapsibleSections, questionStats } from "@/lib/checklists";
 import { findingCode } from "@/lib/audit-plan";
 import { FINDING_CLASS_CLASS, FINDING_CLASS_SHORT, QUESTION_ANSWER_CLASS, QUESTION_ANSWER_LABEL, options } from "@/lib/labels";
 import { Badge, Disclosure, Field, ProgressBar } from "@/components/ui";
@@ -47,9 +47,12 @@ export function QuestionList({
   if (!canEdit && questions.length === 0) return null;
   const stats = questionStats(questions.map((q) => q.answer));
   const sections = [...new Set(questions.map((q) => q.section).filter((s): s is string => !!s))];
-  const groups = groupBySection(questions);
+  const allGroups = collapsibleSections(questions);
+  // Vragen zonder kopje vóór het eerste kopje staan los boven de kopjes.
+  const loose = allGroups[0] && !allGroups[0].section ? allGroups[0].items : [];
+  const groups = allGroups.filter((g) => g.section);
   const answerOptions = options(QUESTION_ANSWER_LABEL);
-  const hasSections = groups.some((g) => g.section);
+  const hasSections = groups.length > 0;
   // Per kopje inklapbaar; bij een lange lijst standaard ingeklapt. Vaste voorwaarde, zodat direct opslaan niets dichtklapt.
   const collapse = groups.length > 1 && questions.length > 15;
   const rowProps: RowProps = { auditId, auditNumber, canEdit, sections, answerOptions };
@@ -82,6 +85,18 @@ export function QuestionList({
         </div>
       ) : (
         <div className="space-y-3">
+          {loose.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="table" data-export-name="Vragenlijst">
+                <QuestionHead />
+                <tbody>
+                  {loose.map((q) => (
+                    <QuestionRow key={q.id} q={q} {...rowProps} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {groups.map((g, gi) => {
             const st = questionStats(g.items.map((q) => q.answer));
             return (
@@ -89,7 +104,7 @@ export function QuestionList({
                 <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm select-none">
                   <span className="font-semibold">
                     <span className="mr-1 inline-block text-neutral-400 transition-transform group-open:rotate-90 print:hidden">▸</span>
-                    {g.section ?? "Zonder kopje"}
+                    {g.section}
                   </span>
                   <span className="text-neutral-600">
                     {st.assessed} van {st.total} beoordeeld
@@ -109,7 +124,7 @@ export function QuestionList({
                       action={renameAuditSection.bind(
                         null,
                         auditId,
-                        g.items.map((q) => q.id),
+                        g.items.filter((q) => q.section === g.section).map((q) => q.id),
                       )}
                       section={g.section}
                       label="✎ Kopje wijzigen"
@@ -117,7 +132,7 @@ export function QuestionList({
                   </div>
                 )}
                 <div className="overflow-x-auto border-t border-neutral-200">
-                  <table className="table" data-export-name="Vragenlijst" data-export-caption={g.section ?? "Zonder kopje"}>
+                  <table className="table" data-export-name="Vragenlijst" data-export-caption={g.section}>
                     <QuestionHead />
                     <tbody>
                       {g.items.map((q) => (
